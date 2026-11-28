@@ -232,9 +232,10 @@ function renderModal() {
 
   if (state.user) {
     const timeStr = state.lastSyncAt ? new Date(state.lastSyncAt).toLocaleString('zh-TW') : '尚未同步';
+    const displayAcc = (state.user.email || '').replace(/@qk\.local$/i, '');
     body.innerHTML = `
-      <p>已登入：<b>${state.user.email}</b><br>
-      綁定遊戲帳號：<b>${state.cloudUsername || '（尚未上傳，進入遊戲後自動綁定）'}</b><br>
+      <p>已登入雲端帳號：<b>${displayAcc}</b><br>
+      綁定遊戲存檔：<b>${state.cloudUsername || '（尚未上傳，進入遊戲後自動綁定）'}</b><br>
       最後同步：${timeStr}</p>
       <div class="qk-cloud-actions">
         <button id="qk-cloud-push" class="qk-cloud-btn primary">⬆ 立即備份本機存檔</button>
@@ -275,9 +276,9 @@ function renderModal() {
     };
   } else {
     body.innerHTML = `
-      <p>登入雲端帳號後，會自動將您的遊戲存檔（<code>mockSave_v4_*</code>）同步到雲端，跨裝置也能遊玩。</p>
-      <label for="qk-cloud-email">帳號或 Email</label>
-      <input id="qk-cloud-email" type="text" placeholder="例如 KID0924 或 example@gmail.com" autocomplete="username">
+      <p>輸入帳號與密碼登入後，會自動將您的遊戲存檔（<code>mockSave_v4_*</code>）同步到雲端，跨裝置也能遊玩。</p>
+      <label for="qk-cloud-email">帳號</label>
+      <input id="qk-cloud-email" type="text" placeholder="請輸入帳號（例如 KID0924）" autocomplete="username">
       <label for="qk-cloud-pw">密碼（至少 6 碼）</label>
       <input id="qk-cloud-pw" type="password" placeholder="至少 6 位數密碼" autocomplete="current-password">
       <div class="qk-cloud-actions">
@@ -291,7 +292,7 @@ function renderModal() {
     });
     body.querySelector('#qk-cloud-login').onclick = async () => {
       const { email, password } = getCreds();
-      if (!email || !password) { msg.textContent = '請輸入 Email 與密碼。'; return; }
+      if (!email || !password) { msg.textContent = '請輸入帳號與密碼。'; return; }
       msg.textContent = '登入中…';
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) { msg.textContent = '❌ ' + error.message; return; }
@@ -311,7 +312,7 @@ function renderModal() {
     };
     body.querySelector('#qk-cloud-signup').onclick = async () => {
       const { email, password } = getCreds();
-      if (!email || password.length < 6) { msg.textContent = '請輸入有效 Email 與至少 6 碼密碼。'; return; }
+      if (!email || password.length < 6) { msg.textContent = '請輸入帳號與至少 6 碼密碼。'; return; }
       msg.textContent = '註冊中…';
       const { data, error } = await supabase.auth.signUp({ email, password });
       if (error) { msg.textContent = '❌ ' + error.message; return; }
@@ -322,7 +323,7 @@ function renderModal() {
         notifyHud();
         renderModal();
       } else {
-        msg.textContent = '✅ 註冊成功！請至信箱點擊驗證信後再登入（或於 Supabase 關閉確認信設定）。';
+        msg.textContent = '⚠️ 註冊成功但尚未建立連線，請確認 Supabase 後台已關閉「確認電子郵件」。';
       }
     };
   }
