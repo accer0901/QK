@@ -917,7 +917,7 @@ function renderHud() {
         ${simState.inspectingBotAccount
           ? `<button id="sim-back-human" class="sim-btn active">🔙 回我的帳號</button>`
           : `<span class="sim-badge">${inspectLabel}</span>`}
-        ${simState.mode === 'server' ? `<button id="sim-cheat-btn" class="sim-btn ${cheatOpen ? 'active' : ''}">🎭 調角色數值</button>` : ''}
+        <button id="sim-cheat-btn" class="sim-btn ${cheatOpen ? 'active' : ''}">🎭 調角色數值</button>
         <button id="sim-cloud-btn" class="sim-btn">${(() => {
           const cs = window.__qkCloud?.getState?.();
           if (!cs?.user) return '☁️ 雲端存檔';

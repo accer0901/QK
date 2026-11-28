@@ -358,3 +358,77 @@ window.addEventListener('pagehide', () => { flushPending(); });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') flushPending();
 });
+
+// Hook homepage #btn-login & #btn-reg directly to Supabase Auth
+let __qkBypassClick = false;
+function installHomepageAuthHook() {
+  const btnLogin = document.getElementById('btn-login');
+  const btnReg = document.getElementById('btn-reg');
+  const inUser = document.getElementById('in-user');
+  const inPass = document.getElementById('in-pass');
+  const loginMsg = document.getElementById('login-msg');
+  if (!btnLogin || !btnReg || !inUser || !inPass) return;
+
+  const setMsg = (txt, isErr = false) => {
+    if (!loginMsg) return;
+    loginMsg.textContent = txt;
+    loginMsg.style.color = isErr ? '#ff7b7b' : '#f6c453';
+  };
+
+  const handleAuthClick = (isRegister, btn) => async (e) => {
+    if (__qkBypassClick) {
+      __qkBypassClick = false;
+      return;
+    }
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    const username = inUser.value.trim();
+    const password = inPass.value;
+    if (!username) { setMsg('請輸入帳號', true); return; }
+    if (!password || password.length < 6) { setMsg('密碼至少需要 6 碼（雲端帳號規定）', true); return; }
+
+    const email = toAuthEmail(username);
+    btn.disabled = true;
+    setMsg(isRegister ? '☁️ 正在註冊雲端帳號…' : '☁️ 正在登入並同步雲端存檔…');
+
+    try {
+      const res = isRegister
+        ? await supabase.auth.signUp({ email, password })
+        : await supabase.auth.signInWithPassword({ email, password });
+
+      if (res.error) {
+        setMsg('❌ ' + res.error.message, true);
+        return;
+      }
+
+      if (isRegister && !res.data?.session) {
+        setMsg('✅ 註冊成功，請先完成信箱驗證（或於 Supabase 關閉確認電子郵件）。');
+        return;
+      }
+
+      state.user = res.data.user;
+      await pullCloudSave();
+      notifyHud();
+      setMsg('✅ 雲端驗證成功，正在進入遊戲…');
+
+      __qkBypassClick = true;
+      btn.disabled = false;
+      btn.click();
+      return;
+    } catch (err) {
+      setMsg('❌ 雲端連線失敗：' + (err?.message || err), true);
+    } finally {
+      btn.disabled = false;
+    }
+  };
+
+  btnLogin.addEventListener('click', handleAuthClick(false, btnLogin), true);
+  btnReg.addEventListener('click', handleAuthClick(true, btnReg), true);
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', installHomepageAuthHook);
+} else {
+  installHomepageAuthHook();
+}
