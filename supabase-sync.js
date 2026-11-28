@@ -24,6 +24,13 @@ const state = {
 
 let modalEl = null;
 
+function toAuthEmail(rawInput) {
+  const s = String(rawInput || '').trim();
+  if (!s) return '';
+  if (s.includes('@')) return s;
+  return s.toLowerCase().replace(/[^a-z0-9._-]/g, '_') + '@qk.local';
+}
+
 function notifyHud() {
   window.dispatchEvent(new CustomEvent('qk-cloud-updated'));
 }
@@ -268,9 +275,9 @@ function renderModal() {
     };
   } else {
     body.innerHTML = `
-      <p>登入 Supabase 帳號後，會自動將您的遊戲存檔（<code>mockSave_v4_*</code>）同步到雲端，跨裝置也能遊玩。</p>
-      <label for="qk-cloud-email">Email</label>
-      <input id="qk-cloud-email" type="email" placeholder="example@gmail.com" autocomplete="email">
+      <p>登入雲端帳號後，會自動將您的遊戲存檔（<code>mockSave_v4_*</code>）同步到雲端，跨裝置也能遊玩。</p>
+      <label for="qk-cloud-email">帳號或 Email</label>
+      <input id="qk-cloud-email" type="text" placeholder="例如 KID0924 或 example@gmail.com" autocomplete="username">
       <label for="qk-cloud-pw">密碼（至少 6 碼）</label>
       <input id="qk-cloud-pw" type="password" placeholder="至少 6 位數密碼" autocomplete="current-password">
       <div class="qk-cloud-actions">
@@ -279,7 +286,7 @@ function renderModal() {
       </div>
     `;
     const getCreds = () => ({
-      email: body.querySelector('#qk-cloud-email').value.trim(),
+      email: toAuthEmail(body.querySelector('#qk-cloud-email').value),
       password: body.querySelector('#qk-cloud-pw').value
     });
     body.querySelector('#qk-cloud-login').onclick = async () => {
