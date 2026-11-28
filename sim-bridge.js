@@ -43,7 +43,10 @@ Storage.prototype.setItem = function (key, value) {
   if (simState.inspectingBotAccount && (/^mockSave_v4/.test(key) || key === 'mockMarket')) {
     return;
   }
-  return nativeSetItem.call(this, key, value);
+  nativeSetItem.call(this, key, value);
+  if (!simState.inspectingBotAccount && /^mockSave_v4_/.test(key)) {
+    window.__qkCloud?.onHumanSaveMutated?.(key, value);
+  }
 };
 Storage.prototype.removeItem = function (key) {
   if (simState.inspectingBotAccount && (/^mockSave_v4/.test(key) || key === 'mockMarket')) {
@@ -914,7 +917,14 @@ function renderHud() {
         ${simState.inspectingBotAccount
           ? `<button id="sim-back-human" class="sim-btn active">🔙 回我的帳號</button>`
           : `<span class="sim-badge">${inspectLabel}</span>`}
-        <button id="sim-cheat-btn" class="sim-btn ${cheatOpen ? 'active' : ''}">🎭 調角色數值</button>
+        ${simState.mode === 'server' ? `<button id="sim-cheat-btn" class="sim-btn ${cheatOpen ? 'active' : ''}">🎭 調角色數值</button>` : ''}
+        <button id="sim-cloud-btn" class="sim-btn">${(() => {
+          const cs = window.__qkCloud?.getState?.();
+          if (!cs?.user) return '☁️ 雲端存檔';
+          if (cs.syncStatus === 'syncing') return '☁️ 同步中…';
+          if (cs.syncStatus === 'error') return '☁️ 同步失敗';
+          return `☁️ ${cs.cloudUsername || cs.user.email.split('@')[0]}`;
+        })()}</button>
         <button id="sim-detail-btn" class="sim-btn ${detailOpen ? 'active' : ''}">${detailOpen ? '隱藏世界動態' : '世界動態/交易所'}</button>
         <a href="./board.html" target="_blank" rel="noopener" class="sim-btn" style="text-decoration:none">📊 紀錄看板</a>
       </div>
@@ -1017,10 +1027,17 @@ function renderHud() {
   };
   const bh = hudRoot.querySelector('#sim-back-human');
   if (bh) bh.onclick = () => restoreHumanSave();
-  hudRoot.querySelector('#sim-cheat-btn').onclick = () => {
-    cheatOpen = !cheatOpen;
-    renderHud();
-  };
+  const cheatBtn = hudRoot.querySelector('#sim-cheat-btn');
+  if (cheatBtn) {
+    cheatBtn.onclick = () => {
+      cheatOpen = !cheatOpen;
+      renderHud();
+    };
+  }
+  const cloudBtn = hudRoot.querySelector('#sim-cloud-btn');
+  if (cloudBtn) {
+    cloudBtn.onclick = () => window.__qkCloud?.openModal?.();
+  }
   hudRoot.querySelectorAll('.sim-lv-preset').forEach(btn => {
     btn.onclick = () => {
       const inp = hudRoot.querySelector('#sim-ch-lv');
@@ -1079,6 +1096,9 @@ function boot() {
   }, 30000);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) syncIfNewTick(10000);
+  });
+  window.addEventListener('qk-cloud-updated', () => {
+    if (hudRoot) renderHud();
   });
 }
 
