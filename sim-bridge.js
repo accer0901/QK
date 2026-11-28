@@ -1,0 +1,1082 @@
+import { WorldSimulator } from './sim/engine.mjs';
+import { calcPower, getVillageForZone } from './sim/core-rules.mjs';
+
+const nativeFetch = window.__simNativeFetch || window.fetch.bind(window);
+const nativeSetItem = Storage.prototype.setItem;
+const nativeRemoveItem = Storage.prototype.removeItem;
+
+if (typeof window !== 'undefined') {
+  window.__simServerLevel = window.__simServerLevel ?? 1;
+  window.__simInspectingBot = false;
+}
+
+const simState = {
+  mode: 'unknown', // 'server' | 'static'
+  viewingTick: 0,
+  latestTick: 0,
+  snapshots: [],
+  autoEnabled: false,
+  ticksPerHour: 1,
+  snapshotInterval: 100,
+  summary: null,
+  leaderboard: { power: [], level: [], gold: [] },
+  market: { list: [], log: [], totalTrades: 0, totalVolume: 0 },
+  botsBrief: [],
+  botsFull: null, // cached array of full bot saves
+  zoneNames: {},
+  // Static browser-side replay fallback cache
+  gd: null,
+  cfg: null,
+  staticSnapshots: new Map(),
+
+  // Strict human-save isolation state
+  inspectingBotAccount: null,
+  humanMirrorBackup: null, // { db, slotIdx }
+  activeSocket: null,
+  boughtSimIds: new Set(),
+  lastSyncAt: 0,
+  syncInFlight: null
+};
+
+// Protect human localStorage keys (mockSave_v4* & mockMarket) whenever inspecting a bot
+Storage.prototype.setItem = function (key, value) {
+  if (simState.inspectingBotAccount && (/^mockSave_v4/.test(key) || key === 'mockMarket')) {
+    return;
+  }
+  return nativeSetItem.call(this, key, value);
+};
+Storage.prototype.removeItem = function (key) {
+  if (simState.inspectingBotAccount && (/^mockSave_v4/.test(key) || key === 'mockMarket')) {
+    return;
+  }
+  return nativeRemoveItem.call(this, key);
+};
+
+async function apiJson(url, opts) {
+  const res = await nativeFetch(url, opts);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+async function ensureStaticAssets() {
+  if (!simState.gd) {
+    const [gd, cfg] = await Promise.all([
+      apiJson('./sim/gamedata.json'),
+      apiJson('./sim/config.json')
+    ]);
+    simState.gd = gd;
+    simState.cfg = cfg;
+    for (const z of gd.zones) simState.zoneNames[z.id] = z.name;
+  }
+}
+
+async function loadStaticTick(targetTick) {
+  await ensureStaticAssets();
+  const idx = await apiJson('./world/index.json');
+  const t = targetTick == null ? idx.latestTick : Math.max(0, Math.floor(Number(targetTick)));
+  const snapTicks = (idx.snapshots || [0]).slice().sort((a, b) => a - b);
+
+  let baseTick = 0;
+  for (const st of snapTicks) {
+    if (st <= t && st >= baseTick) baseTick = st;
+  }
+
+  let snapData = simState.staticSnapshots.get(baseTick);
+  if (!snapData) {
+    // Load latest.json directly if target === latestTick and latest isn't on a snapshot boundary
+    if (t === idx.latestTick && t !== baseTick) {
+      snapData = await apiJson('./world/latest.json');
+    } else {
+      snapData = await apiJson(`./world/snapshots/tick_${baseTick}.json`);
+      simState.staticSnapshots.set(baseTick, snapData);
+    }
+  }
+
+  const sim = WorldSimulator.fromSnapshot(simState.gd, simState.cfg, JSON.parse(JSON.stringify(snapData)));
+  while (sim.tick < t) {
+    sim.stepOneTick();
+  }
+
+  simState.mode = 'static';
+  simState.viewingTick = sim.tick;
+  simState.latestTick = idx.latestTick;
+  simState.snapshots = snapTicks;
+  simState.ticksPerHour = idx.ticksPerHour || 1;
+  simState.snapshotInterval = idx.snapshotInterval || 100;
+  simState.summary = sim.getStatsSummary();
+  simState.leaderboard = {
+    power: sim.getLeaderboard('power'),
+    level: sim.getLeaderboard('level'),
+    gold: sim.getLeaderboard('gold')
+  };
+  simState.market = sim.market;
+  simState.botsFull = sim.bots;
+  const botByName = new Map(sim.bots.map(b => [b.char.name, b.char]));
+  simState.botsBrief = simState.leaderboard.power.map(x => {
+    const ch = botByName.get(x.name);
+    const home = ch?.home || getVillageForZone(x.zone);
+    const huntZone = ch?.huntZone || (x.zone && !String(x.zone).startsWith('town_') ? x.zone : home);
+    return {
+      account: x.account,
+      name: x.name,
+      cls: x.cls,
+      clsName: x.clsName,
+      level: x.level,
+      power: x.power,
+      gold: x.gold,
+      zone: x.zone,
+      zoneName: simState.zoneNames[x.zone] || x.zone || '',
+      home,
+      homeName: simState.zoneNames[home] || home,
+      huntZone,
+      huntZoneName: simState.zoneNames[huntZone] || huntZone || '',
+      huntMode: ch?.huntMode || 'level',
+      inVillage: x.zone === home
+    };
+  });
+}
+
+async function loadWorldState(targetTick = null) {
+  try {
+    const q = targetTick == null ? '/sim-api/status' : `/sim-api/jump?tick=${Math.max(0, Math.floor(Number(targetTick)))}`;
+    const [, data] = await Promise.all([
+      ensureStaticAssets().catch(() => {}),
+      apiJson(q)
+    ]);
+    if (!data.ok) throw new Error(data.error || 'bad payload');
+    simState.mode = 'server';
+    simState.viewingTick = data.viewingTick;
+    simState.latestTick = data.latestTick;
+    simState.snapshots = data.snapshots || [];
+    simState.autoEnabled = !!data.autoEnabled;
+    simState.ticksPerHour = data.ticksPerHour || 1;
+    simState.snapshotInterval = data.snapshotInterval || 100;
+    simState.summary = data.summary;
+    simState.leaderboard = data.leaderboard;
+    simState.market = data.market;
+    simState.botsBrief = data.botsBrief || [];
+    simState.botsFull = null; // fetched on demand per bot from /sim-api/bot
+  } catch {
+    await loadStaticTick(targetTick);
+  }
+  simState.lastSyncAt = Date.now();
+  const srvLv = getSimServerLevel();
+  if (srvLv != null && typeof window !== 'undefined') window.__simServerLevel = srvLv;
+  if (simState.activeSocket && simState.botsBrief.length) {
+    pushWorldMeta(simState.activeSocket);
+  }
+  renderHud();
+  refreshOpenGameViews();
+}
+
+async function syncIfNewTick(minAgeMs = 0) {
+  if (simState.syncInFlight) return simState.syncInFlight;
+  if (simState.viewingTick !== simState.latestTick) return false;
+  if (minAgeMs > 0 && Date.now() - simState.lastSyncAt < minAgeMs) return false;
+
+  const task = (async () => {
+    try {
+      if (simState.mode === 'server') {
+        let info;
+        try {
+          info = await apiJson('/sim-api/tick');
+        } catch {
+          info = await apiJson('/sim-api/status');
+        }
+        if (info.latestTick !== simState.latestTick || !!info.autoEnabled !== simState.autoEnabled) {
+          await loadWorldState(null);
+          return true;
+        }
+        simState.lastSyncAt = Date.now();
+        return false;
+      }
+      if (simState.mode === 'static') {
+        const idx = await apiJson('./world/index.json');
+        if (idx.latestTick !== simState.latestTick) {
+          await loadWorldState(null);
+          return true;
+        }
+        simState.lastSyncAt = Date.now();
+        return false;
+      }
+    } catch {
+      return false;
+    }
+    return false;
+  })();
+
+  simState.syncInFlight = task;
+  try {
+    return await task;
+  } finally {
+    if (simState.syncInFlight === task) simState.syncInFlight = null;
+  }
+}
+
+function getCleanItemIcon(gd, itemName) {
+  const clean = String(itemName || '').replace(/^★/, '');
+  const def = gd?.items?.[itemName] || gd?.items?.[clean];
+  if (def && def.icon && !String(def.icon).startsWith('data:')) return def.icon;
+  if (typeof window.__mockItemIcon === 'function') {
+    const ic = window.__mockItemIcon(itemName);
+    if (ic) return ic;
+  }
+  const m = /^(?:魔法書|精靈水晶|技術書|黑暗精靈水晶)\((.+)\)$/.exec(clean);
+  if (m) return `assets/icons/skills/${m[1]}.png`;
+  if (def && def.type === '武器') return `assets/icons/weapons/${clean}.png`;
+  if (def && (def.type === '防具' || def.type === '飾品')) return `assets/icons/armors/${clean}.png`;
+  return `assets/icons/items/${clean}.png`;
+}
+
+function buildSimulatedMarketRows() {
+  const db = window.__mockDB?.get?.();
+  const sel = window.__mockSel?.();
+  const curChar = db && sel >= 0 ? db.chars?.[sel] : null;
+  const selfName = curChar?.name || '';
+  const gd = simState.gd;
+
+  // 1. Keep any player-created local mockMarket listings
+  const combined = [];
+  try {
+    const mm = JSON.parse(localStorage.getItem('mockMarket') || '{}');
+    for (const r of (mm.list || [])) {
+      if (r && r.status === 'open') {
+        const mine = r.seller_name === selfName;
+        const rName = r.view?.n || r.item?.n || '';
+        combined.push(Object.assign({}, r.view, {
+          itemId: r.view?.id || r.item?.n,
+          id: r.id,
+          icon: r.view?.icon || getCleanItemIcon(gd, rName),
+          price: +r.price,
+          cur: 'gold',
+          mine,
+          seller: r.seller_name,
+          auc: !!r.auc,
+          bid: +r.bid || 0,
+          buyout: +r.buyout || 0,
+          endAt: r.exp || (Date.now() + 3600000),
+          myBid: false,
+          myPart: false,
+          targetSn: 0,
+          nameHtml: r.view?.nameHtml || rName
+        }));
+      }
+    }
+  } catch {}
+
+  // 2. Append all 100-bot simulation open listings
+  for (const l of (simState.market?.list || [])) {
+    if (!l || l.status !== 'open' || simState.boughtSimIds.has(l.id)) continue;
+    const itemName = l.item?.n || l.view?.n || '';
+    const clean = itemName.replace(/^★/, '');
+    const def = gd?.items?.[itemName] || gd?.items?.[clean] || {};
+    const en = l.item?.en || l.view?.en || 0;
+    const cnt = l.item?.cnt || l.view?.cnt || 1;
+    let nativeView = null;
+    if (curChar && typeof window.__mockItemView === 'function') {
+      try {
+        nativeView = window.__mockItemView(Object.assign({ n: itemName, cnt, en }, l.item || {}));
+      } catch {
+        nativeView = null;
+      }
+    }
+    const cat = nativeView?.cat || (def.type === '武器' ? 'wpn'
+      : def.type === '防具' ? 'arm'
+      : def.type === '飾品' ? 'equip'
+      : 'item');
+    const isMat = cat === 'item' && /^(皮革|高級皮革|骨頭碎片|不死族的骨頭|金屬塊|純粹的米索莉塊|粗糙的米索莉塊|黑色米索莉|米索莉金屬板|米索莉線|奧里哈魯根|奧里哈魯根金屬板|火龍鱗|水龍鱗|風龍鱗|地龍鱗|人魚之鱗|光明的鱗片|蛇女之鱗|邪惡蜥蜴之鱗|蜥蜴的角|奇美拉之皮|火之氣息|水之氣息|風之氣息|地之氣息|惡魔之氣息|黑色血痕|祝福粉末|元素石|精靈玉|精靈粉末|精靈羽翼|魔法寶石|鑽石|綠寶石|紅寶石|藍寶石|品質鑽石|品質綠寶石|品質紅寶石|品質藍寶石|高品質鑽石|高品質綠寶石|高品質紅寶石|高品質藍寶石|一級黑魔石|二級黑魔石|三級黑魔石|四級黑魔石|五級黑魔石|白色布料|紅色布料|藍色布料|安特的樹皮|安特的樹枝|潘的鬃毛|食屍鬼的指甲|食屍鬼的牙齒|骷髏頭|線|銀|銀礦石|BOSS結晶|月光碎片)/.test(clean);
+    const simId = 1000000 + Number(l.id);
+
+    combined.push(Object.assign({}, nativeView || {}, {
+      id: simId,
+      itemId: nativeView?.id || clean,
+      n: itemName,
+      cnt,
+      en,
+      icon: getCleanItemIcon(gd, itemName),
+      nameHtml: nativeView?.nameHtml || ((en ? `+${en} ` : '') + itemName),
+      desc: nativeView?.desc || [`模擬世界拍賣場（Tick ${l.listedTick ?? simState.viewingTick} 上架）`],
+      affixHtml: nativeView?.affixHtml || '',
+      cat,
+      mat: isMat,
+      safe: nativeView?.safe ?? (+def.safe || 0),
+      sell: nativeView?.sell ?? (def.sell || 0),
+      tradable: true,
+      price: +l.price,
+      cur: 'gold',
+      mine: l.sellerName === selfName,
+      seller: l.sellerName,
+      auc: !!l.auc,
+      bid: +l.bid || 0,
+      buyout: +l.buyout || 0,
+      endAt: Date.now() + Math.max(1, (l.expireTick || (simState.viewingTick + 12)) - simState.viewingTick) * 3600000,
+      myBid: !!l.auc && l.bidderName === selfName,
+      myPart: !!l.auc && l.bidderName !== selfName && Array.isArray(l.bidders) && l.bidders.includes(selfName),
+      targetSn: 0
+    }));
+  }
+
+  return combined;
+}
+
+function handleBidSimulatedMarket(sock, rawId, amount) {
+  const simRawId = Number(rawId) - 1000000;
+  const listing = (simState.market?.list || []).find(l => l.id === simRawId && l.status === 'open');
+  if (!listing || !listing.auc || simState.boughtSimIds.has(listing.id)) return false;
+
+  const db = window.__mockDB?.get?.();
+  const sel = window.__mockSel?.();
+  const ch = db && sel >= 0 ? db.chars?.[sel] : null;
+  if (!ch) return true;
+
+  if ((ch.level || 1) < 45) {
+    sock.fire('toast', '交易所買賣需達 45 級');
+    return true;
+  }
+  const bidAmt = Math.floor(Number(amount) || 0);
+  const curBid = +listing.bid || 0;
+  const minBid = curBid > 0 ? curBid + Math.min(Math.max(1, Math.floor(curBid * 0.05)), 500000) : +listing.price;
+  if (bidAmt < minBid) {
+    sock.fire('toast', `出價太低，最少需要 ${minBid.toLocaleString()} 金幣`);
+    return true;
+  }
+  if (+listing.buyout > 0 && bidAmt >= +listing.buyout) {
+    return handleBuySimulatedMarket(sock, rawId);
+  }
+  if ((ch.gold || 0) < bidAmt) {
+    sock.fire('toast', '金幣不足');
+    return true;
+  }
+
+  ch.gold -= bidAmt;
+  listing.bid = bidAmt;
+  listing.bidderName = ch.name;
+  listing.bidders = Array.isArray(listing.bidders) ? listing.bidders : [];
+  if (!listing.bidders.includes(ch.name)) listing.bidders.push(ch.name);
+
+  if (!simState.inspectingBotAccount) {
+    try {
+      const accKey = window.__mockUser ? ('mockSave_v4_' + String(window.__mockUser).toLowerCase()) : 'mockSave_v4';
+      localStorage.setItem(accKey, JSON.stringify(db));
+    } catch {}
+  }
+  sock.fire('toast', `已對「${listing.item.n}」出價 ${bidAmt.toLocaleString()} 金幣`);
+  setTimeout(() => sock.fire('market', buildSimulatedMarketRows()), 25);
+  return true;
+}
+
+function handleBuySimulatedMarket(sock, rawId) {
+  const simRawId = Number(rawId) - 1000000;
+  const listing = (simState.market?.list || []).find(l => l.id === simRawId && l.status === 'open');
+  if (!listing || simState.boughtSimIds.has(listing.id)) return false;
+
+  const db = window.__mockDB?.get?.();
+  const sel = window.__mockSel?.();
+  const ch = db && sel >= 0 ? db.chars?.[sel] : null;
+  if (!ch) return true;
+
+  if ((ch.level || 1) < 45) {
+    sock.fire('toast', '交易所買賣需達 45 級');
+    return true;
+  }
+  const price = listing.auc ? (+listing.buyout || +listing.price) : +listing.price;
+  if ((ch.gold || 0) < price) {
+    sock.fire('toast', '金幣不足');
+    return true;
+  }
+
+  ch.gold -= price;
+  simState.boughtSimIds.add(listing.id);
+
+  // Deposit purchased item into local mockMarket mail so user claims it in「領取」tab identically to real game
+  if (!simState.inspectingBotAccount) {
+    try {
+      const mm = JSON.parse(localStorage.getItem('mockMarket') || 'null') || { seq: 100, list: [], mail: [], log: [] };
+      const clean = String(listing.item.n || '').replace(/^★/, '');
+      const en = listing.item.en || 0;
+      const itemObj = Object.assign({ n: listing.item.n, cnt: listing.item.cnt || 1 }, en ? { en } : {});
+      mm.mail.push({
+        id: ++mm.seq,
+        kind: 'item',
+        item: itemObj,
+        view: {
+          id: clean,
+          n: listing.item.n,
+          cnt: itemObj.cnt,
+          en,
+          icon: getCleanItemIcon(simState.gd, listing.item.n),
+          nameHtml: (en ? `+${en} ` : '') + listing.item.n
+        },
+        note: `向 ${listing.sellerName} 購買`,
+        char_name: ch.name
+      });
+      localStorage.setItem('mockMarket', JSON.stringify(mm));
+      const accKey = window.__mockUser ? ('mockSave_v4_' + String(window.__mockUser).toLowerCase()) : 'mockSave_v4';
+      localStorage.setItem(accKey, JSON.stringify(db));
+    } catch {}
+  }
+
+  sock.fire('toast', `購買「${listing.item.n}」成功！請到「領取」頁收下`);
+  setTimeout(() => {
+    sock.fire('market', buildSimulatedMarketRows());
+    sock.emit('mailList');
+  }, 30);
+  return true;
+}
+
+async function fetchSingleBot(account) {
+  if (simState.mode === 'server') {
+    const data = await apiJson(`/sim-api/bot?id=${encodeURIComponent(account)}&tick=${simState.viewingTick}`);
+    return data.bot;
+  }
+  if (!simState.botsFull) await loadStaticTick(simState.viewingTick);
+  return simState.botsFull.find(b => b.account === account || b.char.name === account);
+}
+
+function computeSimZoneCounts(extraZoneId = '') {
+  const counts = {};
+  for (const b of (simState.botsBrief || [])) {
+    if (b.zone) counts[b.zone] = (counts[b.zone] || 0) + 1;
+  }
+  if (extraZoneId && extraZoneId !== 'lobby') {
+    counts[extraZoneId] = (counts[extraZoneId] || 0) + 1;
+  }
+  return counts;
+}
+
+function getSimServerLevel() {
+  let avg = simState.summary?.avgLevel;
+  if (avg == null && simState.botsBrief?.length) {
+    avg = simState.botsBrief.reduce((s, b) => s + (b.level || 1), 0) / simState.botsBrief.length;
+  }
+  return avg != null ? Number(avg.toFixed(1)) : null;
+}
+
+function getSimOnlineCount() {
+  const botCount = simState.botsBrief?.length || simState.summary?.botCount || 0;
+  return botCount ? botCount + (simState.inspectingBotAccount ? 0 : 1) : 1;
+}
+
+function getSimChatMessages() {
+  const msgs = [];
+  for (const e of (simState.summary?.recentEvents || []).slice(0, 12).reverse()) {
+    msgs.push({ name: '世界動態', text: `[T${e.tick}] ${e.text}`, cls: 'sys' });
+  }
+  for (const t of (simState.summary?.recentTrades || []).slice(0, 8).reverse()) {
+    msgs.push({ name: '交易所', text: `[T${t.tick}] ${t.seller} 售出 ${t.n}${t.en ? ` +${t.en}` : ''} 給 ${t.buyer}（${Number(t.p).toLocaleString()} 金幣）`, cls: 'sys' });
+  }
+  return msgs;
+}
+
+function pushWorldMeta(sock) {
+  if (!sock) return;
+  const botCount = simState.botsBrief?.length || simState.summary?.botCount || 0;
+  if (!botCount) return;
+
+  const avg = getSimServerLevel();
+  if (avg != null) {
+    sock.fire('serverLevel', avg);
+  }
+  sock.fire('onlineCount', getSimOnlineCount());
+
+  const msgs = getSimChatMessages();
+  if (msgs.length) {
+    sock.fire('chatHistory', msgs);
+  }
+}
+
+// Wrap GolineSocket to merge 100 simulated bots into ServerLevel, OnlineCount, Zones, Rankings, ViewPlayer, and Market
+function installSocketHooks() {
+  const GS = window.GolineSocket;
+  if (!GS || GS.prototype.__simPatched) return;
+  GS.prototype.__simPatched = true;
+
+  const origOn = GS.prototype.on;
+  GS.prototype.on = function (...args) {
+    simState.activeSocket = this;
+    return origOn.apply(this, args);
+  };
+
+  const origFire = GS.prototype.fire;
+  GS.prototype.fire = function (ev, payload) {
+    simState.activeSocket = this;
+    if (simState.botsBrief.length) {
+      if (ev === 'serverLevel') {
+        const avg = getSimServerLevel();
+        if (avg != null) payload = avg;
+      } else if (ev === 'onlineCount') {
+        payload = getSimOnlineCount();
+      } else if (ev === 'chatHistory' && Array.isArray(payload)) {
+        const simMsgs = getSimChatMessages();
+        const humanMsgs = payload.filter(m => m && m.name !== '世界動態' && m.name !== '交易所');
+        payload = [...simMsgs, ...humanMsgs];
+      } else if (ev === 'state' && payload) {
+        const zoneCounts = computeSimZoneCounts(payload.zoneId);
+        payload.zoneCounts = zoneCounts;
+        if (Array.isArray(payload.zones)) {
+          for (const z of payload.zones) {
+            z.players = zoneCounts[z.id] || 0;
+          }
+        }
+      }
+      if (ev === 'authOk' || ev === 'enterGame') {
+        setTimeout(() => pushWorldMeta(this), 60);
+      }
+    }
+    if (ev === 'enterGame' && hudRoot) {
+      setTimeout(() => renderHud(), 80);
+    }
+    return origFire.call(this, ev, payload);
+  };
+
+  const origEmit = GS.prototype.emit;
+  GS.prototype.emit = function (ev, ...args) {
+    simState.activeSocket = this;
+
+    if (ev === 'marketList') {
+      setTimeout(() => {
+        this.fire('market', buildSimulatedMarketRows());
+        origEmit.call(this, 'mailList');
+        syncIfNewTick(10000);
+      }, 25);
+      return;
+    }
+
+    if (ev === 'viewMarket') {
+      if (args[0]) {
+        setTimeout(() => {
+          this.fire('market', buildSimulatedMarketRows());
+          syncIfNewTick(10000);
+        }, 25);
+      }
+      return;
+    }
+
+    if (ev === 'buyMarket' && Number(args[0]) >= 1000000) {
+      if (handleBuySimulatedMarket(this, args[0])) return;
+    }
+
+    if (ev === 'placeBid' && Number(args[0]) >= 1000000) {
+      if (handleBidSimulatedMarket(this, args[0], args[1])) return;
+    }
+
+    if (ev === 'getLeaderboard' && simState.botsBrief.length) {
+      const kind = args[0] || 'power';
+      setTimeout(() => {
+        emitSimulatedLeaderboard(this, kind);
+        syncIfNewTick(10000);
+      }, 20);
+      return;
+    }
+
+    if (ev === 'viewPlayer' && args[0]) {
+      const targetName = String(args[0]);
+      const brief = simState.botsBrief.find(b => b.name === targetName || b.account === targetName);
+      if (brief) {
+        fetchSingleBot(brief.account).then(bot => {
+          if (bot && typeof window.__mockProfileOf === 'function') {
+            const prof = window.__mockProfileOf(JSON.parse(JSON.stringify(bot.char)));
+            prof.online = true;
+            prof.combat = bot.char.zone !== bot.char.home;
+            const zName = simState.zoneNames[bot.char.zone] || bot.char.zone || '大陸荒野';
+            const homeId = bot.char.home || getVillageForZone(bot.char.zone);
+            const hName = simState.zoneNames[homeId] || homeId || '說話之島';
+            prof.place = `${bot.char.zone === homeId ? '村莊：' : '地圖：'}${zName}（據點：${hName}）`;
+            this.fire('playerProfile', prof);
+          }
+        }).catch(() => {});
+        return;
+      }
+    }
+
+    return origEmit.call(this, ev, ...args);
+  };
+
+  // Patch /api/mkt/history and /api/mktprices fetch for Exchange history & market prices
+  const prevFetch = window.fetch;
+  window.fetch = function (url, opts) {
+    const u = String(url);
+    if (/\/api\/mkt\/history/.test(u) && simState.market?.log?.length) {
+      const list = simState.market.log.map(entry => ({
+        k: 'sell',
+        n: entry.n + (entry.en ? ` (+${entry.en})` : ''),
+        c: entry.c || 1,
+        p: entry.p || 0,
+        net: entry.net || entry.p || 0,
+        who: `${entry.seller} -> ${entry.buyer}`,
+        note: `Tick ${entry.tick}`,
+        ts: Date.now(),
+        cur: 'gold'
+      }));
+      return Promise.resolve(new Response(JSON.stringify({ list }), {
+        headers: { 'Content-Type': 'application/json' }
+      }));
+    }
+    if (/\/api\/mktprices/.test(u) && (simState.market?.list?.length || simState.market?.log?.length)) {
+      const agg = {};
+      const pushPrice = (n, p) => {
+        if (!n || !p) return;
+        const clean = String(n).replace(/^★/, '');
+        const a = (agg[clean] ||= { sum: 0, min: p, max: p, count: 0 });
+        a.sum += p;
+        if (p < a.min) a.min = p;
+        if (p > a.max) a.max = p;
+        a.count++;
+      };
+      for (const t of (simState.market.log || [])) pushPrice(t.n, +t.p);
+      for (const l of (simState.market.list || [])) pushPrice(l.item?.n, +l.price);
+      const items = {};
+      for (const [k, v] of Object.entries(agg)) {
+        items[k] = { avg: Math.round(v.sum / v.count), min: v.min, max: v.max, count: v.count };
+      }
+      return Promise.resolve(new Response(JSON.stringify({ items }), {
+        headers: { 'Content-Type': 'application/json' }
+      }));
+    }
+    return prevFetch.call(window, url, opts);
+  };
+}
+
+function emitSimulatedLeaderboard(sock, kind) {
+  const isClsFilter = ['knight', 'elf', 'mage', 'dark'].includes(kind);
+  const key = (kind === 'level' || kind === 'gold' || kind === 'wealth' || kind === 'power')
+    ? (kind === 'wealth' ? 'gold' : kind)
+    : 'power';
+  const rawList = (simState.leaderboard[key] || simState.leaderboard.power || []);
+  const baseList = (isClsFilter ? rawList.filter(x => x.cls === kind) : rawList).slice();
+
+  // Include active player cleanly (if human is playing, merge without polluting simulation)
+  let selfName = '';
+  let selfPower = 0;
+  let selfEntry = null;
+  try {
+    const db = window.__mockDB?.get();
+    const sel = window.__mockSel?.();
+    const ch = db && sel >= 0 ? db.chars?.[sel] : null;
+    if (ch && (!isClsFilter || ch.cls === kind)) {
+      selfName = ch.name;
+      selfPower = ch.power || calcPower(simState.gd || { equipMods: { at: {} } }, ch);
+      if (!baseList.some(x => x.name === ch.name)) {
+        selfEntry = {
+          cls: ch.cls,
+          name: ch.name,
+          clsName: { knight: '騎士', elf: '妖精', mage: '法師', dark: '黑暗妖精' }[ch.cls] || ch.cls,
+          level: ch.level || 1,
+          gold: ch.gold || 0,
+          power: selfPower,
+          expPct: ch.expToNext ? +((ch.exp / ch.expToNext) * 100).toFixed(2) : 0
+        };
+      }
+    }
+  } catch {}
+
+  const merged = selfEntry ? [...baseList, selfEntry] : baseList;
+  merged.sort((a, b) => {
+    if (key === 'level') return (b.level - a.level) || (b.expPct - a.expPct) || (b.power - a.power);
+    if (key === 'gold') return (b.gold - a.gold) || (b.power - a.power);
+    return (b.power - a.power) || (b.level - a.level);
+  });
+
+  const formatted = merged.map((item, idx) => ({
+    rank: idx + 1,
+    name: item.name,
+    clsName: item.clsName,
+    level: item.level,
+    gold: item.gold,
+    power: item.power,
+    expPct: String(item.expPct)
+  }));
+
+  const selfIdx = selfName ? formatted.findIndex(x => x.name === selfName) : -1;
+  const payload = {
+    kind: kind || 'power',
+    list: formatted
+  };
+  if (kind === 'power') {
+    payload.selfRank = selfIdx >= 0 ? selfIdx + 1 : 0;
+    payload.selfPower = selfPower;
+    payload.total = formatted.length;
+    payload.aheadPower = selfIdx > 0 ? formatted[selfIdx - 1].power : 0;
+  }
+  sock.fire('leaderboard', payload);
+}
+
+function refreshOpenGameViews() {
+  if (!simState.activeSocket) return;
+  pushWorldMeta(simState.activeSocket);
+  simState.activeSocket.fire('market', buildSimulatedMarketRows());
+  if (simState.inspectingBotAccount) {
+    inspectBot(simState.inspectingBotAccount, true);
+  }
+}
+
+async function inspectBot(account, keepBackup = false) {
+  if (!account) return restoreHumanSave();
+  const bot = await fetchSingleBot(account);
+  if (!bot || !window.__setCbMirror) return;
+
+  if (!simState.inspectingBotAccount && !keepBackup) {
+    try {
+      const curDb = window.__mockDB?.get();
+      const curSel = window.__mockSel?.();
+      simState.humanMirrorBackup = {
+        db: curDb ? JSON.parse(JSON.stringify(curDb)) : { chars: [null, null, null] },
+        slotIdx: curSel ?? -1
+      };
+    } catch {
+      simState.humanMirrorBackup = null;
+    }
+  }
+
+  simState.inspectingBotAccount = account;
+  if (typeof window !== 'undefined') window.__simInspectingBot = true;
+
+  // Clone char cleanly & strip afk so selecting doesn't double-simulate offline time
+  const charClone = JSON.parse(JSON.stringify(bot.char));
+  delete charClone.afk;
+
+  const botDb = {
+    chars: [charClone, null, null],
+    serverLevel: 1,
+    dropMul: 1,
+    wbDrop: 1,
+    goldMul: 1
+  };
+
+  window.__setCbMirror(botDb, -1);
+  if (simState.activeSocket) {
+    simState.activeSocket.fire('authOk', { username: bot.account });
+    simState.activeSocket.fire('charList', {
+      chars: [
+        {
+          name: charClone.name,
+          clsName: { knight: '騎士', elf: '妖精', mage: '法師', dark: '黑暗妖精' }[charClone.cls] || charClone.cls,
+          level: charClone.level,
+          portrait: `assets/character/${{ m_knight: '男騎士.jpg', f_knight: '女騎士.jpg', m_elf: '男妖精.jpg', f_elf: '女妖精.jpg', m_mage: '男法師.jpg', f_mage: '女法師.jpg', m_dark: '男黑暗妖精.png', f_dark: '女黑暗妖精.png' }[charClone.raw] || '男騎士.jpg'}`
+        },
+        null,
+        null
+      ]
+    });
+    setTimeout(() => {
+      simState.activeSocket?.emit('selectChar', 0);
+    }, 50);
+  }
+  renderHud();
+}
+
+function restoreHumanSave() {
+  if (!simState.inspectingBotAccount) return;
+  const backup = simState.humanMirrorBackup;
+  simState.inspectingBotAccount = null;
+  simState.humanMirrorBackup = null;
+  if (typeof window !== 'undefined') window.__simInspectingBot = false;
+
+  if (backup && window.__setCbMirror) {
+    window.__setCbMirror(backup.db, backup.slotIdx);
+    if (simState.activeSocket) {
+      const ch = backup.slotIdx >= 0 ? backup.db.chars?.[backup.slotIdx] : null;
+      if (ch) {
+        simState.activeSocket.emit('selectChar', backup.slotIdx);
+      } else {
+        simState.activeSocket.fire('charList', {
+          chars: (backup.db.chars || [null, null, null]).map(c => c && {
+            name: c.name,
+            clsName: { knight: '騎士', elf: '妖精', mage: '法師', dark: '黑暗妖精' }[c.cls] || c.cls,
+            level: c.level
+          })
+        });
+      }
+    }
+  }
+  renderHud();
+}
+
+// Floating World Timeline & Inspector HUD
+let hudRoot = null;
+let hudCollapsed = typeof window !== 'undefined' && window.innerWidth <= 640;
+let detailOpen = false;
+let cheatOpen = false;
+
+function getActiveCharSnapshot() {
+  try {
+    const db = window.__mockDB?.get?.();
+    const sel = window.__mockSel?.();
+    return (db && sel >= 0 && db.chars) ? db.chars[sel] || null : null;
+  } catch {
+    return null;
+  }
+}
+
+function buildHud() {
+  if (hudRoot) return;
+  const style = document.createElement('style');
+  style.textContent = `
+    #sim-hud { position:fixed; top:8px; right:8px; z-index:99999; font-family:system-ui,-apple-system,sans-serif; font-size:12px; color:#f3e6c8; background:rgba(20,14,9,0.94); border:1px solid #8a6d3b; border-radius:8px; box-shadow:0 4px 18px rgba(0,0,0,0.65); max-width:min(520px, calc(100vw - 16px)); }
+    #sim-hud * { box-sizing:border-box; }
+    #sim-hud-head { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 10px; background:linear-gradient(90deg,#2c1e12,#1c130b); border-radius:8px 8px 0 0; cursor:pointer; user-select:none; }
+    #sim-hud-head b { color:#f5c451; font-size:12px; }
+    #sim-hud-body { padding:8px 10px; display:flex; flex-direction:column; gap:6px; }
+    #sim-hud-body.hidden { display:none; }
+    .sim-row { display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
+    .sim-badge { background:#2a2015; border:1px solid #594426; padding:2px 6px; border-radius:4px; font-size:11px; color:#e5d2ab; }
+    .sim-btn { background:#3a2816; color:#f5c451; border:1px solid #7d5d2f; border-radius:4px; padding:3px 7px; font-size:11px; cursor:pointer; }
+    .sim-btn:hover { background:#4e361e; }
+    .sim-btn.active { background:#1e4d2b; border-color:#4ade80; color:#bbf7d0; }
+    .sim-inp { width:64px; background:#120d08; color:#fff; border:1px solid #6b532c; border-radius:4px; padding:2px 5px; font-size:11px; }
+    .sim-inp-wide { width:108px; }
+    .sim-inp-sm { width:46px; }
+    .sim-sel { flex:1; min-width:170px; background:#120d08; color:#f5e7c6; border:1px solid #6b532c; border-radius:4px; padding:3px 5px; font-size:11px; }
+    #sim-detail, #sim-cheat { max-height:240px; overflow:auto; border-top:1px solid #44321c; padding-top:6px; margin-top:4px; font-size:11px; line-height:1.45; }
+    #sim-detail.hidden, #sim-cheat.hidden { display:none; }
+    .sim-sec-title { color:#f5c451; font-weight:600; margin:4px 0 2px; }
+    .sim-stat-grid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:4px; }
+    .sim-stat-cell { display:flex; align-items:center; justify-content:space-between; gap:4px; background:#1a120b; border:1px solid #4a3721; border-radius:4px; padding:2px 5px; }
+  `;
+  document.head.appendChild(style);
+
+  hudRoot = document.createElement('div');
+  hudRoot.id = 'sim-hud';
+  document.body.appendChild(hudRoot);
+}
+
+function renderHud() {
+  if (!hudRoot) buildHud();
+  const s = simState.summary || { tick: 0, inGameDays: 0, avgLevel: 1, maxLevel: 1, totalTrades: 0, openListings: 0 };
+  const modeLabel = simState.mode === 'server' ? '本機模擬' : '靜態快照';
+  const inspectLabel = simState.inspectingBotAccount ? `觀察中: ${simState.inspectingBotAccount}` : '我的存檔(安全隔離)';
+
+  const botOptions = [
+    `<option value="">👤 我的帳號（不覆蓋原存檔）</option>`,
+    ...simState.botsBrief.map(b => {
+      const hName = b.homeName || simState.zoneNames[b.home] || b.home || '說話之島';
+      const zName = b.zoneName || simState.zoneNames[b.zone] || b.zone || '';
+      const locTag = b.inVillage ? `${hName}(村)` : `${hName}·${zName}`;
+      const modeTag = b.huntMode === 'material' ? '⛏️' : b.huntMode === 'scroll' ? '📜' : '⚔️';
+      return `<option value="${b.account}" ${simState.inspectingBotAccount === b.account ? 'selected' : ''}>${b.account} · ${b.name} (${b.clsName} Lv.${b.level} · ${modeTag}${locTag})</option>`;
+    })
+  ].join('');
+
+  const tradesHtml = (s.recentTrades || []).slice(0, 8).map(t =>
+    `<div>[T${t.tick}] <b>${t.seller}</b> → <b>${t.buyer}</b>：${t.n}${t.en ? ` +${t.en}` : ''}（${Number(t.p).toLocaleString()} 金幣）</div>`
+  ).join('') || '<div style="color:#9a8868">尚無交易紀錄</div>';
+
+  const eventsHtml = (s.recentEvents || []).slice(0, 8).map(e =>
+    `<div>[T${e.tick}] ${e.text}</div>`
+  ).join('') || '<div style="color:#9a8868">尚無重大事件</div>';
+
+  const levelUpsHtml = (s.recentLevelUps || []).slice(0, 10).map(lu =>
+    `<div>[T${lu.t}] <b>${lu.name}</b> Lv.${lu.from}→<b>${lu.to}</b> · ${lu.zn}（擊殺 ${lu.m}）</div>`
+  ).join('') || '<div style="color:#9a8868">尚無升級紀錄</div>';
+
+  const marketOpenHtml = (simState.market?.list || []).slice(0, 10).map(m =>
+    `<div>#${m.id} ${m.sellerName} 賣 <b>${m.item.n}${m.item.en ? ` +${m.item.en}` : ''}</b> · ${Number(m.price).toLocaleString()}g ${m.auc ? '[競標]' : '[直購]'}</div>`
+  ).join('') || '<div style="color:#9a8868">目前無掛單</div>';
+
+  hudRoot.innerHTML = `
+    <div id="sim-hud-head">
+      <b>🌍 100人世界時間軸 · Tick ${simState.viewingTick} (${(simState.viewingTick / 24).toFixed(2)}天)</b>
+      <span class="sim-badge">${hudCollapsed ? '展開 ▼' : '收合 ▲'}</span>
+    </div>
+    <div id="sim-hud-body" class="${hudCollapsed ? 'hidden' : ''}">
+      <div class="sim-row">
+        <span class="sim-badge">${modeLabel}</span>
+        <span class="sim-badge">1x 原版倍率</span>
+        <span class="sim-badge">均等 Lv.${s.avgLevel} / 最高 Lv.${s.maxLevel}</span>
+        <span class="sim-badge">交易 ${s.totalTrades} 筆 / 掛單 ${s.openListings}</span>
+      </div>
+      <div class="sim-row">
+        <span>看任意 Tick:</span>
+        <button id="sim-prev1-btn" class="sim-btn">-1</button>
+        <input id="sim-tick-inp" class="sim-inp" type="number" min="0" value="${simState.viewingTick}">
+        <button id="sim-next1-btn" class="sim-btn">+1</button>
+        <button id="sim-go-btn" class="sim-btn">前往</button>
+        <button id="sim-t0-btn" class="sim-btn">T0</button>
+        <button id="sim-t10-btn" class="sim-btn">T10</button>
+        <button id="sim-t50-btn" class="sim-btn">T50</button>
+        <button id="sim-t100-btn" class="sim-btn">T100</button>
+        <button id="sim-t200-btn" class="sim-btn">T200</button>
+        <button id="sim-t300-btn" class="sim-btn">T300</button>
+        <button id="sim-t400-btn" class="sim-btn">T400</button>
+        <button id="sim-t500-btn" class="sim-btn">T500</button>
+        ${simState.mode === 'server' ? `
+          <button id="sim-step1-btn" class="sim-btn">+1T(1時)</button>
+          <button id="sim-step24-btn" class="sim-btn">+24T(1天)</button>
+          <button id="sim-auto-btn" class="sim-btn ${simState.autoEnabled ? 'active' : ''}">自動(${simState.ticksPerHour}T/時):${simState.autoEnabled ? '開' : '關'}</button>
+        ` : `<span class="sim-badge">最新 T${simState.latestTick}</span>`}
+      </div>
+      <div class="sim-row">
+        <select id="sim-bot-sel" class="sim-sel">${botOptions}</select>
+        ${simState.inspectingBotAccount
+          ? `<button id="sim-back-human" class="sim-btn active">🔙 回我的帳號</button>`
+          : `<span class="sim-badge">${inspectLabel}</span>`}
+        <button id="sim-cheat-btn" class="sim-btn ${cheatOpen ? 'active' : ''}">🎭 調角色數值</button>
+        <button id="sim-detail-btn" class="sim-btn ${detailOpen ? 'active' : ''}">${detailOpen ? '隱藏世界動態' : '世界動態/交易所'}</button>
+        <a href="./board.html" target="_blank" rel="noopener" class="sim-btn" style="text-decoration:none">📊 紀錄看板</a>
+      </div>
+      ${(() => {
+        const ch = getActiveCharSnapshot();
+        const attr = ch?.attr || {};
+        if (!cheatOpen) return '<div id="sim-cheat" class="hidden"></div>';
+        if (!ch) {
+          return `<div id="sim-cheat"><div style="color:#d6b984">請先登入並進入角色，即可調整等級、金幣與六項基礎能力。</div></div>`;
+        }
+        return `
+          <div id="sim-cheat">
+            <div class="sim-sec-title">🎭 角色數值調整 · ${ch.name}${simState.inspectingBotAccount ? '（觀察預覽，不改原存檔）' : ''}</div>
+            <div class="sim-row">
+              <span>等級</span>
+              <input id="sim-ch-lv" class="sim-inp sim-inp-sm" type="number" min="1" max="999" value="${ch.level || 1}">
+              <button class="sim-btn sim-lv-preset" data-lv="50">50</button>
+              <button class="sim-btn sim-lv-preset" data-lv="70">70</button>
+              <button class="sim-btn sim-lv-preset" data-lv="99">99</button>
+              <span>餘點</span>
+              <input id="sim-ch-bonus" class="sim-inp sim-inp-sm" type="number" min="0" max="999" value="${ch.bonus || 0}">
+            </div>
+            <div class="sim-row" style="margin-top:4px">
+              <span>金幣</span>
+              <input id="sim-ch-gold" class="sim-inp sim-inp-wide" type="number" min="0" value="${Math.floor(ch.gold || 0)}">
+              <button class="sim-btn sim-gold-add" data-add="1000000">+100萬</button>
+              <button class="sim-btn sim-gold-add" data-add="10000000">+1000萬</button>
+              <button class="sim-btn sim-gold-add" data-add="100000000">+1億</button>
+            </div>
+            <div class="sim-stat-grid" style="margin-top:5px">
+              <label class="sim-stat-cell"><span>力量</span><input id="sim-st-str" class="sim-inp sim-inp-sm" type="number" min="1" max="999" value="${attr.str ?? 10}"></label>
+              <label class="sim-stat-cell"><span>敏捷</span><input id="sim-st-dex" class="sim-inp sim-inp-sm" type="number" min="1" max="999" value="${attr.dex ?? 10}"></label>
+              <label class="sim-stat-cell"><span>體質</span><input id="sim-st-con" class="sim-inp sim-inp-sm" type="number" min="1" max="999" value="${attr.con ?? 10}"></label>
+              <label class="sim-stat-cell"><span>智力</span><input id="sim-st-int" class="sim-inp sim-inp-sm" type="number" min="1" max="999" value="${attr.int ?? 10}"></label>
+              <label class="sim-stat-cell"><span>精神</span><input id="sim-st-wis" class="sim-inp sim-inp-sm" type="number" min="1" max="999" value="${attr.wis ?? 10}"></label>
+              <label class="sim-stat-cell"><span>魅力</span><input id="sim-st-cha" class="sim-inp sim-inp-sm" type="number" min="1" max="999" value="${attr.cha ?? 10}"></label>
+            </div>
+            <div class="sim-row" style="margin-top:6px">
+              <button id="sim-ch-apply" class="sim-btn active">✅ 套用到角色</button>
+              <button id="sim-ch-all-plus" class="sim-btn">六圍 +5</button>
+              <button id="sim-ch-reload" class="sim-btn">↻ 讀取目前</button>
+            </div>
+          </div>
+        `;
+      })()}
+      <div id="sim-detail" class="${detailOpen ? '' : 'hidden'}">
+        <div class="sim-sec-title">⬆️ 最近升級打怪紀錄（地圖 / 怪物）</div>
+        ${levelUpsHtml}
+        <div class="sim-sec-title">⚖️ 最近玩家間交易（100人共有拍賣場）</div>
+        ${tradesHtml}
+        <div class="sim-sec-title">📢 世界事件（升級 / 衝裝 / 娃娃）</div>
+        ${eventsHtml}
+        <div class="sim-sec-title">🛒 目前公開掛單前10筆</div>
+        ${marketOpenHtml}
+      </div>
+    </div>
+  `;
+
+  hudRoot.querySelector('#sim-hud-head').onclick = () => {
+    hudCollapsed = !hudCollapsed;
+    renderHud();
+  };
+  hudRoot.querySelector('#sim-prev1-btn').onclick = () => loadWorldState(Math.max(0, simState.viewingTick - 1));
+  hudRoot.querySelector('#sim-next1-btn').onclick = () => loadWorldState(simState.viewingTick + 1);
+  hudRoot.querySelector('#sim-go-btn').onclick = () => {
+    const val = Number(hudRoot.querySelector('#sim-tick-inp').value || 0);
+    loadWorldState(val);
+  };
+  for (const t of [0, 10, 50, 100, 200, 300, 400, 500]) {
+    const b = hudRoot.querySelector(`#sim-t${t}-btn`);
+    if (b) b.onclick = () => loadWorldState(t);
+  }
+  const s1 = hudRoot.querySelector('#sim-step1-btn');
+  if (s1) s1.onclick = async () => {
+    await apiJson('/sim-api/step?ticks=1', { method: 'POST', body: '{}' });
+    await loadWorldState(null);
+  };
+  const s24 = hudRoot.querySelector('#sim-step24-btn');
+  if (s24) s24.onclick = async () => {
+    await apiJson('/sim-api/step?ticks=24', { method: 'POST', body: '{}' });
+    await loadWorldState(null);
+  };
+  const ab = hudRoot.querySelector('#sim-auto-btn');
+  if (ab) ab.onclick = async () => {
+    const res = await apiJson('/sim-api/auto', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: !simState.autoEnabled })
+    });
+    simState.autoEnabled = !!res.autoEnabled;
+    renderHud();
+  };
+  hudRoot.querySelector('#sim-bot-sel').onchange = (e) => {
+    const acc = e.target.value;
+    if (!acc) restoreHumanSave();
+    else inspectBot(acc);
+  };
+  const bh = hudRoot.querySelector('#sim-back-human');
+  if (bh) bh.onclick = () => restoreHumanSave();
+  hudRoot.querySelector('#sim-cheat-btn').onclick = () => {
+    cheatOpen = !cheatOpen;
+    renderHud();
+  };
+  hudRoot.querySelectorAll('.sim-lv-preset').forEach(btn => {
+    btn.onclick = () => {
+      const inp = hudRoot.querySelector('#sim-ch-lv');
+      if (inp) inp.value = btn.dataset.lv;
+    };
+  });
+  hudRoot.querySelectorAll('.sim-gold-add').forEach(btn => {
+    btn.onclick = () => {
+      const inp = hudRoot.querySelector('#sim-ch-gold');
+      if (inp) inp.value = Math.max(0, Math.floor(Number(inp.value || 0)) + Number(btn.dataset.add || 0));
+    };
+  });
+  const allPlusBtn = hudRoot.querySelector('#sim-ch-all-plus');
+  if (allPlusBtn) allPlusBtn.onclick = () => {
+    for (const k of ['str', 'dex', 'con', 'int', 'wis', 'cha']) {
+      const inp = hudRoot.querySelector('#sim-st-' + k);
+      if (inp) inp.value = Math.min(999, Math.max(1, Math.floor(Number(inp.value || 10)) + 5));
+    }
+  };
+  const chReloadBtn = hudRoot.querySelector('#sim-ch-reload');
+  if (chReloadBtn) chReloadBtn.onclick = () => renderHud();
+  const chApplyBtn = hudRoot.querySelector('#sim-ch-apply');
+  if (chApplyBtn) chApplyBtn.onclick = () => {
+    if (typeof window.__mockEditChar !== 'function') return;
+    const res = window.__mockEditChar({
+      level: Number(hudRoot.querySelector('#sim-ch-lv')?.value),
+      bonus: Number(hudRoot.querySelector('#sim-ch-bonus')?.value),
+      gold: Number(hudRoot.querySelector('#sim-ch-gold')?.value),
+      attr: {
+        str: Number(hudRoot.querySelector('#sim-st-str')?.value),
+        dex: Number(hudRoot.querySelector('#sim-st-dex')?.value),
+        con: Number(hudRoot.querySelector('#sim-st-con')?.value),
+        int: Number(hudRoot.querySelector('#sim-st-int')?.value),
+        wis: Number(hudRoot.querySelector('#sim-st-wis')?.value),
+        cha: Number(hudRoot.querySelector('#sim-st-cha')?.value)
+      }
+    });
+    if (res) {
+      simState.activeSocket?.fire('toast', `已調整 ${res.name}：Lv.${res.level}、金幣 ${res.gold.toLocaleString()}`);
+      renderHud();
+    }
+  };
+  hudRoot.querySelector('#sim-detail-btn').onclick = () => {
+    detailOpen = !detailOpen;
+    renderHud();
+  };
+}
+
+// Initialize once DOM & game-debug2.js are ready
+function boot() {
+  installSocketHooks();
+  buildHud();
+  loadWorldState(null);
+  setInterval(() => {
+    if (!document.hidden) syncIfNewTick(0);
+  }, 30000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) syncIfNewTick(10000);
+  });
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', boot);
+} else {
+  boot();
+}

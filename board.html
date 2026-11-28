@@ -1,0 +1,2211 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>亞丁世界 100 人模擬生態與交易所紀錄看板</title>
+  <style>
+    :root {
+      --bg-light: #f6f7fb;
+      --surface-light: #ffffff;
+      --surface-2-light: #eef1f7;
+      --border-light: #d5dce8;
+      --text-light: #171d29;
+      --muted-light: #56637a;
+      --accent-light: #9a6700;
+      --accent-ink-light: #ffffff;
+      --ok-light: #137333;
+      --warn-light: #b33818;
+      --link-light: #0d5bd9;
+
+      --bg-dark: #0e1118;
+      --surface-dark: #161b26;
+      --surface-2-dark: #1d2433;
+      --border-dark: #2c364d;
+      --text-dark: #eaeef7;
+      --muted-dark: #9aa7c0;
+      --accent-dark: #e6b84c;
+      --accent-ink-dark: #161207;
+      --ok-dark: #5de08d;
+      --warn-dark: #ff8c69;
+      --link-dark: #7db7ff;
+
+      --bg: var(--bg-light);
+      --surface: var(--surface-light);
+      --surface-2: var(--surface-2-light);
+      --border: var(--border-light);
+      --text: var(--text-light);
+      --muted: var(--muted-light);
+      --accent: var(--accent-light);
+      --accent-ink: var(--accent-ink-light);
+      --ok: var(--ok-light);
+      --warn: var(--warn-light);
+      --link: var(--link-light);
+
+      color-scheme: light dark;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: var(--bg-dark);
+        --surface: var(--surface-dark);
+        --surface-2: var(--surface-2-dark);
+        --border: var(--border-dark);
+        --text: var(--text-dark);
+        --muted: var(--muted-dark);
+        --accent: var(--accent-dark);
+        --accent-ink: var(--accent-ink-dark);
+        --ok: var(--ok-dark);
+        --warn: var(--warn-dark);
+        --link: var(--link-dark);
+      }
+    }
+
+    @supports (color: light-dark(white, black)) {
+      :root {
+        --bg: light-dark(var(--bg-light), var(--bg-dark));
+        --surface: light-dark(var(--surface-light), var(--surface-dark));
+        --surface-2: light-dark(var(--surface-2-light), var(--surface-2-dark));
+        --border: light-dark(var(--border-light), var(--border-dark));
+        --text: light-dark(var(--text-light), var(--text-dark));
+        --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --accent: light-dark(var(--accent-light), var(--accent-dark));
+        --accent-ink: light-dark(var(--accent-ink-light), var(--accent-ink-dark));
+        --ok: light-dark(var(--ok-light), var(--ok-dark));
+        --warn: light-dark(var(--warn-light), var(--warn-dark));
+        --link: light-dark(var(--link-light), var(--link-dark));
+        accent-color: var(--accent);
+        scrollbar-color: var(--border) var(--bg);
+      }
+    }
+
+    @supports not (scrollbar-color: auto) {
+      .table-wrapper, body { scrollbar-width: auto; }
+      .table-wrapper::-webkit-scrollbar, body::-webkit-scrollbar { width: 10px; height: 10px; }
+      .table-wrapper::-webkit-scrollbar-thumb, body::-webkit-scrollbar-thumb { background: var(--border); }
+      .table-wrapper::-webkit-scrollbar-track, body::-webkit-scrollbar-track { background: var(--bg); }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      overflow-wrap: break-word;
+    }
+
+    .wrap {
+      max-inline-size: 1280px;
+      margin-inline: auto;
+      padding: clamp(12px, 2.5vw, 24px);
+    }
+
+    header.topbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 18px;
+      align-items: center;
+      justify-content: space-between;
+      padding-block-end: 16px;
+      border-block-end: 1px solid var(--border);
+      margin-block-end: 18px;
+    }
+
+    .title-group h1 {
+      margin: 0 0 4px;
+      font-size: clamp(1.2rem, 2.4vw, 1.65rem);
+      color: var(--accent);
+      letter-spacing: 0.02em;
+    }
+
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 13px;
+      min-block-size: 38px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .btn.primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+    }
+
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn:focus-visible, input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .tick-ctrl {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 8px;
+    }
+
+    .tick-ctrl input {
+      width: 68px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 4px 6px;
+      font: inherit;
+      font-size: 0.86rem;
+    }
+
+    .tick-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+      gap: 8px;
+      margin-block-end: 14px;
+    }
+
+    .tick-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 8px 6px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      font: inherit;
+      transition: border-color .15s, background-color .15s, transform .1s;
+    }
+
+    .tick-card:hover {
+      border-color: var(--accent);
+      background: var(--surface-2);
+    }
+
+    .tick-card.active {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .tick-card strong { font-size: 0.96rem; color: var(--accent); }
+    .tick-card span { font-size: 0.74rem; color: var(--muted); }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 12px;
+      margin-block-end: 18px;
+    }
+
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 15px;
+    }
+
+    .kpi-label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-block-end: 4px;
+    }
+
+    .kpi-val {
+      font-size: 1.35rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+
+    .kpi-sub {
+      font-size: 0.79rem;
+      color: var(--muted);
+      margin-block-start: 3px;
+    }
+
+    /* Collapsible Cards & Ticker */
+    .ticker-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-block-end: 14px;
+    }
+
+    .ticker-box summary {
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--accent);
+      user-select: none;
+    }
+
+    .tier-intro-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
+      gap: 10px;
+      margin-block-start: 10px;
+    }
+
+    .tier-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.85rem;
+    }
+
+    .tier-card-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-block-end: 6px;
+      font-weight: 700;
+    }
+
+    .tier-card p {
+      margin: 4px 0;
+      color: var(--muted);
+    }
+
+    .tier-live {
+      font-size: 0.8rem;
+      color: var(--text);
+      margin-block-start: 6px;
+      padding-block-start: 6px;
+      border-block-start: 1px dashed var(--border);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ticker-list {
+      margin: 8px 0 0;
+      padding-inline-start: 18px;
+      font-size: 0.86rem;
+      display: grid;
+      gap: 4px;
+    }
+
+    /* Tabs */
+    .tablist {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      scroll-snap-type: inline proximity;
+      border-block-end: 1px solid var(--border);
+      margin-block-end: 14px;
+      scrollbar-width: thin;
+    }
+
+    .tablist button[role="tab"] {
+      flex: none;
+      scroll-snap-align: start;
+      position: relative;
+      padding: 10px 15px;
+      background: transparent;
+      border: 0;
+      color: var(--muted);
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .tablist button[role="tab"][aria-selected="true"] {
+      color: var(--accent);
+    }
+
+    .tablist button[role="tab"][aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      border-block-end: 3px solid var(--accent);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-block-end: 12px;
+    }
+
+    .controls input[type="search"],
+    .controls select {
+      min-block-size: 38px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.9rem;
+    }
+
+    .controls input[type="search"] {
+      flex: 1 1 220px;
+      max-inline-size: 360px;
+    }
+
+    .count-note {
+      margin-inline-start: auto;
+      font-size: 0.86rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sr-only-caption,
+    .sr-status {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    /* Responsive + Sortable Tables */
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      max-block-size: min(640px, 72vh);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      container-type: inline-size;
+    }
+
+    .table-wrapper table {
+      inline-size: 100%;
+      min-inline-size: 700px;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.9rem;
+    }
+
+    thead {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+      background: var(--surface-2);
+    }
+
+    th, td {
+      padding: 9px 12px;
+      border-block-end: 1px solid var(--border);
+      text-align: start;
+      vertical-align: middle;
+    }
+
+    th[data-align="end"], td[data-align="end"] {
+      text-align: end;
+      font-variant-numeric: tabular-nums;
+    }
+
+    th { font-weight: 700; color: var(--muted); }
+    thead th { white-space: nowrap; }
+    thead th:has(> button) { padding: 0; }
+
+    thead th > button {
+      inline-size: 100%;
+      min-block-size: 40px;
+      padding: 8px 12px;
+      background: transparent;
+      border: 0;
+      color: inherit;
+      font: inherit;
+      font-weight: 700;
+      text-align: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      justify-content: space-between;
+    }
+
+    thead th[data-align="end"] > button { justify-content: flex-end; }
+    .sort-ind::after { content: "↕"; opacity: 0.35; font-size: 0.8em; }
+    th[aria-sort="ascending"] .sort-ind::after { content: "▲"; opacity: 1; color: var(--accent); }
+    th[aria-sort="descending"] .sort-ind::after { content: "▼"; opacity: 1; color: var(--accent); }
+
+    tbody th {
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 600;
+      text-align: start;
+    }
+
+    tbody th:first-child {
+      position: sticky;
+      inset-inline-start: 0;
+      z-index: 1;
+    }
+
+    tbody tr:hover td, tbody tr:hover th {
+      background: var(--surface-2);
+    }
+
+    .item-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .item-icon {
+      width: 26px;
+      height: 26px;
+      image-rendering: pixelated;
+      flex: none;
+      border-radius: 4px;
+      background: rgba(0, 0, 0, 0.22);
+      object-fit: contain;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      white-space: nowrap;
+    }
+
+    .badge.merchant { color: var(--warn); border-color: var(--warn); }
+    .badge.gambler { color: var(--accent); border-color: var(--accent); }
+    .badge.balanced { color: var(--link); border-color: var(--link); }
+    .badge.conservative { color: var(--ok); border-color: var(--ok); }
+    .badge.collector { color: #c084fc; border-color: #a855f7; }
+    .badge.grinder { color: #38bdf8; border-color: #0284c7; }
+    .badge.win { color: var(--ok); border-color: var(--ok); }
+    .badge.fail { color: var(--warn); border-color: var(--warn); }
+
+    .link-btn {
+      background: none;
+      border: 0;
+      padding: 2px 0;
+      color: var(--link);
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      text-align: start;
+    }
+
+    .pager {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+      margin-block-start: 10px;
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--surface);
+      font-size: 0.86rem;
+    }
+
+    .pager-btns {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pager button {
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .pager button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    .pager button:disabled { opacity: 0.42; cursor: not-allowed; }
+    .pager select {
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font: inherit;
+    }
+
+    @container (width < 640px) {
+      .table-wrapper table { min-inline-size: 0; }
+      .table-wrapper table, .table-wrapper thead, .table-wrapper tbody, .table-wrapper th, .table-wrapper td { display: block; }
+      .table-wrapper thead { display: none; }
+      .table-wrapper tr {
+        display: flex;
+        flex-direction: column;
+        margin: 10px 4px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow: hidden;
+        background: var(--surface);
+      }
+      .table-wrapper tbody th {
+        order: -1;
+        position: static;
+        inset-inline-start: auto;
+        background: var(--surface-2);
+        border-block-end: 1px solid var(--border);
+        white-space: normal;
+        padding: 10px 12px;
+      }
+      .table-wrapper td {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 4px 12px;
+        text-align: end;
+        padding: 8px 12px;
+      }
+      .table-wrapper td::before {
+        flex: 0 0 auto;
+        color: var(--muted);
+        font-weight: 600;
+        text-align: start;
+        font-size: 0.84rem;
+      }
+      .table-wrapper td:nth-child(1)::before { content: var(--label-1) ": "; }
+      .table-wrapper td:nth-child(2)::before { content: var(--label-2) ": "; }
+      .table-wrapper td:nth-child(3)::before { content: var(--label-3) ": "; }
+      .table-wrapper td:nth-child(4)::before { content: var(--label-4) ": "; }
+      .table-wrapper td:nth-child(5)::before { content: var(--label-5) ": "; }
+      .table-wrapper td:nth-child(6)::before { content: var(--label-6) ": "; }
+      .table-wrapper td:nth-child(7)::before { content: var(--label-7) ": "; }
+    }
+
+    /* Modal Dialog */
+    dialog#npcDlg {
+      max-inline-size: min(760px, 94vw);
+      inline-size: 100%;
+      max-block-size: 88vh;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    dialog#npcDlg::backdrop {
+      background: rgba(0, 0, 0, 0.62);
+      backdrop-filter: blur(2px);
+    }
+
+    .dlg-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 16px;
+      border-block-end: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+
+    .dlg-hdr h2 {
+      margin: 0;
+      font-size: 1.08rem;
+      color: var(--accent);
+    }
+
+    .dlg-body {
+      padding: 14px 16px;
+      overflow-y: auto;
+      max-block-size: calc(88vh - 64px);
+    }
+
+    .eq-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+      gap: 8px;
+      margin-block: 10px 14px;
+    }
+
+    .eq-card {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface-2);
+      font-size: 0.86rem;
+    }
+
+    .dlg-table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .dlg-shop {
+      inline-size: 100%;
+      min-inline-size: 460px;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+
+    .dlg-shop th, .dlg-shop td {
+      padding: 7px 9px;
+      border-block-end: 1px solid var(--border);
+    }
+
+    @media (max-width: 640px) {
+      .wrap { padding: 10px 10px max(18px, env(safe-area-inset-bottom, 0px)); }
+      .actions { inline-size: 100%; }
+      .actions .btn { flex: 1 1 auto; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .controls input[type="search"] { flex: 1 1 100%; max-inline-size: 100%; }
+      .controls select { flex: 1 1 calc(50% - 4px); min-inline-size: 0; }
+      .count-note { flex: 1 0 100%; margin-inline-start: 0; }
+      .table-wrapper { max-block-size: none; border: 0; background: transparent; overflow: visible; }
+      .pager { flex-direction: column; align-items: stretch; text-align: center; }
+      .pager-btns { justify-content: center; }
+      .eq-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div class="title-group">
+        <h1>亞丁世界 100 人模擬生態與交易所紀錄看板</h1>
+        <div class="meta-row">
+          <span>目前檢視：<strong id="mTick">-</strong></span>
+          <span>虛擬天數：<strong id="mDays">-</strong></span>
+          <span>倍率：<strong id="mMul">1x 原版</strong></span>
+          <span>最後更新：<strong id="mTime">載入中…</strong></span>
+        </div>
+      </div>
+      <div class="actions">
+        <div class="tick-ctrl">
+          <label for="inpTick" style="font-size:0.84rem;color:var(--muted)">Tick</label>
+          <button type="button" class="btn" id="btnTickPrev10" style="min-block-size:30px;padding:4px 7px" title="減 10 Tick">-10</button>
+          <button type="button" class="btn" id="btnTickPrev1" style="min-block-size:30px;padding:4px 8px" title="上一個 Tick">▼ -1</button>
+          <input type="number" id="inpTick" min="1" step="1" value="1">
+          <button type="button" class="btn" id="btnTickNext1" style="min-block-size:30px;padding:4px 8px" title="下一個 Tick">+1 ▲</button>
+          <button type="button" class="btn" id="btnTickNext10" style="min-block-size:30px;padding:4px 7px" title="加 10 Tick">+10</button>
+          <button type="button" class="btn" id="btnGoTick" style="min-block-size:30px;padding:4px 9px">查看</button>
+          <button type="button" class="btn" id="btnLatest" style="min-block-size:30px;padding:4px 9px">最新</button>
+        </div>
+        <button type="button" class="btn primary" id="btnReload">立即刷新</button>
+        <a class="btn" href="./index.html">🎮 回到遊戲</a>
+        <a class="btn" href="./world/latest.json" target="_blank" rel="noopener">存檔 JSON</a>
+      </div>
+    </header>
+
+    <section class="tick-cards" aria-label="快速切換模擬 Tick 點選卡片">
+      <button type="button" class="tick-card js-jump-tick" data-tick="1"><strong>Tick 1</strong><span>開服起點</span></button>
+      <button type="button" class="tick-card js-jump-tick" data-tick="10"><strong>Tick 10</strong><span>10 小時</span></button>
+      <button type="button" class="tick-card js-jump-tick" data-tick="50"><strong>Tick 50</strong><span>2.08 天</span></button>
+      <button type="button" class="tick-card js-jump-tick" data-tick="100"><strong>Tick 100</strong><span>4.17 天</span></button>
+      <button type="button" class="tick-card js-jump-tick" data-tick="200"><strong>Tick 200</strong><span>8.33 天</span></button>
+      <button type="button" class="tick-card js-jump-tick" data-tick="300"><strong>Tick 300</strong><span>12.50 天</span></button>
+      <button type="button" class="tick-card js-jump-tick" data-tick="400"><strong>Tick 400</strong><span>16.67 天</span></button>
+      <button type="button" class="tick-card js-jump-tick" data-tick="500"><strong>Tick 500</strong><span>20.83 天</span></button>
+    </section>
+
+    <section class="kpi-grid" aria-label="世界摘要數據">
+      <div class="kpi">
+        <div class="kpi-label">模擬玩家總數</div>
+        <div class="kpi-val" id="kTotal">-</div>
+        <div class="kpi-sub" id="kClsMix">-</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">全服平均等級</div>
+        <div class="kpi-val" id="kLv">-</div>
+        <div class="kpi-sub" id="kLvRange">-</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">人均持有金幣</div>
+        <div class="kpi-val" id="kGold">-</div>
+        <div class="kpi-sub" id="kGoldMax">-</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">交易所公開掛單</div>
+        <div class="kpi-val" id="kOpen">-</div>
+        <div class="kpi-sub" id="kOpenMix">-</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">累計玩家間成交</div>
+        <div class="kpi-val" id="kTrades">-</div>
+        <div class="kpi-sub" id="kVolume">-</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">行情收錄品項</div>
+        <div class="kpi-val" id="kMarketRef">-</div>
+        <div class="kpi-sub">含材料／寶石／捲軸／技能書／裝備</div>
+      </div>
+    </section>
+
+    <details class="ticker-box" open>
+      <summary>六大玩家性格生態詳細模式與即時統計（100 位玩家 · 1x 原版 · Lv.45+ 解鎖交易所 · 自動吃萬能藥）</summary>
+      <div class="tier-intro-grid">
+        <article class="tier-card">
+          <div class="tier-card-hdr"><span class="badge balanced">穩健冒險者 (balanced)</span><span>練功 86% · 村莊 14%</span></div>
+          <p><strong>強化／交易：</strong>衝裝上限 <strong>安定+1</strong>，上架定價 <strong>0.85~1.15×</strong>。以衝等為主（70%），偶爾打材料做裝（14%）或刷卷軸圖賺錢（16%），達 Lv.45 後正常買賣。</p>
+          <div class="tier-live" data-pers="balanced">統計中…</div>
+        </article>
+        <article class="tier-card">
+          <div class="tier-card-hdr"><span class="badge conservative">保守農夫 (conservative)</span><span>練功 82% · 村莊 18%</span></div>
+          <p><strong>強化／交易：</strong>只在 <strong>安定值內</strong>強化絕不爆裝，定價 <strong>0.90~1.10×</strong>。有 <strong>28%</strong> 機率專程去低中階圖農材料做裝/賣材料，穩妥累積金幣。</p>
+          <div class="tier-live" data-pers="conservative">統計中…</div>
+        </article>
+        <article class="tier-card">
+          <div class="tier-card-hdr"><span class="badge gambler">衝裝賭徒 (gambler)</span><span>練功 86% · 村莊 14%</span></div>
+          <p><strong>強化／交易：</strong>武器敢衝到 <strong>安定+3（+9神武）</strong>、防具停在 <strong>安定+1</strong>，定價 <strong>1.00~1.28×</strong>。有 <strong>30%+</strong> 機率跑夢幻之島／高卷軸圖刷武防卷，專衝高價強化裝轉賣。</p>
+          <div class="tier-live" data-pers="gambler">統計中…</div>
+        </article>
+        <article class="tier-card">
+          <div class="tier-card-hdr"><span class="badge merchant">奇岩商人 (merchant)</span><span>練功 65% · 村莊 35%</span></div>
+          <p><strong>強化／交易：</strong>待在村莊擺攤時間最多（35%），定價 <strong>1.05~1.28×</strong>。打怪時有 <strong>52%</strong> 時間專門跑材料圖（24%）與卷軸圖（28%）補貨轉賣獲利。</p>
+          <div class="tier-live" data-pers="merchant">統計中…</div>
+        </article>
+        <article class="tier-card">
+          <div class="tier-card-hdr"><span class="badge grinder">練功肝帝 (grinder)</span><span>練功 95% · 村莊 5%</span></div>
+          <p><strong>強化／交易：</strong>95% 在外打怪、衝裝 <strong>安定+1</strong>、<strong>0.75~0.95×</strong> 急售變現。雖主力衝等（75%），但強大後也會抽空回材料圖（15%）做／試煉裝備或打卷（10%）。</p>
+          <div class="tier-live" data-pers="grinder">統計中…</div>
+        </article>
+      </div>
+    </details>
+
+    <details class="ticker-box" open>
+      <summary>🗺️ 各村莊與地圖即時人口分佈（點擊地區可直接篩選玩家）</summary>
+      <div style="margin-top:8px;display:grid;gap:8px;font-size:0.84rem">
+        <div>
+          <div style="color:var(--muted);margin-bottom:4px;font-weight:600">據點村莊（100 人所屬生活圈）</div>
+          <div id="villagePills" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+        </div>
+        <div>
+          <div style="color:var(--muted);margin-bottom:4px;font-weight:600">目前所在位置（地圖打寶 / 村莊休整）</div>
+          <div id="mapPills" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+        </div>
+      </div>
+    </details>
+
+    <details class="ticker-box" open>
+      <summary>世界近期快報（最近 10 則）</summary>
+      <ul class="ticker-list" id="tickerList"></ul>
+    </details>
+
+    <div class="tablist" role="tablist" aria-label="資料分頁">
+      <button type="button" role="tab" id="tab-shops" aria-selected="true">交易所貨架 (<span id="cShops">0</span>)</button>
+      <button type="button" role="tab" id="tab-npcs" aria-selected="false">100 位玩家 (<span id="cNpcs">100</span>)</button>
+      <button type="button" role="tab" id="tab-market" aria-selected="false">全服行情基準 (<span id="cMarket">0</span>)</button>
+      <button type="button" role="tab" id="tab-events" aria-selected="false">世界事件紀錄 (<span id="cEvents">0</span>)</button>
+      <button type="button" role="tab" id="tab-trades" aria-selected="false">100 人交易紀錄 (<span id="cTrades">0</span>)</button>
+      <button type="button" role="tab" id="tab-levels" aria-selected="false">升級打怪紀錄 (<span id="cLevels">0</span>)</button>
+      <button type="button" role="tab" id="tab-ticklogs" aria-selected="false">近100 Tick 行動紀錄 (<span id="cTickLogs">0</span>)</button>
+    </div>
+
+    <div id="sortStatus" class="sr-status" role="status"></div>
+
+    <!-- Panel 1: Market Listings -->
+    <section role="tabpanel" id="panel-shops" aria-labelledby="tab-shops">
+      <div class="controls">
+        <input type="search" id="qShop" placeholder="搜尋商品名稱或賣家…" aria-label="搜尋交易所貨架">
+        <select id="fShopCat" aria-label="篩選商品分類">
+          <option value="all">全部商品類型</option>
+          <option value="wpn">武器</option>
+          <option value="arm">防具</option>
+          <option value="equip">飾品</option>
+          <option value="material">材料與寶石</option>
+          <option value="book">技能書／水晶</option>
+          <option value="scroll">卷軸</option>
+          <option value="item">其他道具</option>
+        </select>
+        <select id="sShop" aria-label="交易所排序">
+          <option value="3:descending">排序：價格 高→低</option>
+          <option value="3:ascending">排序：價格 低→高</option>
+          <option value="4:descending">排序：上架 Tick 新→舊</option>
+          <option value="2:descending">排序：數量 多→少</option>
+          <option value="0:ascending">排序：商品名稱</option>
+        </select>
+        <span class="count-note" id="nShop">顯示 0 筆</span>
+      </div>
+      <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-shops">
+        <table id="tblShops" style="--label-1:'商品名稱';--label-2:'分類';--label-3:'數量';--label-4:'售價 / 競標';--label-5:'掛單時間';--label-6:'賣家';">
+          <caption id="cap-shops" class="sr-only-caption">交易所公開貨架</caption>
+          <thead>
+            <tr>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblShops" command="--sort"><span>商品名稱</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblShops" command="--sort"><span>分類</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end"><button type="button" commandfor="tblShops" command="--sort"><span>數量</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end" aria-sort="descending"><button type="button" commandfor="tblShops" command="--sort"><span>售價 / 競標 (金幣)</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end"><button type="button" commandfor="tblShops" command="--sort"><span>上架 Tick</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblShops" command="--sort"><span>賣家（點開看詳情）</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+            </tr>
+          </thead>
+          <tbody id="tbShops"></tbody>
+        </table>
+      </div>
+      <div class="pager" id="pgShops" aria-label="交易所分頁"></div>
+    </section>
+
+    <!-- Panel 2: 100 Players -->
+    <section role="tabpanel" id="panel-npcs" aria-labelledby="tab-npcs" hidden>
+      <div class="controls">
+        <input type="search" id="qNpc" placeholder="搜尋玩家名稱、武器、獵場或背包物品…" aria-label="搜尋模擬玩家">
+        <select id="fNpcCls" aria-label="篩選職業">
+          <option value="all">全部職業</option>
+          <option value="knight">騎士</option>
+          <option value="elf">妖精</option>
+          <option value="mage">法師</option>
+          <option value="dark">黑暗妖精</option>
+        </select>
+        <select id="fNpcPers" aria-label="篩選性格">
+          <option value="all">全部性格</option>
+          <option value="balanced">穩健冒險者 (86%練)</option>
+          <option value="conservative">保守農夫 (82%練)</option>
+          <option value="gambler">衝裝賭徒 (86%練)</option>
+          <option value="merchant">奇岩商人 (65%練)</option>
+          <option value="grinder">練功肝帝 (95%練)</option>
+        </select>
+        <select id="fNpcHome" aria-label="篩選所屬村莊">
+          <option value="all">全部村莊</option>
+        </select>
+        <select id="fNpcZone" aria-label="篩選目前所在地圖">
+          <option value="all">全部所在位置</option>
+        </select>
+        <select id="sNpc" aria-label="玩家排序">
+          <option value="3:descending">排序：戰力 高→低</option>
+          <option value="2:descending">排序：等級 高→低</option>
+          <option value="4:descending">排序：金幣 多→少</option>
+          <option value="5:descending">排序：在架件數 多→少</option>
+          <option value="0:ascending">排序：帳號編號</option>
+        </select>
+        <span class="count-note" id="nNpc">顯示 0 人</span>
+      </div>
+      <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-npcs">
+        <table id="tblNpcs" style="--label-1:'玩家';--label-2:'職業 / 性格';--label-3:'等級';--label-4:'戰力';--label-5:'金幣';--label-6:'掛單 / 背包';--label-7:'村莊 / 地圖 / 主武';">
+          <caption id="cap-npcs" class="sr-only-caption">100 位模擬玩家總覽</caption>
+          <thead>
+            <tr>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblNpcs" command="--sort"><span>玩家（點開看裝備）</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblNpcs" command="--sort"><span>職業 / 性格</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end"><button type="button" commandfor="tblNpcs" command="--sort"><span>等級</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end" aria-sort="descending"><button type="button" commandfor="tblNpcs" command="--sort"><span>戰力</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end"><button type="button" commandfor="tblNpcs" command="--sort"><span>持有金幣</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end"><button type="button" commandfor="tblNpcs" command="--sort"><span>掛單 / 背包</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblNpcs" command="--sort"><span>村莊 / 地圖 / 主武</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+            </tr>
+          </thead>
+          <tbody id="tbNpcs"></tbody>
+        </table>
+      </div>
+      <div class="pager" id="pgNpcs" aria-label="玩家清單分頁"></div>
+    </section>
+
+    <!-- Panel 3: Market Price Index -->
+    <section role="tabpanel" id="panel-market" aria-labelledby="tab-market" hidden>
+      <div class="controls">
+        <input type="search" id="qMarket" placeholder="搜尋道具名稱…" aria-label="搜尋全服行情">
+        <select id="fMktCat" aria-label="篩選行情分類">
+          <option value="all">全部分類</option>
+          <option value="wpn">武器</option>
+          <option value="arm">防具</option>
+          <option value="equip">飾品</option>
+          <option value="material">材料與寶石</option>
+          <option value="book">技能書／水晶</option>
+          <option value="scroll">卷軸</option>
+          <option value="item">其他道具</option>
+        </select>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.88rem;cursor:pointer;">
+          <input type="checkbox" id="chkMktStock"> 只看目前架上有貨
+        </label>
+        <select id="sMarket" aria-label="行情排序">
+          <option value="2:descending">排序：均價 高→低</option>
+          <option value="2:ascending">排序：均價 低→高</option>
+          <option value="4:descending">排序：架上供應 多→少</option>
+          <option value="5:descending">排序：全服背包總量 多→少</option>
+          <option value="6:descending">排序：成交次數 多→少</option>
+        </select>
+        <span class="count-note" id="nMkt">顯示 0 項</span>
+      </div>
+      <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-mkt">
+        <table id="tblMarket" style="--label-1:'物品名稱';--label-2:'分類';--label-3:'均價 (金幣)';--label-4:'最低 ~ 最高';--label-5:'架上存量';--label-6:'全服背包總量';--label-7:'成交紀錄數';">
+          <caption id="cap-mkt" class="sr-only-caption">全服行情基準表</caption>
+          <thead>
+            <tr>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblMarket" command="--sort"><span>物品名稱</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblMarket" command="--sort"><span>分類</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end" aria-sort="descending"><button type="button" commandfor="tblMarket" command="--sort"><span>均價 (金幣)</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end"><button type="button" commandfor="tblMarket" command="--sort"><span>最低價 (金幣)</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end"><button type="button" commandfor="tblMarket" command="--sort"><span>架上供應</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end"><button type="button" commandfor="tblMarket" command="--sort"><span>全服背包總量</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end"><button type="button" commandfor="tblMarket" command="--sort"><span>成交次數</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+            </tr>
+          </thead>
+          <tbody id="tbMarket"></tbody>
+        </table>
+      </div>
+      <div class="pager" id="pgMarket" aria-label="行情分頁"></div>
+    </section>
+
+    <!-- Panel 4: World Events -->
+    <section role="tabpanel" id="panel-events" aria-labelledby="tab-events" hidden>
+      <div class="controls">
+        <input type="search" id="qEvents" placeholder="搜尋玩家名稱或事件內容…" aria-label="搜尋世界事件">
+        <select id="fEventKind" aria-label="篩選事件類型">
+          <option value="all">全部事件類型</option>
+          <option value="升級">升級</option>
+          <option value="強化成功">強化成功</option>
+          <option value="衝裝爆裂">衝裝爆裂</option>
+          <option value="萬能藥">服用萬能藥</option>
+          <option value="娃娃">魔法娃娃</option>
+        </select>
+        <select id="sEvents" aria-label="事件排序">
+          <option value="0:descending">排序：Tick (新→舊)</option>
+          <option value="0:ascending">排序：Tick (舊→新)</option>
+        </select>
+        <span class="count-note" id="nEvents">顯示 0 筆</span>
+      </div>
+      <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-events">
+        <table id="tblEvents" style="--label-1:'Tick';--label-2:'類型';--label-3:'事件內容';">
+          <caption id="cap-events" class="sr-only-caption">世界事件紀錄明細</caption>
+          <thead>
+            <tr>
+              <th scope="col" data-type="number" aria-sort="descending"><button type="button" commandfor="tblEvents" command="--sort"><span>Tick</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblEvents" command="--sort"><span>事件類型</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblEvents" command="--sort"><span>事件內容</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+            </tr>
+          </thead>
+          <tbody id="tbEvents"></tbody>
+        </table>
+      </div>
+      <div class="pager" id="pgEvents" aria-label="世界事件分頁"></div>
+    </section>
+
+    <!-- Panel 5: Trade History -->
+    <section role="tabpanel" id="panel-trades" aria-labelledby="tab-trades" hidden>
+      <div class="controls">
+        <input type="search" id="qTrades" placeholder="搜尋買家、賣家或商品名稱…" aria-label="搜尋交易紀錄">
+        <select id="fTradeCat" aria-label="篩選交易商品分類">
+          <option value="all">全部商品類型</option>
+          <option value="wpn">武器</option>
+          <option value="arm">防具</option>
+          <option value="equip">飾品</option>
+          <option value="material">材料與寶石</option>
+          <option value="book">技能書／水晶</option>
+          <option value="scroll">卷軸</option>
+          <option value="item">其他道具</option>
+        </select>
+        <select id="sTrades" aria-label="交易紀錄排序">
+          <option value="0:descending">排序：Tick (新→舊)</option>
+          <option value="0:ascending">排序：Tick (舊→新)</option>
+          <option value="5:descending">排序：成交總價 高→低</option>
+          <option value="4:descending">排序：數量 多→少</option>
+        </select>
+        <span class="count-note" id="nTrades">顯示 0 筆</span>
+      </div>
+      <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-trades">
+        <table id="tblTrades" style="--label-1:'Tick';--label-2:'買家';--label-3:'賣家';--label-4:'商品';--label-5:'數量';--label-6:'成交價 (金幣)';--label-7:'稅後實領';">
+          <caption id="cap-trades" class="sr-only-caption">100 位玩家間成交紀錄</caption>
+          <thead>
+            <tr>
+              <th scope="col" data-type="number" aria-sort="descending"><button type="button" commandfor="tblTrades" command="--sort"><span>Tick</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblTrades" command="--sort"><span>買家</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblTrades" command="--sort"><span>賣家</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblTrades" command="--sort"><span>交易商品</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end"><button type="button" commandfor="tblTrades" command="--sort"><span>數量</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end"><button type="button" commandfor="tblTrades" command="--sort"><span>成交價 (金幣)</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end"><button type="button" commandfor="tblTrades" command="--sort"><span>稅後實領</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+            </tr>
+          </thead>
+          <tbody id="tbTrades"></tbody>
+        </table>
+      </div>
+      <div class="pager" id="pgTrades" aria-label="交易紀錄分頁"></div>
+    </section>
+
+    <!-- Panel 6: Level-Up Monster History -->
+    <section role="tabpanel" id="panel-levels" aria-labelledby="tab-levels" hidden>
+      <div class="controls">
+        <input type="search" id="qLevels" placeholder="搜尋玩家、地圖或擊殺怪物…" aria-label="搜尋升級打怪紀錄">
+        <select id="fLevelCls" aria-label="篩選職業">
+          <option value="all">全部職業</option>
+          <option value="knight">騎士</option>
+          <option value="elf">妖精</option>
+          <option value="mage">法師</option>
+          <option value="dark">黑暗妖精</option>
+        </select>
+        <select id="sLevels" aria-label="升級紀錄排序">
+          <option value="0:descending">排序：Tick (新→舊)</option>
+          <option value="0:ascending">排序：Tick (舊→新)</option>
+          <option value="3:descending">排序：目標等級 高→低</option>
+        </select>
+        <span class="count-note" id="nLevels">顯示 0 筆</span>
+      </div>
+      <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-levels">
+        <table id="tblLevels" style="--label-1:'Tick';--label-2:'玩家';--label-3:'職業';--label-4:'升級';--label-5:'升級地圖';--label-6:'擊殺怪物';">
+          <caption id="cap-levels" class="sr-only-caption">模擬玩家升級地圖與擊殺怪物紀錄</caption>
+          <thead>
+            <tr>
+              <th scope="col" data-type="number" aria-sort="descending"><button type="button" commandfor="tblLevels" command="--sort"><span>Tick</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblLevels" command="--sort"><span>玩家</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblLevels" command="--sort"><span>職業</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end"><button type="button" commandfor="tblLevels" command="--sort"><span>升級等級</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblLevels" command="--sort"><span>所在練功地圖</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblLevels" command="--sort"><span>擊殺怪物</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+            </tr>
+          </thead>
+          <tbody id="tbLevels"></tbody>
+        </table>
+      </div>
+      <div class="pager" id="pgLevels" aria-label="升級紀錄分頁"></div>
+    </section>
+
+    <!-- Panel 7: Rolling Last 100 Ticks Action History -->
+    <section role="tabpanel" id="panel-ticklogs" aria-labelledby="tab-ticklogs" hidden>
+      <div class="controls">
+        <input type="search" id="qTickLogs" placeholder="搜尋玩家、地圖或做了什麼…" aria-label="搜尋近100 Tick 行動紀錄">
+        <input type="number" id="fTickNum" min="1" placeholder="指定 Tick" style="width:120px;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text)" aria-label="篩選指定 Tick">
+        <select id="fTickAct" aria-label="篩選行動類型">
+          <option value="all">全部行動</option>
+          <option value="level">⚔️ 練功衝等</option>
+          <option value="material">⛏️ 打材料做裝</option>
+          <option value="scroll">📜 刷卷軸賺錢</option>
+          <option value="town">🏘️ 村莊休整</option>
+        </select>
+        <select id="sTickLogs" aria-label="近100 Tick 排序">
+          <option value="0:descending">排序：Tick (新→舊)</option>
+          <option value="0:ascending">排序：Tick (舊→新)</option>
+          <option value="4:descending">排序：等級 高→低</option>
+        </select>
+        <span class="count-note" id="nTickLogs">顯示 0 筆</span>
+      </div>
+      <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-ticklogs">
+        <table id="tblTickLogs" style="--label-1:'Tick';--label-2:'玩家';--label-3:'地圖 / 村莊';--label-4:'行動方針';--label-5:'當下等級';--label-6:'行為與戰果';">
+          <caption id="cap-ticklogs" class="sr-only-caption">模擬玩家目前檢視時刻前 100 Tick 地圖與行動紀錄</caption>
+          <thead>
+            <tr>
+              <th scope="col" data-type="number" aria-sort="descending"><button type="button" commandfor="tblTickLogs" command="--sort"><span>Tick</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblTickLogs" command="--sort"><span>玩家</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblTickLogs" command="--sort"><span>所在位置</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblTickLogs" command="--sort"><span>行動方針</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end"><button type="button" commandfor="tblTickLogs" command="--sort"><span>等級</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblTickLogs" command="--sort"><span>該小時戰果 / 做的事</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+            </tr>
+          </thead>
+          <tbody id="tbTickLogs"></tbody>
+        </table>
+      </div>
+      <div class="pager" id="pgTickLogs" aria-label="前100 Tick 紀錄分頁"></div>
+    </section>
+  </div>
+
+  <dialog id="npcDlg" closedby="any" aria-labelledby="npcDlgTitle">
+    <div class="dlg-hdr">
+      <h2 id="npcDlgTitle">玩家詳情</h2>
+      <button type="button" class="btn" id="btnDlgClose">關閉</button>
+    </div>
+    <div class="dlg-body" id="npcDlgBody"></div>
+  </dialog>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const CLS_ZH = { knight: '騎士', elf: '妖精', mage: '法師', dark: '黑暗妖精' };
+      const PERS_ZH = {
+        balanced: '穩健冒險者',
+        conservative: '保守農夫',
+        gambler: '衝裝賭徒',
+        merchant: '奇岩商人',
+        collector: '收藏大戶',
+        grinder: '練功肝帝'
+      };
+      const SLOT_ZH = {
+        wpn: '武器', helm: '頭盔', armor: '盔甲', shield: '盾牌', cloak: '斗篷',
+        glove: '手套', boots: '長靴', shirt: '內衣', belt: '皮帶', amulet: '項鍊',
+        earring: '耳環', earring2: '耳環2', ring1: '戒指1', ring2: '戒指2', bracer: '臂甲'
+      };
+      const MAT_RE = /^(皮革|高級皮革|骨頭碎片|不死族的骨頭|金屬塊|純粹的米索莉塊|粗糙的米索莉塊|黑色米索莉|米索莉金屬板|米索莉線|奧里哈魯根|奧里哈魯根金屬板|火龍鱗|水龍鱗|風龍鱗|地龍鱗|人魚之鱗|光明的鱗片|蛇女之鱗|邪惡蜥蜴之鱗|蜥蜴的角|奇美拉之皮|火之氣息|水之氣息|風之氣息|地之氣息|惡魔之氣息|黑色血痕|祝福粉末|元素石|精靈玉|精靈粉末|精靈羽翼|魔法寶石|鑽石|綠寶石|紅寶石|藍寶石|品質鑽石|品質綠寶石|品質紅寶石|品質藍寶石|高品質鑽石|高品質綠寶石|高品質紅寶石|高品質藍寶石|一級黑魔石|二級黑魔石|三級黑魔石|四級黑魔石|五級黑魔石|白色布料|紅色布料|藍色布料|安特的樹皮|安特的樹枝|潘的鬃毛|食屍鬼的指甲|食屍鬼的牙齒|骷髏頭|肉|線|銀|銀礦石|BOSS結晶|月光碎片)/;
+
+      function getVillageForZone(zoneId) {
+        const id = String(zoneId || '');
+        if (!id) return 'town_talking';
+        if (id.startsWith('town_')) return id;
+        if (/^(training|talking_island|zone_13|zone_14)/.test(id)) return 'town_talking';
+        if (/^(silver_knight|zone_34|zone_35|zone_36)/.test(id)) return 'town_silver_knight';
+        if (/^(zone_01|elf_forest|zone_15|zone_16|zone_17)/.test(id)) return 'town_elf';
+        if (/^(gludio|windwood|kent|desert|zone_0[6-9]|zone_1[0-2]|zone_2[2-5]|zone_32|zone_33)/.test(id)) return 'town_gludio';
+        if (/^(heine|mirror_forest|eva_kingdom|oblivion_island)/.test(id)) return 'town_heine';
+        if (/^(zone_0[2-5]|crystal_cave)/.test(id)) return 'town_oren';
+        if (/^(zone_3[7-9]|zone_40|zone_41|dream_island)/.test(id)) return 'town_ivory_tower';
+        if (/^fire_dragon/.test(id)) return 'town_witon';
+        if (/^(rastabad|dark_magic_lab|necro_training|elder_room)/.test(id)) return 'town_silent';
+        return 'town_giran';
+      }
+
+      const collator = new Intl.Collator('zh-Hant', { numeric: true, sensitivity: 'base' });
+      const fmtNum = (n) => Number(n || 0).toLocaleString('zh-Hant');
+
+      let GD = null;
+      let ASSETS_MAP = new Map();
+      let ZONE_NAMES = {};
+      let STATE = {
+        mode: 'server',
+        tick: 0,
+        latestTick: 0,
+        autoEnabled: false,
+        bots: [],
+        botsByName: new Map(),
+        briefMap: new Map(),
+        market: { list: [], log: [], totalTrades: 0, totalVolume: 0 },
+        events: [],
+        shops: [],
+        mktRef: [],
+        trades: [],
+        levelLogs: [],
+        tickLogs: [],
+        bagTotals: new Map()
+      };
+
+      function esc(s) {
+        return String(s == null ? '' : s)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function cleanName(n) { return String(n || '').replace(/^★/, ''); }
+
+      function itemDef(n) {
+        if (!GD || !n) return null;
+        return GD.items[n] || GD.items[cleanName(n)] || null;
+      }
+
+      function itemCat(n) {
+        const clean = cleanName(n);
+        const def = itemDef(clean);
+        if (def?.type === '武器') return { key: 'wpn', label: '武器' };
+        if (def?.type === '防具') return { key: 'arm', label: '防具' };
+        if (def?.type === '飾品') return { key: 'equip', label: '飾品' };
+        if (/^(?:魔法書|精靈水晶|技術書|黑暗精靈水晶)\(.+\)$/.test(clean) || def?.type === '技能書') {
+          return { key: 'book', label: '技能書' };
+        }
+        if (/卷軸/.test(clean) || def?.type === 'scroll') return { key: 'scroll', label: '卷軸' };
+        if (MAT_RE.test(clean)) return { key: 'material', label: '材料' };
+        return { key: 'item', label: '道具' };
+      }
+
+      function resolveIcon(n) {
+        const clean = cleanName(n);
+        const def = itemDef(clean);
+        let raw = def?.icon && !String(def.icon).startsWith('data:') ? def.icon : '';
+        if (!raw) {
+          const sk = /^(?:魔法書|精靈水晶|技術書|黑暗精靈水晶)\((.+)\)$/.exec(clean);
+          if (sk) raw = 'assets/icons/skills/' + sk[1] + '.png';
+          else if (def?.type === '武器') raw = 'assets/icons/weapons/' + clean + '.png';
+          else if (def?.type === '防具' || def?.type === '飾品') raw = 'assets/icons/armors/' + clean + '.png';
+          else raw = 'assets/icons/items/' + clean + '.png';
+        }
+        return ASSETS_MAP.get(raw) || raw;
+      }
+
+      function iconImg(n) {
+        const src = resolveIcon(n);
+        return '<img class="item-icon" src="' + esc(src) + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">';
+      }
+
+      // Tabs
+      const tabs = Array.from(document.querySelectorAll('.wrap > .tablist [role="tab"]'));
+      const panels = Array.from(document.querySelectorAll('.wrap > section[role="tabpanel"]'));
+      function selectTab(tab) {
+        const targetId = tab.id.replace('tab-', 'panel-');
+        for (const t of tabs) t.setAttribute('aria-selected', String(t === tab));
+        for (const p of panels) {
+          const active = p.id === targetId;
+          p.hidden = !active;
+          if (active) p.setAttribute('tabindex', '0');
+          else p.removeAttribute('tabindex');
+        }
+        tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+      for (const tab of tabs) {
+        tab.addEventListener('click', () => selectTab(tab));
+        tab.addEventListener('keydown', (e) => {
+          const idx = tabs.indexOf(tab);
+          if (e.key === 'ArrowRight') { const next = tabs[(idx + 1) % tabs.length]; next.focus(); selectTab(next); }
+          else if (e.key === 'ArrowLeft') { const prev = tabs[(idx - 1 + tabs.length) % tabs.length]; prev.focus(); selectTab(prev); }
+        });
+      }
+
+      // Sort & Pagination
+      const sortStatus = document.getElementById('sortStatus');
+      const TABLE_SORT_SELECT = { tblShops: 'sShop', tblNpcs: 'sNpc', tblMarket: 'sMarket', tblEvents: 'sEvents', tblTrades: 'sTrades', tblLevels: 'sLevels', tblTickLogs: 'sTickLogs' };
+      const PAGE_STATE = {
+        shops: { page: 1, size: 20 },
+        npcs: { page: 1, size: 20 },
+        market: { page: 1, size: 25 },
+        events: { page: 1, size: 25 },
+        trades: { page: 1, size: 25 },
+        levels: { page: 1, size: 25 },
+        ticklogs: { page: 1, size: 25 }
+      };
+      const SORT_STATE = {
+        tblShops: { idx: 3, dir: 'descending' },
+        tblNpcs: { idx: 3, dir: 'descending' },
+        tblMarket: { idx: 2, dir: 'descending' },
+        tblEvents: { idx: 0, dir: 'descending' },
+        tblTrades: { idx: 0, dir: 'descending' },
+        tblLevels: { idx: 0, dir: 'descending' },
+        tblTickLogs: { idx: 0, dir: 'descending' }
+      };
+      const TABLE_RERENDER = {};
+
+      function syncTableSortHeader(table, idx, dir) {
+        if (!table?.tHead?.rows[0]) return;
+        const cells = table.tHead.rows[0].cells;
+        for (const h of cells) h.removeAttribute('aria-sort');
+        if (cells[idx]) cells[idx].setAttribute('aria-sort', dir);
+        const selId = TABLE_SORT_SELECT[table.id];
+        const selEl = selId && document.getElementById(selId);
+        if (selEl) {
+          const optVal = idx + ':' + dir;
+          if (Array.from(selEl.options).some(o => o.value === optVal)) selEl.value = optVal;
+        }
+      }
+
+      function sortRowsData(rows, keyFn, type, dir) {
+        const factor = dir === 'ascending' ? 1 : -1;
+        return rows.slice().sort((a, b) => {
+          const va = keyFn(a), vb = keyFn(b);
+          return factor * (type === 'number' ? (Number(va) - Number(vb)) : collator.compare(String(va), String(vb)));
+        });
+      }
+
+      function paginateSlice(rows, key) {
+        const st = PAGE_STATE[key];
+        const total = rows.length;
+        const pages = Math.max(1, Math.ceil(total / st.size));
+        if (st.page > pages) st.page = pages;
+        if (st.page < 1) st.page = 1;
+        const start = (st.page - 1) * st.size;
+        return { slice: rows.slice(start, start + st.size), page: st.page, pages, total, start, size: st.size };
+      }
+
+      function renderPager(pgId, key, info, rerenderFn) {
+        const el = document.getElementById(pgId);
+        if (!el) return;
+        const { page, pages, total, start, slice, size } = info;
+        const from = total ? (start + 1) : 0;
+        const to = start + slice.length;
+        el.innerHTML =
+          '<div class="pager-info">顯示第 <strong>' + fmtNum(from) + ' ~ ' + fmtNum(to) + '</strong> 筆（共 ' + fmtNum(total) + ' 筆 · 第 ' + page + ' / ' + pages + ' 頁）</div>' +
+          '<div class="pager-btns">' +
+          '<label style="display:inline-flex;align-items:center;gap:4px">每頁 <select data-psize="' + key + '">' +
+          [15, 20, 25, 50, 100].map(n => '<option value="' + n + '"' + (n === size ? ' selected' : '') + '>' + n + '</option>').join('') +
+          '</select> 筆</label>' +
+          '<button type="button" data-pg="' + key + '" data-to="1"' + (page <= 1 ? ' disabled' : '') + '>« 首頁</button>' +
+          '<button type="button" data-pg="' + key + '" data-to="' + (page - 1) + '"' + (page <= 1 ? ' disabled' : '') + '>‹ 上一頁</button>' +
+          '<button type="button" data-pg="' + key + '" data-to="' + (page + 1) + '"' + (page >= pages ? ' disabled' : '') + '>下一頁 ›</button>' +
+          '<button type="button" data-pg="' + key + '" data-to="' + pages + '"' + (page >= pages ? ' disabled' : '') + '>末頁 »</button>' +
+          '</div>';
+        el.querySelectorAll('button[data-pg]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            PAGE_STATE[key].page = Number(btn.dataset.to);
+            rerenderFn();
+          });
+        });
+        const sel = el.querySelector('select[data-psize]');
+        if (sel) {
+          sel.addEventListener('change', () => {
+            PAGE_STATE[key].size = Number(sel.value);
+            PAGE_STATE[key].page = 1;
+            rerenderFn();
+          });
+        }
+      }
+
+      function applyTableSort(table, idx, dir, announce) {
+        const th = table.tHead?.rows[0]?.cells[idx];
+        if (!th) return;
+        SORT_STATE[table.id] = { idx, dir };
+        syncTableSortHeader(table, idx, dir);
+        const pKey = table.id.replace('tbl', '').toLowerCase();
+        if (PAGE_STATE[pKey]) PAGE_STATE[pKey].page = 1;
+        if (TABLE_RERENDER[table.id]) TABLE_RERENDER[table.id]();
+        if (announce) {
+          sortStatus.textContent = '已依「' + th.textContent.trim() + '」' + (dir === 'ascending' ? '遞增' : '遞減') + '排序';
+        }
+      }
+
+      function sortTableByButton(table, button) {
+        const th = button.closest('th');
+        if (!th) return;
+        const dir = th.getAttribute('aria-sort') === 'ascending' ? 'descending' : 'ascending';
+        applyTableSort(table, th.cellIndex, dir, true);
+      }
+
+      for (const tbl of document.querySelectorAll('table[id^="tbl"]')) {
+        tbl.addEventListener('command', (e) => {
+          if (e.command === '--sort' && e.source) sortTableByButton(tbl, e.source);
+        });
+        if (!('commandForElement' in HTMLButtonElement.prototype)) {
+          for (const btn of tbl.tHead.querySelectorAll('button[command="--sort"]')) {
+            btn.addEventListener('click', () => sortTableByButton(tbl, btn));
+          }
+        }
+      }
+      for (const [tblId, selId] of Object.entries(TABLE_SORT_SELECT)) {
+        document.getElementById(selId).addEventListener('change', (e) => {
+          const [i, d] = e.target.value.split(':');
+          applyTableSort(document.getElementById(tblId), Number(i), d, true);
+        });
+      }
+
+      // Dialog (light-dismiss + Safari fallback)
+      const dlg = document.getElementById('npcDlg');
+      const dlgTitle = document.getElementById('npcDlgTitle');
+      const dlgBody = document.getElementById('npcDlgBody');
+      document.getElementById('btnDlgClose').addEventListener('click', () => dlg.close());
+      if (!('closedBy' in HTMLDialogElement.prototype)) {
+        dlg.addEventListener('click', (event) => {
+          if (event.target !== dlg) return;
+          const r = dlg.getBoundingClientRect();
+          const inside = r.top <= event.clientY && event.clientY <= r.top + r.height && r.left <= event.clientX && event.clientX <= r.left + r.width;
+          if (!inside) dlg.close();
+        });
+      }
+
+      let _dlgBotName = null;
+      let _dlgTab = 'gear';
+
+      function openPlayerModal(name) {
+        _dlgBotName = name;
+        _dlgTab = 'gear';
+        renderPlayerModal();
+        if (!dlg.open) dlg.showModal();
+      }
+
+      function renderPlayerModal() {
+        const bot = STATE.botsByName.get(_dlgBotName);
+        if (!bot) return;
+        const ch = bot.char;
+        const brief = STATE.briefMap.get(ch.name) || {};
+        const persLabel = PERS_ZH[ch.personality] || ch.personality || '穩健型';
+        const clsLabel = CLS_ZH[ch.cls] || ch.cls;
+        const homeId = ch.home || getVillageForZone(ch.huntZone || ch.zone);
+        const homeName = ZONE_NAMES[homeId] || homeId || '說話之島';
+        const huntId = ch.huntZone || (!String(ch.zone || '').startsWith('town_') ? ch.zone : homeId);
+        const huntName = ZONE_NAMES[huntId] || huntId || '-';
+        const modeMap = { level: '⚔️ 練功衝等', material: '⛏️ 打材料(做/試煉裝)', scroll: '📜 刷卷軸賺錢' };
+        const huntModeText = modeMap[ch.huntMode || brief.huntMode || 'level'] || '⚔️ 練功衝等';
+        const inVillage = ch.zone === homeId;
+        const place = ZONE_NAMES[ch.zone] || ch.zone || '大陸荒野';
+        dlgTitle.textContent = `${ch.name} (${bot.account}) · Lv.${ch.level} ${clsLabel} · ${persLabel}`;
+
+        const eqEntries = Object.entries(ch.eq || {}).filter(([, v]) => v && v.n);
+        const eqHtml = eqEntries.map(([slot, eq]) => {
+          const label = SLOT_ZH[slot] || slot;
+          const prefix = [eq.bl, eq.an, eq.at].filter(Boolean).join(' ');
+          const disp = (eq.en > 0 ? '+' + eq.en + ' ' : '') + (prefix ? prefix + ' ' : '') + eq.n;
+          const diaStr = Array.isArray(eq.dia) && eq.dia.length
+            ? `<div style="color:var(--ok);font-size:0.74rem">💎 ${eq.dia.map(d => `${esc(d.k)}+${d.v}`).join(' · ')}</div>`
+            : '';
+          return `<div class="eq-card">${iconImg(eq.n)}<div><div style="color:var(--muted);font-size:0.75rem">${esc(label)}</div><div>${esc(disp)}</div>${diaStr}</div></div>`;
+        }).join('') || '<p style="color:var(--muted)">目前無穿戴裝備</p>';
+
+        const invRows = (ch.inv || []).map(it => {
+          const cat = itemCat(it.n);
+          const disp = (it.en > 0 ? '+' + it.en + ' ' : '') + it.n;
+          return `<tr><td><span class="item-cell">${iconImg(it.n)}<span>${esc(disp)} <span class="badge">${esc(cat.label)}</span></span></span></td><td data-align="end">×${fmtNum(it.cnt || 1)}</td></tr>`;
+        }).join('') || '<tr><td colspan="2" style="color:var(--muted)">背包目前空的</td></tr>';
+
+        const myListings = STATE.shops.filter(s => s.sellerName === ch.name).map(s =>
+          `<tr><td><span class="item-cell">${iconImg(s.n)}<span>${esc(s.disp)}</span></span></td><td data-align="end">×${fmtNum(s.cnt)}</td><td data-align="end">${fmtNum(s.price)} 金</td></tr>`
+        ).join('') || '<tr><td colspan="3" style="color:var(--muted)">目前沒有掛單</td></tr>';
+
+        const myTrades = STATE.trades.filter(t => t.seller === ch.name || t.buyer === ch.name).slice(0, 30).map(t => {
+          const role = t.seller === ch.name ? '<span class="badge win">賣出</span>' : '<span class="badge balanced">買進</span>';
+          return `<tr><td data-align="end">T${t.tick}</td><td>${role}</td><td><span class="item-cell">${iconImg(t.n)}<span>${esc(t.disp)}</span></span></td><td data-align="end">${fmtNum(t.p)} 金</td><td>${esc(t.seller === ch.name ? t.buyer : t.seller)}</td></tr>`;
+        }).join('') || '<tr><td colspan="5" style="color:var(--muted)">尚無交易紀錄</td></tr>';
+
+        const myLevels = (ch.levelLogs || []).map(lu =>
+          `<tr><td data-align="end">T${lu.t}</td><td>Lv.${lu.from} → <strong>Lv.${lu.to}</strong></td><td>⚔️ ${esc(lu.zn || ZONE_NAMES[lu.z] || lu.z)}</td><td>${esc(lu.m)}${lu.mlv ? ` (Lv.${lu.mlv})` : ''}</td></tr>`
+        ).join('') || '<tr><td colspan="4" style="color:var(--muted)">尚無升級打怪紀錄</td></tr>';
+
+        const actMap = { level: '⚔️ 練功', material: '⛏️ 打材料', scroll: '📜 刷卷軸', town: '🏘️ 村莊休整' };
+        const myTicks = (ch.tickLogs || []).slice().reverse().map(tl => {
+          const actStr = actMap[tl.act] || tl.act;
+          const summary = tl.act === 'town'
+            ? (tl.d || '整理背包 / 掛賣 / 補給')
+            : `殺${fmtNum(tl.k)}隻 · +${fmtNum(tl.exp)}Exp · +${fmtNum(tl.g)}g${tl.drops ? ` · ${tl.drops}掉寶` : ''}${tl.d ? ` · ${tl.d}` : ''}`;
+          return `<tr><td data-align="end">T${tl.t}</td><td>${esc(tl.zn || ZONE_NAMES[tl.z] || tl.z)}</td><td>${esc(actStr)}</td><td data-align="end">Lv.${tl.lv}</td><td>${esc(summary)}</td></tr>`;
+        }).join('') || '<tr><td colspan="5" style="color:var(--muted)">尚無近 100 Tick 紀錄（Tick 1 起開始紀錄）</td></tr>';
+
+        const attr = ch.attr || {};
+        const pana = ch.pana || {};
+        const panaTotal = Object.values(pana).reduce((a, b) => a + b, 0);
+        const panaStr = panaTotal
+          ? `共 ${panaTotal} 瓶（` + Object.entries(pana).filter(([, v]) => v > 0).map(([k, v]) => `${k.toUpperCase()}+${v}`).join(' ') + '）'
+          : '0 瓶';
+        dlgBody.innerHTML = `
+          <div style="display:flex;flex-wrap:wrap;gap:8px 14px;margin-bottom:10px;font-size:0.88rem">
+            <span>戰力：<strong>${fmtNum(brief.power || 0)}</strong></span>
+            <span>金幣：<strong style="color:var(--accent)">${fmtNum(ch.gold)}</strong></span>
+            <span>交易所：<strong>${(ch.level || 1) >= 45 ? '✅ 已解鎖' : '🔒 需達 Lv.45'}</strong></span>
+            <span>所屬村莊：<strong>🏘️ ${esc(homeName)}</strong></span>
+            <span>目前位置：<strong>${inVillage ? `🏘️ ${esc(homeName)}（村莊休整）` : `⚔️ ${esc(place)}`}</strong></span>
+            <span>目前方針：<strong>${esc(huntModeText)}</strong></span>
+            ${inVillage ? `<span>主打獵場：<strong>${esc(huntName)}</strong></span>` : ''}
+            <span>防禦 AC：<strong>${ch.ac ?? '-'}</strong></span>
+            <span>HP/MP：<strong>${fmtNum(ch.maxHp)} / ${fmtNum(ch.maxMp)}</strong></span>
+            <span>魔法娃娃：<strong>${esc(ch.doll?.n || '無')}${Array.isArray(ch.dollBag) && ch.dollBag.length > 1 ? ` (共${ch.dollBag.length}隻)` : ''}</strong></span>
+            <span>🎭 變身：<strong>${esc(ch.poly?.n || '無')}</strong></span>
+            <span>🐺 召喚獸：<strong>${ch.summon ? `${esc(ch.summon.n)} ×${ch.summon.cnt}` : '無'}</strong></span>
+            <span>💊 萬能藥：<strong>${esc(panaStr)}</strong></span>
+            <span>六圍：<strong>力${attr.str || 8} 敏${attr.dex || 8} 體${attr.con || 8} 智${attr.int || 8} 精${attr.wis || 8} 魅${attr.cha || 8}</strong></span>
+          </div>
+          <div class="tablist dlg-tabs" role="tablist" style="margin-bottom:12px">
+            <button type="button" role="tab" data-dtab="gear" aria-selected="${_dlgTab === 'gear'}">全身裝備 (${eqEntries.length})</button>
+            <button type="button" role="tab" data-dtab="bag" aria-selected="${_dlgTab === 'bag'}">背包與掛單 (${(ch.inv || []).length})</button>
+            <button type="button" role="tab" data-dtab="trades" aria-selected="${_dlgTab === 'trades'}">交易紀錄</button>
+            <button type="button" role="tab" data-dtab="levels" aria-selected="${_dlgTab === 'levels'}">升級履歷 (${(ch.levelLogs || []).length})</button>
+            <button type="button" role="tab" data-dtab="ticks" aria-selected="${_dlgTab === 'ticks'}">近100 Tick 軌跡 (${(ch.tickLogs || []).length})</button>
+          </div>
+          ${_dlgTab === 'gear' ? `<div class="eq-grid">${eqHtml}</div>` : ''}
+          ${_dlgTab === 'bag' ? `
+            <h3 style="margin:6px 0;font-size:0.95rem">正在交易所掛單</h3>
+            <div class="dlg-table-wrap" style="margin-bottom:12px"><table class="dlg-shop"><thead><tr><th>商品</th><th data-align="end">數量</th><th data-align="end">售價</th></tr></thead><tbody>${myListings}</tbody></table></div>
+            <h3 style="margin:6px 0;font-size:0.95rem">背包物品</h3>
+            <div class="dlg-table-wrap"><table class="dlg-shop"><thead><tr><th>物品</th><th data-align="end">數量</th></tr></thead><tbody>${invRows}</tbody></table></div>
+          ` : ''}
+          ${_dlgTab === 'trades' ? `
+            <div class="dlg-table-wrap"><table class="dlg-shop"><thead><tr><th data-align="end">Tick</th><th>買賣</th><th>商品</th><th data-align="end">成交價</th><th>對象</th></tr></thead><tbody>${myTrades}</tbody></table></div>
+          ` : ''}
+          ${_dlgTab === 'levels' ? `
+            <div class="dlg-table-wrap"><table class="dlg-shop"><thead><tr><th data-align="end">Tick</th><th>等級變化</th><th>升級地圖</th><th>擊殺怪物</th></tr></thead><tbody>${myLevels}</tbody></table></div>
+          ` : ''}
+          ${_dlgTab === 'ticks' ? `
+            <div class="dlg-table-wrap"><table class="dlg-shop"><thead><tr><th data-align="end">Tick</th><th>地圖 / 村莊</th><th>方針</th><th data-align="end">等級</th><th>戰果與動作</th></tr></thead><tbody>${myTicks}</tbody></table></div>
+          ` : ''}
+        `;
+        dlgBody.querySelectorAll('button[data-dtab]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            _dlgTab = btn.dataset.dtab;
+            renderPlayerModal();
+          });
+        });
+      }
+
+      document.body.addEventListener('click', (e) => {
+        const btn = e.target.closest('.js-open-player');
+        if (btn && btn.dataset.name) openPlayerModal(btn.dataset.name);
+      });
+
+      // Renderers
+      function renderShops() {
+        const q = document.getElementById('qShop').value.trim().toLowerCase();
+        const cat = document.getElementById('fShopCat').value;
+        let rows = STATE.shops.filter(r => {
+          if (cat !== 'all' && r.catKey !== cat) return false;
+          if (q && !r.search.includes(q)) return false;
+          return true;
+        });
+        const st = SORT_STATE.tblShops;
+        const keyFns = [r => r.n, r => r.catLabel, r => r.cnt, r => r.price, r => r.listedTick, r => r.sellerName];
+        const types = ['text', 'text', 'number', 'number', 'number', 'text'];
+        rows = sortRowsData(rows, keyFns[st.idx] || keyFns[3], types[st.idx] || 'number', st.dir);
+        document.getElementById('nShop').textContent = `顯示 ${fmtNum(rows.length)} 筆`;
+        const pg = paginateSlice(rows, 'shops');
+        document.getElementById('tbShops').innerHTML = pg.slice.map(r => {
+          const aucBadge = r.auc ? ` <span class="badge gambler">競標${r.bid > 0 ? `(${fmtNum(r.bid)})` : ''}</span>` : '';
+          return `<tr>
+            <th><span class="item-cell">${iconImg(r.n)}<span>${esc(r.disp)}${aucBadge}</span></span></th>
+            <td><span class="badge">${esc(r.catLabel)}</span></td>
+            <td data-align="end">×${fmtNum(r.cnt)}</td>
+            <td data-align="end"><strong>${fmtNum(r.price)}</strong>${r.buyout ? `<br><span style="font-size:0.76rem;color:var(--muted)">直購 ${fmtNum(r.buyout)}</span>` : ''}</td>
+            <td data-align="end">T${r.listedTick}</td>
+            <td><button type="button" class="link-btn js-open-player" data-name="${esc(r.sellerName)}">${esc(r.sellerName)}</button></td>
+          </tr>`;
+        }).join('') || '<tr><td colspan="6" style="color:var(--muted);text-align:center">查無符合條件的掛單</td></tr>';
+        renderPager('pgShops', 'shops', pg, renderShops);
+      }
+
+      function renderNpcs() {
+        const q = document.getElementById('qNpc').value.trim().toLowerCase();
+        const cls = document.getElementById('fNpcCls').value;
+        const pers = document.getElementById('fNpcPers').value;
+        const homeFilter = document.getElementById('fNpcHome').value;
+        const zoneFilter = document.getElementById('fNpcZone').value;
+        const shopCounts = new Map();
+        for (const s of STATE.shops) shopCounts.set(s.sellerName, (shopCounts.get(s.sellerName) || 0) + 1);
+
+        let rows = STATE.bots.map(b => {
+          const ch = b.char;
+          const brief = STATE.briefMap.get(ch.name) || {};
+          const power = brief.power || 0;
+          const homeId = ch.home || getVillageForZone(ch.huntZone || ch.zone);
+          const homeName = ZONE_NAMES[homeId] || homeId || '說話之島';
+          const zoneId = ch.zone || homeId;
+          const place = ZONE_NAMES[zoneId] || zoneId || '-';
+          const huntId = ch.huntZone || (!String(zoneId).startsWith('town_') ? zoneId : '');
+          const huntName = huntId ? (ZONE_NAMES[huntId] || huntId) : '';
+          const huntMode = ch.huntMode || brief.huntMode || 'level';
+          const modeBadge = huntMode === 'material' ? '<span class="badge collector">⛏️ 打材料</span>' : huntMode === 'scroll' ? '<span class="badge gambler">📜 刷卷軸</span>' : '<span class="badge">⚔️ 練功</span>';
+          const inVillage = zoneId === homeId;
+          const wpn = ch.eq?.wpn ? ((ch.eq.wpn.en > 0 ? '+' + ch.eq.wpn.en + ' ' : '') + ch.eq.wpn.n) : '空手';
+          const invText = (ch.inv || []).map(x => x.n).join(' ');
+          return {
+            account: b.account,
+            name: ch.name,
+            cls: ch.cls,
+            clsZh: CLS_ZH[ch.cls] || ch.cls,
+            pers: ch.personality || 'balanced',
+            persZh: PERS_ZH[ch.personality] || '穩健型',
+            lv: ch.level || 1,
+            power,
+            gold: ch.gold || 0,
+            shopCnt: shopCounts.get(ch.name) || 0,
+            invCnt: (ch.inv || []).length,
+            homeId,
+            homeName,
+            zoneId,
+            place,
+            huntName,
+            modeBadge,
+            inVillage,
+            wpn,
+            doll: ch.doll?.n || '',
+      dollCnt: Array.isArray(ch.dollBag) ? ch.dollBag.length : (ch.doll ? 1 : 0),
+      rebirths: ch.rebirths || 0,
+            panaCnt: Object.values(ch.pana || {}).reduce((a, b) => a + b, 0),
+            search: `${b.account} ${ch.name} ${homeName} ${place} ${huntName} ${wpn} ${invText}`.toLowerCase()
+          };
+        }).filter(r => {
+          if (cls !== 'all' && r.cls !== cls) return false;
+          if (pers !== 'all' && r.pers !== pers) return false;
+          if (homeFilter !== 'all' && r.homeId !== homeFilter) return false;
+          if (zoneFilter !== 'all' && r.zoneId !== zoneFilter) return false;
+          if (q && !r.search.includes(q)) return false;
+          return true;
+        });
+
+        const st = SORT_STATE.tblNpcs;
+        const keyFns = [r => r.account, r => r.clsZh, r => r.lv, r => r.power, r => r.gold, r => r.shopCnt, r => `${r.homeName} ${r.place}`];
+        const types = ['text', 'text', 'number', 'number', 'number', 'number', 'text'];
+        rows = sortRowsData(rows, keyFns[st.idx] || keyFns[3], types[st.idx] || 'number', st.dir);
+        document.getElementById('nNpc').textContent = `顯示 ${fmtNum(rows.length)} 人`;
+        const pg = paginateSlice(rows, 'npcs');
+        document.getElementById('tbNpcs').innerHTML = pg.slice.map(r => `<tr>
+          <th><button type="button" class="link-btn js-open-player" data-name="${esc(r.name)}">${esc(r.name)}</button><br><span style="font-size:0.75rem;color:var(--muted)">${esc(r.account)}</span></th>
+          <td>${esc(r.clsZh)} <span class="badge ${esc(r.pers)}">${esc(r.persZh)}</span>${r.rebirths ? `<span class="badge" style="margin-left:3px;background:#fef3c7;color:#92400e">第${r.rebirths + 1}代</span>` : ''}</td>
+          <td data-align="end">Lv.${r.lv}${r.lv < 45 ? ' <span title="未滿45等無法使用交易所">🔒</span>' : ''}</td>
+          <td data-align="end"><strong>${fmtNum(r.power)}</strong></td>
+          <td data-align="end">${fmtNum(r.gold)}</td>
+          <td data-align="end">${r.shopCnt} 單 / ${r.invCnt} 格</td>
+          <td><div><strong>🏘️ ${esc(r.homeName)}</strong> · ${r.inVillage ? `<span class="badge balanced">村莊休整</span>` : `<span>⚔️ ${esc(r.place)}</span>`} ${r.modeBadge}</div><div style="font-size:0.78rem;color:var(--muted)">${esc(r.wpn)}${r.doll ? ' · 🐾' + esc(r.doll) + (r.dollCnt > 1 ? '(' + r.dollCnt + ')' : '') : ''}${r.panaCnt ? ' · 💊' + r.panaCnt : ''}${r.inVillage && r.huntName ? ' · 目標:' + esc(r.huntName) : ''}</div></td>
+        </tr>`).join('') || '<tr><td colspan="7" style="color:var(--muted);text-align:center">查無符合條件的玩家</td></tr>';
+        renderPager('pgNpcs', 'npcs', pg, renderNpcs);
+      }
+
+      function renderMarket() {
+        const q = document.getElementById('qMarket').value.trim().toLowerCase();
+        const cat = document.getElementById('fMktCat').value;
+        const onlyStock = document.getElementById('chkMktStock').checked;
+        let rows = STATE.mktRef.filter(r => {
+          if (cat !== 'all' && r.catKey !== cat) return false;
+          if (onlyStock && r.supply <= 0) return false;
+          if (q && !r.search.includes(q)) return false;
+          return true;
+        });
+        const st = SORT_STATE.tblMarket;
+        const keyFns = [r => r.n, r => r.catLabel, r => r.avg, r => r.min, r => r.supply, r => r.bagTotal, r => r.tradeCount];
+        const types = ['text', 'text', 'number', 'number', 'number', 'number', 'number'];
+        rows = sortRowsData(rows, keyFns[st.idx] || keyFns[2], types[st.idx] || 'number', st.dir);
+        document.getElementById('nMkt').textContent = `顯示 ${fmtNum(rows.length)} 項`;
+        const pg = paginateSlice(rows, 'market');
+        document.getElementById('tbMarket').innerHTML = pg.slice.map(r => `<tr>
+          <th><span class="item-cell">${iconImg(r.n)}<span>${esc(r.n)}</span></span></th>
+          <td><span class="badge">${esc(r.catLabel)}</span></td>
+          <td data-align="end"><strong>${fmtNum(r.avg)}</strong></td>
+          <td data-align="end">${fmtNum(r.min)} ~ ${fmtNum(r.max)}</td>
+          <td data-align="end">${fmtNum(r.supply)}</td>
+          <td data-align="end">${fmtNum(r.bagTotal)}</td>
+          <td data-align="end">${fmtNum(r.tradeCount)}</td>
+        </tr>`).join('') || '<tr><td colspan="7" style="color:var(--muted);text-align:center">尚無符合行情資料</td></tr>';
+        renderPager('pgMarket', 'market', pg, renderMarket);
+      }
+
+      function renderEvents() {
+        const q = document.getElementById('qEvents').value.trim().toLowerCase();
+        const kind = document.getElementById('fEventKind').value;
+        let rows = STATE.events.map(ev => {
+          const m = /^【(.+?)】/.exec(ev.text || '');
+          return { tick: ev.tick || 0, kind: m ? m[1] : '世界', text: ev.text || '', search: (ev.text || '').toLowerCase() };
+        }).filter(r => {
+          if (kind !== 'all' && !r.kind.includes(kind)) return false;
+          if (q && !r.search.includes(q)) return false;
+          return true;
+        });
+        const st = SORT_STATE.tblEvents;
+        const keyFns = [r => r.tick, r => r.kind, r => r.text];
+        const types = ['number', 'text', 'text'];
+        rows = sortRowsData(rows, keyFns[st.idx] || keyFns[0], types[st.idx] || 'number', st.dir);
+        document.getElementById('nEvents').textContent = `顯示 ${fmtNum(rows.length)} 筆`;
+        const pg = paginateSlice(rows, 'events');
+        document.getElementById('tbEvents').innerHTML = pg.slice.map(r => {
+          const bCls = r.kind.includes('爆') ? 'fail' : r.kind.includes('成功') || r.kind.includes('娃娃') ? 'win' : '';
+          return `<tr>
+            <th data-align="end">T${r.tick}</th>
+            <td><span class="badge ${bCls}">${esc(r.kind)}</span></td>
+            <td>${esc(r.text)}</td>
+          </tr>`;
+        }).join('') || '<tr><td colspan="3" style="color:var(--muted);text-align:center">尚無符合事件</td></tr>';
+        renderPager('pgEvents', 'events', pg, renderEvents);
+      }
+
+      function renderTrades() {
+        const q = document.getElementById('qTrades').value.trim().toLowerCase();
+        const cat = document.getElementById('fTradeCat').value;
+        let rows = STATE.trades.filter(r => {
+          if (cat !== 'all' && r.catKey !== cat) return false;
+          if (q && !r.search.includes(q)) return false;
+          return true;
+        });
+        const st = SORT_STATE.tblTrades;
+        const keyFns = [r => r.tick, r => r.buyer, r => r.seller, r => r.n, r => r.c, r => r.p, r => r.net];
+        const types = ['number', 'text', 'text', 'text', 'number', 'number', 'number'];
+        rows = sortRowsData(rows, keyFns[st.idx] || keyFns[0], types[st.idx] || 'number', st.dir);
+        document.getElementById('nTrades').textContent = `顯示 ${fmtNum(rows.length)} 筆`;
+        const pg = paginateSlice(rows, 'trades');
+        document.getElementById('tbTrades').innerHTML = pg.slice.map(r => `<tr>
+          <th data-align="end">T${r.tick}</th>
+          <td><button type="button" class="link-btn js-open-player" data-name="${esc(r.buyer)}">${esc(r.buyer)}</button></td>
+          <td><button type="button" class="link-btn js-open-player" data-name="${esc(r.seller)}">${esc(r.seller)}</button></td>
+          <td><span class="item-cell">${iconImg(r.n)}<span>${esc(r.disp)}</span></span></td>
+          <td data-align="end">×${fmtNum(r.c)}</td>
+          <td data-align="end"><strong>${fmtNum(r.p)}</strong></td>
+          <td data-align="end">${fmtNum(r.net)}</td>
+        </tr>`).join('') || '<tr><td colspan="7" style="color:var(--muted);text-align:center">尚無符合交易紀錄</td></tr>';
+        renderPager('pgTrades', 'trades', pg, renderTrades);
+      }
+
+      function renderLevels() {
+        const q = document.getElementById('qLevels').value.trim().toLowerCase();
+        const cls = document.getElementById('fLevelCls').value;
+        let rows = STATE.levelLogs.filter(r => {
+          if (cls !== 'all' && r.cls !== cls) return false;
+          if (q && !r.search.includes(q)) return false;
+          return true;
+        });
+        const st = SORT_STATE.tblLevels;
+        const keyFns = [r => r.t, r => r.name, r => r.clsName, r => r.to, r => r.zn, r => r.m];
+        const types = ['number', 'text', 'text', 'number', 'text', 'text'];
+        rows = sortRowsData(rows, keyFns[st.idx] || keyFns[0], types[st.idx] || 'number', st.dir);
+        document.getElementById('nLevels').textContent = `顯示 ${fmtNum(rows.length)} 筆`;
+        const pg = paginateSlice(rows, 'levels');
+        document.getElementById('tbLevels').innerHTML = pg.slice.map(r => `<tr>
+          <th data-align="end">T${r.t}</th>
+          <td><button type="button" class="link-btn js-open-player" data-name="${esc(r.name)}">${esc(r.name)}</button></td>
+          <td>${esc(r.clsName)}</td>
+          <td data-align="end">Lv.${r.from} → <strong>Lv.${r.to}</strong></td>
+          <td>⚔️ ${esc(r.zn)}</td>
+          <td>${esc(r.m)}${r.mlv ? ` <span class="badge">Lv.${r.mlv}</span>` : ''}</td>
+        </tr>`).join('') || '<tr><td colspan="6" style="color:var(--muted);text-align:center">尚無升級打怪紀錄</td></tr>';
+        renderPager('pgLevels', 'levels', pg, renderLevels);
+      }
+
+      function renderTickLogs() {
+        const q = document.getElementById('qTickLogs').value.trim().toLowerCase();
+        const fTickRaw = document.getElementById('fTickNum').value.trim();
+        const fTick = fTickRaw ? Number(fTickRaw) : null;
+        const act = document.getElementById('fTickAct').value;
+        let rows = STATE.tickLogs.filter(r => {
+          if (fTick != null && !Number.isNaN(fTick) && r.t !== fTick) return false;
+          if (act !== 'all' && r.act !== act) return false;
+          if (q && !r.search.includes(q)) return false;
+          return true;
+        });
+        const st = SORT_STATE.tblTickLogs;
+        const keyFns = [r => r.t, r => r.name, r => r.zn, r => r.actLabel, r => r.lv, r => r.summary];
+        const types = ['number', 'text', 'text', 'text', 'number', 'text'];
+        rows = sortRowsData(rows, keyFns[st.idx] || keyFns[0], types[st.idx] || 'number', st.dir);
+        document.getElementById('nTickLogs').textContent = rows.length
+          ? `顯示 ${fmtNum(rows.length)} 筆（目前區間 T${Math.max(1, STATE.tick - 99)} ~ T${STATE.tick}）`
+          : '顯示 0 筆';
+        const pg = paginateSlice(rows, 'ticklogs');
+        document.getElementById('tbTickLogs').innerHTML = pg.slice.map(r => `<tr>
+          <th data-align="end">T${r.t}</th>
+          <td><button type="button" class="link-btn js-open-player" data-name="${esc(r.name)}">${esc(r.name)}</button></td>
+          <td>${r.act === 'town' ? '🏘️ ' : '⚔️ '}${esc(r.zn)}</td>
+          <td><span class="badge ${r.act === 'material' ? 'collector' : r.act === 'scroll' ? 'gambler' : r.act === 'town' ? 'balanced' : ''}">${esc(r.actLabel)}</span></td>
+          <td data-align="end">Lv.${r.lv}</td>
+          <td>${esc(r.summary)}</td>
+        </tr>`).join('') || '<tr><td colspan="6" style="color:var(--muted);text-align:center">尚無近 100 Tick 行動紀錄（從 Tick 1 開始紀錄）</td></tr>';
+        renderPager('pgTickLogs', 'ticklogs', pg, renderTickLogs);
+      }
+
+      TABLE_RERENDER.tblShops = renderShops;
+      TABLE_RERENDER.tblNpcs = renderNpcs;
+      TABLE_RERENDER.tblMarket = renderMarket;
+      TABLE_RERENDER.tblEvents = renderEvents;
+      TABLE_RERENDER.tblTrades = renderTrades;
+      TABLE_RERENDER.tblLevels = renderLevels;
+      TABLE_RERENDER.tblTickLogs = renderTickLogs;
+
+      // Filter listeners
+      for (const [id, key, fn] of [
+        ['qShop', 'shops', renderShops], ['fShopCat', 'shops', renderShops],
+        ['qNpc', 'npcs', renderNpcs], ['fNpcCls', 'npcs', renderNpcs], ['fNpcPers', 'npcs', renderNpcs], ['fNpcHome', 'npcs', renderNpcs], ['fNpcZone', 'npcs', renderNpcs],
+        ['qMarket', 'market', renderMarket], ['fMktCat', 'market', renderMarket], ['chkMktStock', 'market', renderMarket],
+        ['qEvents', 'events', renderEvents], ['fEventKind', 'events', renderEvents],
+        ['qTrades', 'trades', renderTrades], ['fTradeCat', 'trades', renderTrades],
+        ['qLevels', 'levels', renderLevels], ['fLevelCls', 'levels', renderLevels],
+        ['qTickLogs', 'ticklogs', renderTickLogs], ['fTickNum', 'ticklogs', renderTickLogs], ['fTickAct', 'ticklogs', renderTickLogs]
+      ]) {
+        const el = document.getElementById(id);
+        const evName = el.tagName === 'INPUT' && (el.type === 'search' || el.type === 'number') ? 'input' : 'change';
+        el.addEventListener(evName, () => { PAGE_STATE[key].page = 1; fn(); });
+      }
+
+      async function fetchJson(url) {
+        const res = await fetch(url, { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      }
+
+      async function ensureStaticMeta() {
+        if (!GD) {
+          const [gd, assetsArr] = await Promise.all([
+            fetchJson('./sim/gamedata.json'),
+            fetchJson('./assets-index.json').catch(() => [])
+          ]);
+          GD = gd;
+          ZONE_NAMES = {};
+          for (const z of (gd.zones || [])) ZONE_NAMES[z.id] = z.name;
+          if (Array.isArray(assetsArr)) ASSETS_MAP = new Map(assetsArr);
+        }
+      }
+
+      function computeAggregates(statusData, botsData) {
+        const bots = botsData.bots || [];
+        STATE.bots = bots;
+        STATE.botsByName = new Map(bots.map(b => [b.char.name, b]));
+        STATE.briefMap = new Map((statusData.botsBrief || []).map(b => [b.name, b]));
+        STATE.market = statusData.market || { list: [], log: [], totalTrades: 0, totalVolume: 0 };
+        STATE.events = (statusData.summary && statusData.summary.recentEvents) || statusData.events || [];
+        let rawLevels = statusData.levelLogs;
+        if (!Array.isArray(rawLevels) || !rawLevels.length) {
+          rawLevels = [];
+          for (const b of bots) {
+            for (const lu of (b.char.levelLogs || [])) {
+              rawLevels.push(Object.assign({ name: b.char.name, cls: b.char.cls }, lu));
+            }
+          }
+          rawLevels.sort((a, b) => (b.t - a.t) || (b.to - a.to));
+        }
+        STATE.levelLogs = rawLevels.map(lu => {
+          const clsName = CLS_ZH[lu.cls] || lu.cls || '';
+          const zn = lu.zn || ZONE_NAMES[lu.z] || lu.z || '';
+          return {
+            t: lu.t || 0,
+            name: lu.name || '',
+            cls: lu.cls || '',
+            clsName,
+            from: lu.from || 1,
+            to: lu.to || 1,
+            z: lu.z || '',
+            zn,
+            m: lu.m || '',
+            mlv: lu.mlv || 0,
+            search: `${lu.name || ''} ${clsName} ${zn} ${lu.m || ''} lv${lu.to || ''}`.toLowerCase()
+          };
+        });
+
+        // First 100 ticks per-bot activity logs
+        const actLabelMap = { level: '⚔️ 練功衝等', material: '⛏️ 打材料做裝', scroll: '📜 刷卷軸賺錢', town: '🏘️ 村莊休整' };
+        const flatTicks = [];
+        for (const b of bots) {
+          const nm = b.char.name || '';
+          for (const tl of (b.char.tickLogs || [])) {
+            const zn = tl.zn || ZONE_NAMES[tl.z] || tl.z || '';
+            const act = tl.act || 'level';
+            const actLabel = actLabelMap[act] || act;
+            const summary = act === 'town'
+              ? (tl.d || '在村莊休整 / 整理道具 / 上架交易')
+              : `殺 ${fmtNum(tl.k)} 隻 · +${fmtNum(tl.exp)} Exp · +${fmtNum(tl.g)} 金幣${tl.drops ? ` · ${tl.drops}掉寶` : ''}${tl.d ? ` · ${tl.d}` : ''}`;
+            flatTicks.push({
+              t: tl.t || 0,
+              name: nm,
+              zn,
+              act,
+              actLabel,
+              lv: tl.lv || 1,
+              summary,
+              search: `t${tl.t} ${nm} ${zn} ${actLabel} ${summary}`.toLowerCase()
+            });
+          }
+        }
+        flatTicks.sort((a, b) => (a.t - b.t) || collator.compare(a.name, b.name));
+        STATE.tickLogs = flatTicks;
+
+        // Bag inventory totals across all bots
+        const bagTotals = new Map();
+        for (const b of bots) {
+          for (const it of (b.char.inv || [])) {
+            const c = cleanName(it.n);
+            bagTotals.set(c, (bagTotals.get(c) || 0) + (it.cnt || 1));
+          }
+        }
+        STATE.bagTotals = bagTotals;
+
+        // Shops list
+        STATE.shops = (STATE.market.list || []).filter(l => l.status === 'open').map(l => {
+          const n = l.item?.n || '';
+          const en = l.item?.en || 0;
+          const cnt = l.item?.cnt || 1;
+          const cat = itemCat(n);
+          const disp = (en > 0 ? '+' + en + ' ' : '') + n;
+          return {
+            id: l.id,
+            n,
+            en,
+            cnt,
+            disp,
+            catKey: cat.key,
+            catLabel: cat.label,
+            price: +l.price || 0,
+            buyout: +l.buyout || 0,
+            bid: +l.bid || 0,
+            auc: !!l.auc,
+            listedTick: l.listedTick ?? STATE.tick,
+            sellerName: l.sellerName || '',
+            search: `${disp} ${l.sellerName || ''} ${cat.label}`.toLowerCase()
+          };
+        });
+
+        // Trades log
+        STATE.trades = (STATE.market.log || []).map(t => {
+          const cat = itemCat(t.n);
+          const disp = (t.en > 0 ? '+' + t.en + ' ' : '') + t.n;
+          return {
+            tick: t.tick || 0,
+            seller: t.seller || '',
+            buyer: t.buyer || '',
+            n: t.n || '',
+            en: t.en || 0,
+            c: t.c || 1,
+            p: +t.p || 0,
+            net: +t.net || 0,
+            disp,
+            catKey: cat.key,
+            search: `${t.seller || ''} ${t.buyer || ''} ${disp} ${cat.label}`.toLowerCase()
+          };
+        });
+
+        // Market reference table
+        const agg = new Map();
+        const touch = (name) => {
+          const clean = cleanName(name);
+          if (!agg.has(clean)) {
+            const cat = itemCat(clean);
+            agg.set(clean, {
+              n: clean, catKey: cat.key, catLabel: cat.label,
+              sum: 0, cntWeight: 0, min: Infinity, max: 0, supply: 0, tradeCount: 0,
+              bagTotal: bagTotals.get(clean) || 0,
+              search: `${clean} ${cat.label}`.toLowerCase()
+            });
+          }
+          return agg.get(clean);
+        };
+        for (const s of STATE.shops) {
+          const unitP = Math.round(s.price / Math.max(1, s.cnt));
+          const a = touch(s.n);
+          a.sum += unitP;
+          a.cntWeight += 1;
+          if (unitP < a.min) a.min = unitP;
+          if (unitP > a.max) a.max = unitP;
+          a.supply += s.cnt;
+        }
+        for (const t of STATE.trades) {
+          const unitP = Math.round(t.p / Math.max(1, t.c));
+          const a = touch(t.n);
+          a.sum += unitP;
+          a.cntWeight += 1;
+          if (unitP < a.min) a.min = unitP;
+          if (unitP > a.max) a.max = unitP;
+          a.tradeCount += 1;
+        }
+        STATE.mktRef = Array.from(agg.values()).map(a => ({
+          n: a.n,
+          catKey: a.catKey,
+          catLabel: a.catLabel,
+          avg: a.cntWeight ? Math.round(a.sum / a.cntWeight) : 0,
+          min: a.min === Infinity ? 0 : a.min,
+          max: a.max,
+          supply: a.supply,
+          bagTotal: a.bagTotal,
+          tradeCount: a.tradeCount,
+          search: a.search
+        }));
+      }
+
+      function updateSummaryDom(statusData) {
+        const s = statusData.summary || {};
+        const bots = STATE.bots;
+        document.getElementById('mTick').textContent = `Tick ${STATE.tick}${STATE.tick === STATE.latestTick ? ' (最新)' : ` / 最新 T${STATE.latestTick}`}`;
+        document.getElementById('mDays').textContent = `${(STATE.tick / 24).toFixed(2)} 天`;
+        document.getElementById('mTime').textContent = new Date().toLocaleTimeString('zh-Hant', { hour12: false });
+        document.getElementById('inpTick').value = STATE.tick;
+        document.querySelectorAll('.tick-card.js-jump-tick').forEach(btn => {
+          const active = Number(btn.dataset.tick) === STATE.tick;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+
+        const clsCounts = { knight: 0, elf: 0, mage: 0, dark: 0 };
+        let minLv = 999, maxLv = 0, maxGold = 0, totalGold = 0;
+        const persStats = {
+          balanced: { n: 0, lv: 0, pow: 0, gold: 0 },
+          conservative: { n: 0, lv: 0, pow: 0, gold: 0 },
+          gambler: { n: 0, lv: 0, pow: 0, gold: 0 },
+          merchant: { n: 0, lv: 0, pow: 0, gold: 0 },
+          grinder: { n: 0, lv: 0, pow: 0, gold: 0 }
+        };
+        let unlocked45 = 0;
+        for (const b of bots) {
+          const ch = b.char;
+          clsCounts[ch.cls] = (clsCounts[ch.cls] || 0) + 1;
+          if ((ch.level || 1) >= 45) unlocked45++;
+          if (ch.level < minLv) minLv = ch.level;
+          if (ch.level > maxLv) maxLv = ch.level;
+          totalGold += ch.gold || 0;
+          if ((ch.gold || 0) > maxGold) maxGold = ch.gold || 0;
+          const pk = persStats[ch.personality] ? ch.personality : 'balanced';
+          const p = persStats[pk];
+          p.n++;
+          p.lv += ch.level || 1;
+          p.pow += (STATE.briefMap.get(ch.name)?.power || 0);
+          p.gold += ch.gold || 0;
+        }
+        const botN = Math.max(1, bots.length);
+        document.getElementById('kTotal').textContent = `${bots.length} 人`;
+        document.getElementById('kClsMix').textContent = `騎${clsCounts.knight} 妖${clsCounts.elf} 法${clsCounts.mage} 黑${clsCounts.dark} · Lv.45+開通交易所 ${unlocked45}人`;
+        document.getElementById('kLv').textContent = `Lv.${s.avgLevel ?? (bots.reduce((x, b) => x + b.char.level, 0) / botN).toFixed(1)}`;
+        document.getElementById('kLvRange').textContent = `最低 Lv.${minLv === 999 ? 1 : minLv} / 最高 Lv.${maxLv}`;
+        document.getElementById('kGold').textContent = fmtNum(Math.round(totalGold / botN));
+        document.getElementById('kGoldMax').textContent = `首富 ${fmtNum(maxGold)} 金幣`;
+
+        const catCnt = { wpn: 0, arm: 0, equip: 0, material: 0, book: 0, scroll: 0, item: 0 };
+        for (const sh of STATE.shops) catCnt[sh.catKey] = (catCnt[sh.catKey] || 0) + 1;
+        document.getElementById('kOpen').textContent = `${fmtNum(STATE.shops.length)} 筆`;
+        document.getElementById('kOpenMix').textContent = `裝${catCnt.wpn + catCnt.arm + catCnt.equip} · 材${catCnt.material} · 書卷${catCnt.book + catCnt.scroll} · 消耗${catCnt.item}`;
+        document.getElementById('kTrades').textContent = `${fmtNum(STATE.market.totalTrades)} 筆`;
+        document.getElementById('kVolume').textContent = `總額 ${fmtNum(STATE.market.totalVolume)} 金幣`;
+        document.getElementById('kMarketRef').textContent = `${fmtNum(STATE.mktRef.length)} 項`;
+
+        // Village & Map distribution pills + dynamic select options
+        const vCounts = new Map();
+        const mCounts = new Map();
+        for (const b of bots) {
+          const ch = b.char;
+          const homeId = ch.home || getVillageForZone(ch.huntZone || ch.zone);
+          const zoneId = ch.zone || homeId;
+          vCounts.set(homeId, (vCounts.get(homeId) || 0) + 1);
+          mCounts.set(zoneId, (mCounts.get(zoneId) || 0) + 1);
+        }
+        const vEntries = Array.from(vCounts.entries()).sort((a, b) => b[1] - a[1]);
+        const mEntries = Array.from(mCounts.entries()).sort((a, b) => b[1] - a[1]);
+        document.getElementById('villagePills').innerHTML = vEntries.map(([id, cnt]) => {
+          const nm = ZONE_NAMES[id] || id;
+          return `<button type="button" class="btn js-filter-place" data-kind="home" data-id="${esc(id)}" style="min-block-size:28px;padding:3px 9px;font-size:0.8rem">🏘️ ${esc(nm)} <strong>${cnt}</strong></button>`;
+        }).join('');
+        document.getElementById('mapPills').innerHTML = mEntries.map(([id, cnt]) => {
+          const nm = ZONE_NAMES[id] || id;
+          const prefix = String(id).startsWith('town_') ? '🏘️ ' : '⚔️ ';
+          return `<button type="button" class="btn js-filter-place" data-kind="zone" data-id="${esc(id)}" style="min-block-size:28px;padding:3px 9px;font-size:0.8rem">${prefix}${esc(nm)} <strong>${cnt}</strong></button>`;
+        }).join('');
+
+        const homeSel = document.getElementById('fNpcHome');
+        const prevHome = homeSel.value;
+        homeSel.innerHTML = '<option value="all">全部村莊</option>' + vEntries.map(([id, cnt]) => `<option value="${esc(id)}">${esc(ZONE_NAMES[id] || id)} (${cnt})</option>`).join('');
+        if (Array.from(homeSel.options).some(o => o.value === prevHome)) homeSel.value = prevHome;
+
+        const zoneSel = document.getElementById('fNpcZone');
+        const prevZone = zoneSel.value;
+        zoneSel.innerHTML = '<option value="all">全部所在位置</option>' + mEntries.map(([id, cnt]) => `<option value="${esc(id)}">${esc(ZONE_NAMES[id] || id)} (${cnt})</option>`).join('');
+        if (Array.from(zoneSel.options).some(o => o.value === prevZone)) zoneSel.value = prevZone;
+
+        for (const [k, st] of Object.entries(persStats)) {
+          const el = document.querySelector(`[data-pers="${k}"]`);
+          if (!el) continue;
+          el.textContent = st.n
+            ? `${st.n} 人 · 均等 Lv.${(st.lv / st.n).toFixed(1)} · 均戰力 ${fmtNum(Math.round(st.pow / st.n))} · 均幣 ${fmtNum(Math.round(st.gold / st.n))}`
+            : '0 人';
+        }
+
+        document.getElementById('tickerList').innerHTML = STATE.events.slice(0, 10).map(ev =>
+          `<li><strong>[T${ev.tick}]</strong> ${esc(ev.text)}</li>`
+        ).join('') || '<li style="color:var(--muted)">尚無最新世界動態</li>';
+
+        document.getElementById('cShops').textContent = fmtNum(STATE.shops.length);
+        document.getElementById('cNpcs').textContent = fmtNum(bots.length);
+        document.getElementById('cMarket').textContent = fmtNum(STATE.mktRef.length);
+        document.getElementById('cEvents').textContent = fmtNum(STATE.events.length);
+        document.getElementById('cTrades').textContent = fmtNum(STATE.trades.length);
+        document.getElementById('cLevels').textContent = fmtNum(STATE.levelLogs.length);
+        document.getElementById('cTickLogs').textContent = fmtNum(STATE.tickLogs.length);
+      }
+
+      async function loadBoard(targetTick = null) {
+        const btn = document.getElementById('btnReload');
+        btn.disabled = true;
+        btn.textContent = '讀取中…';
+        try {
+          await ensureStaticMeta();
+          let statusData, botsData;
+          try {
+            const q = targetTick == null ? '' : `?tick=${Math.max(1, Math.floor(Number(targetTick)))}`;
+            [statusData, botsData] = await Promise.all([
+              fetchJson('/sim-api/status' + q),
+              fetchJson('/sim-api/bots' + q)
+            ]);
+            STATE.mode = 'server';
+            STATE.tick = statusData.viewingTick;
+            STATE.latestTick = statusData.latestTick;
+            STATE.autoEnabled = !!statusData.autoEnabled;
+          } catch {
+            // Static GitHub Pages fallback (supports jumping to snapshots T1 / T100 / T200 / T300)
+            const idx = await fetchJson('./world/index.json');
+            let snap;
+            if (targetTick != null && Array.isArray(idx.snapshots) && idx.snapshots.includes(Number(targetTick))) {
+              snap = await fetchJson(`./world/snapshots/tick_${Number(targetTick)}.json`);
+            } else {
+              snap = await fetchJson('./world/latest.json');
+            }
+            STATE.mode = 'static';
+            STATE.tick = snap.tick;
+            STATE.latestTick = idx.latestTick || snap.tick;
+            statusData = {
+              viewingTick: snap.tick,
+              latestTick: STATE.latestTick,
+              summary: { recentEvents: snap.events || [] },
+              market: snap.market || { list: [], log: [], totalTrades: 0, totalVolume: 0 },
+              levelLogs: snap.levelLogs || [],
+              botsBrief: []
+            };
+            botsData = { bots: snap.bots || [] };
+          }
+          computeAggregates(statusData, botsData);
+          updateSummaryDom(statusData);
+          renderShops();
+          renderNpcs();
+          renderMarket();
+          renderEvents();
+          renderTrades();
+          renderLevels();
+          renderTickLogs();
+          if (dlg.open && _dlgBotName) renderPlayerModal();
+        } catch (err) {
+          document.getElementById('mTime').textContent = '載入失敗：' + err.message;
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '立即刷新';
+        }
+      }
+
+      document.body.addEventListener('click', (e) => {
+        const jumpBtn = e.target.closest('.js-jump-tick');
+        if (jumpBtn) {
+          loadBoard(Number(jumpBtn.dataset.tick || 1));
+          return;
+        }
+        const placeBtn = e.target.closest('.js-filter-place');
+        if (placeBtn) {
+          const kind = placeBtn.dataset.kind;
+          const id = placeBtn.dataset.id;
+          document.getElementById('fNpcHome').value = kind === 'home' ? id : 'all';
+          document.getElementById('fNpcZone').value = kind === 'zone' ? id : 'all';
+          PAGE_STATE.npcs.page = 1;
+          selectTab(document.getElementById('tab-npcs'));
+          renderNpcs();
+          return;
+        }
+      });
+
+      document.getElementById('btnReload').addEventListener('click', () => {
+        const viewingLatest = STATE.tick === STATE.latestTick;
+        loadBoard(viewingLatest ? null : STATE.tick);
+      });
+      document.getElementById('btnLatest').addEventListener('click', () => loadBoard(null));
+      document.getElementById('btnTickPrev10').addEventListener('click', () => loadBoard(Math.max(1, STATE.tick - 10)));
+      document.getElementById('btnTickPrev1').addEventListener('click', () => loadBoard(Math.max(1, STATE.tick - 1)));
+      document.getElementById('btnTickNext1').addEventListener('click', () => loadBoard(STATE.tick + 1));
+      document.getElementById('btnTickNext10').addEventListener('click', () => loadBoard(STATE.tick + 10));
+      document.getElementById('btnGoTick').addEventListener('click', () => {
+        const val = Math.max(1, Math.floor(Number(document.getElementById('inpTick').value || 1)));
+        loadBoard(val);
+      });
+      document.getElementById('inpTick').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          loadBoard(Math.max(1, Math.floor(Number(e.target.value || 1))));
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          loadBoard(STATE.tick + 1);
+        } else if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          loadBoard(Math.max(1, STATE.tick - 1));
+        }
+      });
+
+      setInterval(async () => {
+        if (document.hidden || STATE.mode !== 'server' || STATE.tick !== STATE.latestTick) return;
+        try {
+          const info = await fetchJson('/sim-api/tick');
+          if (info.latestTick !== STATE.latestTick) loadBoard(null);
+        } catch {}
+      }, 30000);
+
+      loadBoard(null);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "ticks_per_hour": 1,
+  "snapshot_interval": 100,
+  "bot_count": 100,
+  "world_seed": 20261127,
+  "in_game_hours_per_tick": 1,
+  "multipliers": {
+    "exp_mul": 1,
+    "gold_mul": 1,
+    "drop_mul": 1,
+    "wb_drop_mul": 1,
+    "enhance_mul": 1,
+    "catchup_exp_mul": 1,
+    "pet_exp_mul": 1,
+    "rare_rate_pct": 0.01,
+    "market_tax": 0.1
+  },
+  "auto_tick_enabled": true,
+  "server_port": 3000
+}
