@@ -885,6 +885,7 @@ function renderHud() {
         <span class="sim-badge">均等 Lv.${s.avgLevel} / 最高 Lv.${s.maxLevel}</span>
         <span class="sim-badge">交易 ${s.totalTrades} 筆 / 掛單 ${s.openListings}</span>
       </div>
+      ${simState.mode === 'server' ? `
       <div class="sim-row">
         <span>看任意 Tick:</span>
         <button id="sim-prev1-btn" class="sim-btn">-1</button>
@@ -899,12 +900,15 @@ function renderHud() {
         <button id="sim-t300-btn" class="sim-btn">T300</button>
         <button id="sim-t400-btn" class="sim-btn">T400</button>
         <button id="sim-t500-btn" class="sim-btn">T500</button>
-        ${simState.mode === 'server' ? `
-          <button id="sim-step1-btn" class="sim-btn">+1T(1時)</button>
-          <button id="sim-step24-btn" class="sim-btn">+24T(1天)</button>
-          <button id="sim-auto-btn" class="sim-btn ${simState.autoEnabled ? 'active' : ''}">自動(${simState.ticksPerHour}T/時):${simState.autoEnabled ? '開' : '關'}</button>
-        ` : `<span class="sim-badge">最新 T${simState.latestTick}</span>`}
+        <button id="sim-step1-btn" class="sim-btn">+1T(1時)</button>
+        <button id="sim-step24-btn" class="sim-btn">+24T(1天)</button>
+        <button id="sim-auto-btn" class="sim-btn ${simState.autoEnabled ? 'active' : ''}">自動(${simState.ticksPerHour}T/時):${simState.autoEnabled ? '開' : '關'}</button>
       </div>
+      ` : `
+      <div class="sim-row">
+        <span class="sim-badge">目前存檔 T${simState.latestTick}（僅參考 GitHub Actions 定時推送存檔）</span>
+      </div>
+      `}
       <div class="sim-row">
         <select id="sim-bot-sel" class="sim-sel">${botOptions}</select>
         ${simState.inspectingBotAccount
@@ -973,10 +977,13 @@ function renderHud() {
     hudCollapsed = !hudCollapsed;
     renderHud();
   };
-  hudRoot.querySelector('#sim-prev1-btn').onclick = () => loadWorldState(Math.max(0, simState.viewingTick - 1));
-  hudRoot.querySelector('#sim-next1-btn').onclick = () => loadWorldState(simState.viewingTick + 1);
-  hudRoot.querySelector('#sim-go-btn').onclick = () => {
-    const val = Number(hudRoot.querySelector('#sim-tick-inp').value || 0);
+  const prevBtn = hudRoot.querySelector('#sim-prev1-btn');
+  if (prevBtn) prevBtn.onclick = () => loadWorldState(Math.max(0, simState.viewingTick - 1));
+  const nextBtn = hudRoot.querySelector('#sim-next1-btn');
+  if (nextBtn) nextBtn.onclick = () => loadWorldState(simState.viewingTick + 1);
+  const goBtn = hudRoot.querySelector('#sim-go-btn');
+  if (goBtn) goBtn.onclick = () => {
+    const val = Number(hudRoot.querySelector('#sim-tick-inp')?.value || 0);
     loadWorldState(val);
   };
   for (const t of [0, 10, 50, 100, 200, 300, 400, 500]) {

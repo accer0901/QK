@@ -2112,15 +2112,11 @@
             STATE.latestTick = statusData.latestTick;
             STATE.autoEnabled = !!statusData.autoEnabled;
           } catch {
-            // Static GitHub Pages fallback (supports jumping to snapshots T1 / T100 / T200 / T300)
+            // Static GitHub Pages fallback: strictly read latest.json pushed by GitHub Actions
             const idx = await fetchJson('./world/index.json');
-            let snap;
-            if (targetTick != null && Array.isArray(idx.snapshots) && idx.snapshots.includes(Number(targetTick))) {
-              snap = await fetchJson(`./world/snapshots/tick_${Number(targetTick)}.json`);
-            } else {
-              snap = await fetchJson('./world/latest.json');
-            }
+            const snap = await fetchJson('./world/latest.json');
             STATE.mode = 'static';
+            document.querySelectorAll('.tick-ctrl, .tick-cards').forEach(el => { el.style.display = 'none'; });
             STATE.tick = snap.tick;
             STATE.latestTick = idx.latestTick || snap.tick;
             statusData = {
