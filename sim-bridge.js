@@ -629,7 +629,7 @@ function installSocketHooks() {
         window.__wbSim?.stopRaid?.();
       }
     }
-    if (ev === 'enterGame' && hudRoot) {
+    if (ev === 'authOk' || ev === 'enterGame') {
       setTimeout(() => renderHud(), 80);
     }
     return origFire.call(this, ev, payload);
@@ -966,6 +966,19 @@ let hudCollapsed = typeof window !== 'undefined' && window.innerWidth <= 640;
 let detailOpen = false;
 let cheatOpen = false;
 
+function isAllowedHudAccount() {
+  try {
+    const cs = window.__qkCloud?.getState?.();
+    if (cs?.user) {
+      const cloudName = String(cs.cloudUsername || cs.user.email?.split('@')[0] || '').trim().toLowerCase();
+      if (cloudName === '666') return true;
+    }
+    const localUser = String(window.__mockUser || localStorage.getItem('mockUser') || '').trim().toLowerCase();
+    if (localUser === '666') return true;
+  } catch {}
+  return false;
+}
+
 function getActiveCharSnapshot() {
   try {
     const db = window.__mockDB?.get?.();
@@ -1005,11 +1018,24 @@ function buildHud() {
 
   hudRoot = document.createElement('div');
   hudRoot.id = 'sim-hud';
+  hudRoot.style.display = isAllowedHudAccount() ? '' : 'none';
   document.body.appendChild(hudRoot);
 }
 
 function renderHud() {
+  if (!isAllowedHudAccount()) {
+    if (simState.inspectingBotAccount) {
+      restoreHumanSave();
+      return;
+    }
+    if (hudRoot) {
+      hudRoot.style.display = 'none';
+      hudRoot.innerHTML = '';
+    }
+    return;
+  }
   if (!hudRoot) buildHud();
+  hudRoot.style.display = '';
   const s = simState.summary || { tick: 0, inGameDays: 0, avgLevel: 1, maxLevel: 1, totalTrades: 0, openListings: 0 };
   const modeLabel = simState.mode === 'server' ? '本機模擬' : '靜態快照';
   const inspectLabel = simState.inspectingBotAccount ? `觀察中: ${simState.inspectingBotAccount}` : '我的存檔(安全隔離)';
