@@ -173,6 +173,26 @@ function isBlessPrefixScroll(itemName) {
   return /^賦予(武器|盔甲|飾品)祝福卷軸$/.test(c);
 }
 
+function needsPrefixBlessing(gd, ch, blessScrollName) {
+  const clean = cleanItemName(blessScrollName);
+  const slots = clean === '賦予武器祝福卷軸'
+    ? ['wpn']
+    : clean === '賦予盔甲祝福卷軸'
+      ? ['armor', 'helm', 'cloak', 'shield', 'glove', 'boots', 'shirt']
+      : clean === '賦予飾品祝福卷軸'
+        ? ['neck', 'belt', 'ring1', 'ring2']
+        : [];
+  for (const s of slots) {
+    const eq = ch.eq?.[s];
+    if (!eq || eq.bl === '詛咒的') continue;
+    const def = getItemDef(gd, eq.n);
+    if (!def || def.noEnh) continue;
+    const safe = def.type === '飾品' ? 0 : (+def.safe || 0);
+    if ((eq.en || 0) <= safe + 2 && (!eq.bl || !eq.an || !eq.at)) return true;
+  }
+  return false;
+}
+
 function isNearlyFreeOrJunk(gd, itemObj) {
   const c = cleanItemName(itemObj?.n || itemObj);
   if (/^(肉|箭|銀箭|米索莉箭|瞬間移動卷軸)$/.test(c)) return true;
@@ -1659,21 +1679,33 @@ export class WorldSimulator {
     const enhMul = this.cfg.multipliers.enhance_mul ?? 1;
     if (!ch.inv) ch.inv = [];
 
-    // 0a. Allocate newly obtained Panaceas & Scrolls FIRST: 60% reserved for Exchange sale, 40% usable
+    // 0a. Allocate Panaceas & Scrolls: reserve excess for Exchange & cap self-use per scroll at <= 10 (0 if prefix blessing done)
     for (const it of ch.inv) {
       if (!it) continue;
       const clean = cleanItemName(it.n);
-      if (!isPanaceaItem(clean) && !isEnhanceScroll(clean) && !isBlessPrefixScroll(clean)) continue;
+      const isEnh = isEnhanceScroll(clean);
+      const isBlessPre = isBlessPrefixScroll(clean);
+      if (!isPanaceaItem(clean) && !isEnh && !isBlessPre) continue;
       const cnt = Math.max(1, it.cnt || 1);
       const decided = Math.min(cnt, it.decidedCnt || 0);
+      let sellCnt = Math.min(decided, it.sellCnt || 0);
       if (cnt > decided) {
-        let sellCnt = Math.min(decided, it.sellCnt || 0);
+        const sellProb = isBlessPre ? 0.75 : 0.6;
         for (let u = decided; u < cnt; u++) {
-          if (rng() < 0.6) sellCnt++;
+          if (rng() < sellProb) sellCnt++;
         }
         it.decidedCnt = cnt;
-        it.sellCnt = sellCnt;
       }
+      if (isEnh || isBlessPre) {
+        const maxKeep = (isBlessPre && !needsPrefixBlessing(this.gd, ch, clean))
+          ? 0
+          : (ch.personality === 'merchant' ? 1 : 10);
+        if (cnt - sellCnt > maxKeep) {
+          sellCnt = Math.max(0, cnt - maxKeep);
+          it.decidedCnt = cnt;
+        }
+      }
+      it.sellCnt = sellCnt;
     }
 
     // 0b. Attempt crafting / trial equipment from accumulated materials
@@ -1874,7 +1906,7 @@ export class WorldSimulator {
       // Prefix-blessing scroll rolling (賦予武器/盔甲祝福卷軸洗字首; 安定+2以內持續洗，以湊齊 3 個字首為目標)
       const blessPrefixName = slotKey === 'wpn' ? '賦予武器祝福卷軸' : '賦予盔甲祝福卷軸';
       const powIdx = ch.inv.findIndex(x => cleanItemName(x.n) === blessPrefixName && ((x.cnt || 1) - (x.sellCnt || 0)) > 0);
-      if (powIdx >= 0 && curEn <= safe + 2 && eq.bl !== '詛咒的' && (!eq.bl || !eq.an || !eq.at) && rng() < 0.7) {
+      if (powIdx >= 0 && curEn <= safe + 2 && eq.bl !== '詛咒的' && (!eq.bl || !eq.an || !eq.at) && rng() < 0.10) {
         removeItemFromInv(ch, powIdx, 1, false);
         const res = rollPrefix(eq);
         if (res && res.val === '詛咒的') {
@@ -1991,7 +2023,7 @@ export class WorldSimulator {
       }
       // Accessory prefix-blessing scroll (賦予飾品祝福卷軸; 安定+2以內持續洗，以湊齊 3 個字首為目標)
       const accIdx = ch.inv.findIndex(x => cleanItemName(x.n) === '賦予飾品祝福卷軸' && ((x.cnt || 1) - (x.sellCnt || 0)) > 0);
-      if (accIdx >= 0 && rng() < 0.7) {
+      if (accIdx >= 0 && rng() < 0.10) {
         const accSlots = ['neck', 'belt', 'ring1', 'ring2'].filter(s => {
           const eq = ch.eq[s];
           return eq && eq.bl !== '詛咒的' && (eq.en || 0) <= 2 && (!eq.bl || !eq.an || !eq.at);
@@ -2063,25 +2095,13 @@ export class WorldSimulator {
           }
           continue;
         }
-        if (isEnhanceScroll(clean)) {
-          const sellQuota = it.sellCnt || 0;
-          const extraMerchant = ch.personality === 'merchant' ? Math.max(0, (it.cnt || 1) - 1) : 0;
-          const avail = Math.max(sellQuota, extraMerchant);
+        if (isEnhanceScroll(clean) || isBlessPrefixScroll(clean)) {
+          const avail = it.sellCnt || 0;
           if (avail > 0 && canListKey(it)) {
-            const batchCnt = Math.min(avail, /祝福的/.test(clean) ? 5 : 50);
+            const maxBatch = isBlessPrefixScroll(clean) ? 3 : (/祝福的/.test(clean) ? 5 : 50);
+            const batchCnt = Math.min(avail, maxBatch);
             markListedKey(it);
-            this._createMarketListing(bot, i, batchCnt, rng, sellQuota > 0);
-          }
-          continue;
-        }
-        if (isBlessPrefixScroll(clean)) {
-          const sellQuota = it.sellCnt || 0;
-          const extraMerchant = ch.personality === 'merchant' ? Math.max(0, (it.cnt || 1) - 1) : 0;
-          const avail = Math.max(sellQuota, extraMerchant);
-          if (avail > 0 && canListKey(it)) {
-            const batchCnt = Math.min(avail, 3);
-            markListedKey(it);
-            this._createMarketListing(bot, i, batchCnt, rng, sellQuota > 0);
+            this._createMarketListing(bot, i, batchCnt, rng, true);
           }
           continue;
         }
@@ -2607,30 +2627,26 @@ export class WorldSimulator {
     const totalPanaUsed = Object.values(ch.pana || {}).reduce((a, b) => a + b, 0);
     const needPanaceaMastery = (ch.level || 1) >= 45 && ((ch.mastery?.m_panacea?.lv) || 0) < 5;
 
-    // Count self-use (non-sellCnt) enhance scrolls already held so bots don't hoard-buy Exchange scrolls blindly
-    let usableWpnScrolls = 0;
-    let usableArmScrolls = 0;
-    let usableArmgScrolls = 0;
-    let usableBlessScrolls = 0;
-    let usableBlessPrefix = 0;
+    // Count self-use (non-sellCnt) per scroll type (< 3 buys, > 10 excess is listed on Exchange)
+    const usableScrollMap = new Map();
+    const getUsableScroll = (n) => usableScrollMap.get(n) || 0;
     let gambleSpareTargets = 0;
     for (const x of (ch.inv || [])) {
       if (!x) continue;
       const c = cleanItemName(x.n);
       const u = Math.max(0, (x.cnt || 1) - (x.sellCnt || 0));
-      if (c === '對武器施法的卷軸') usableWpnScrolls += u;
-      else if (c === '對盔甲施法的卷軸') usableArmScrolls += u;
-      else if (c === '臂甲強化卷軸') usableArmgScrolls += u;
-      else if (/^祝福的 對(武器|盔甲)施法的卷軸$/.test(c)) usableBlessScrolls += u;
-      else if (isBlessPrefixScroll(c)) usableBlessPrefix += u;
-      else if (!hasEquipUpgrades(x) && !String(x.n).startsWith('★')) {
+      if (isEnhanceScroll(c) || isBlessPrefixScroll(c)) {
+        if (u > 0) usableScrollMap.set(c, (usableScrollMap.get(c) || 0) + u);
+      } else if (!hasEquipUpgrades(x) && !String(x.n).startsWith('★')) {
         const gdDef = getItemDef(this.gd, c);
         if (gdDef && (gdDef.type === '武器' || gdDef.type === '防具') && !gdDef.noEnh && (gdDef.sell || 0) >= 1200) {
           gambleSpareTargets++;
         }
       }
     }
-    const scrollBuyCap = pers === 'merchant' ? 5 : (pers === 'gambler' ? 6 : 10);
+    const usableWpnScrolls = getUsableScroll('對武器施法的卷軸');
+    const usableArmScrolls = getUsableScroll('對盔甲施法的卷軸');
+    const scrollBuyCap = 3;
     const myOpenShopCnt = pers === 'merchant'
       ? this.market.list.filter(l => l.status === 'open' && l.sellerName === ch.name).length
       : 0;
@@ -2731,15 +2747,13 @@ export class WorldSimulator {
       || (ch.inv || []).some(x => /^古代.+臂甲$/.test(cleanItemName(x?.n || '')));
     if (usableWpnScrolls < scrollBuyCap) desiredNames.add('對武器施法的卷軸');
     if (usableArmScrolls < scrollBuyCap) desiredNames.add('對盔甲施法的卷軸');
-    if (ownsAncientArmguard && usableArmgScrolls < 4) desiredNames.add('臂甲強化卷軸');
-    if (usableBlessScrolls < 3) {
-      desiredNames.add('祝福的 對武器施法的卷軸');
-      desiredNames.add('祝福的 對盔甲施法的卷軸');
-    }
-    if (usableBlessPrefix < 2 || (pers === 'merchant' && !merchantBrake && ch.gold >= 3000000)) {
-      desiredNames.add('賦予武器祝福卷軸');
-      desiredNames.add('賦予盔甲祝福卷軸');
-      desiredNames.add('賦予飾品祝福卷軸');
+    if (ownsAncientArmguard && getUsableScroll('臂甲強化卷軸') < scrollBuyCap) desiredNames.add('臂甲強化卷軸');
+    if (getUsableScroll('祝福的 對武器施法的卷軸') < scrollBuyCap) desiredNames.add('祝福的 對武器施法的卷軸');
+    if (getUsableScroll('祝福的 對盔甲施法的卷軸') < scrollBuyCap) desiredNames.add('祝福的 對盔甲施法的卷軸');
+    for (const bScr of ['賦予武器祝福卷軸', '賦予盔甲祝福卷軸', '賦予飾品祝福卷軸']) {
+      if ((getUsableScroll(bScr) < scrollBuyCap && needsPrefixBlessing(this.gd, ch, bScr)) || (pers === 'merchant' && !merchantBrake && ch.gold >= 3000000)) {
+        desiredNames.add(bScr);
+      }
     }
 
     const curEqWpn = ch.eq?.wpn;
@@ -2866,7 +2880,7 @@ export class WorldSimulator {
         }
       }
 
-      // Check enhance scroll demand (merchant < 5 self-use; rich non-merchants also seek blessed scrolls; ancient armguards seek 臂甲強化卷軸)
+      // Check enhance scroll demand (< 3 self-use per scroll type; rich non-merchants also seek blessed scrolls; ancient armguards seek 臂甲強化卷軸)
       if (!want && isEnhanceScroll(clean) && ch.gold >= askPrice * 2) {
         const wpn = ch.eq.wpn;
         const wpnTier = wpn ? getGearTier(this.gd, wpn.n) : 'low';
@@ -2875,18 +2889,18 @@ export class WorldSimulator {
         const armTier = arm ? getGearTier(this.gd, arm.n) : 'low';
         const targetArmEn = arm ? getGearMaxEnhance(this.gd, arm.n, pers) : 4;
         const wantProb = pers === 'gambler' ? 0.45 : (ch.gold >= 10000000 ? 0.45 : 0.4);
-        const blessCap = ch.gold >= 10000000 ? 5 : 3;
-        if (/祝福的/.test(clean) && usableBlessScrolls < blessCap && (wpnTier !== 'low' || armTier !== 'low' || hasSuperiorSpareWpn) && rng() < wantProb) { want = true; selfNeed = true; }
+        const curScrollHeld = getUsableScroll(clean);
+        if (/^祝福的 對(武器|盔甲)施法的卷軸$/.test(clean) && curScrollHeld < scrollBuyCap && (wpnTier !== 'low' || armTier !== 'low' || hasSuperiorSpareWpn) && rng() < wantProb) { want = true; selfNeed = true; }
         else if (rng() < wantProb) {
-          if (clean === '對武器施法的卷軸' && usableWpnScrolls < scrollBuyCap && ((wpn && ((wpn.en || 0) < targetWpnEn || wpn.bl === '詛咒的')) || hasSuperiorSpareWpn || pers === 'gambler')) { want = true; selfNeed = true; }
-          if (clean === '對盔甲施法的卷軸' && usableArmScrolls < scrollBuyCap && ((arm && ((arm.en || 0) < targetArmEn || arm.bl === '詛咒的')))) { want = true; selfNeed = true; }
-          if (clean === '臂甲強化卷軸' && usableArmgScrolls < 4 && ownsAncientArmguard) { want = true; selfNeed = true; }
+          if (clean === '對武器施法的卷軸' && curScrollHeld < scrollBuyCap && ((wpn && ((wpn.en || 0) < targetWpnEn || wpn.bl === '詛咒的')) || hasSuperiorSpareWpn || pers === 'gambler')) { want = true; selfNeed = true; }
+          if (clean === '對盔甲施法的卷軸' && curScrollHeld < scrollBuyCap && ((arm && ((arm.en || 0) < targetArmEn || arm.bl === '詛咒的')))) { want = true; selfNeed = true; }
+          if (clean === '臂甲強化卷軸' && curScrollHeld < scrollBuyCap && ownsAncientArmguard) { want = true; selfNeed = true; }
         }
       }
 
-      // Check prefix-blessing scroll demand (賦予武器/盔甲/飾品祝福卷軸)
-      if (!want && isBlessPrefixScroll(clean) && ch.gold >= askPrice * 2 && usableBlessPrefix < 3) {
-        const wantProb = pers === 'gambler' ? 0.5 : (ch.gold >= 10000000 ? 0.45 : 0.35);
+      // Check prefix-blessing scroll demand (賦予武器/盔甲/飾品祝福卷軸: only if < 3 held AND still has <= safe+2 gear missing 3 prefixes)
+      if (!want && isBlessPrefixScroll(clean) && ch.gold >= askPrice * 2 && getUsableScroll(clean) < scrollBuyCap && needsPrefixBlessing(this.gd, ch, clean)) {
+        const wantProb = pers === 'gambler' ? 0.20 : (ch.gold >= 10000000 ? 0.15 : 0.12);
         if (rng() < wantProb) { want = true; selfNeed = true; }
       }
 
@@ -2991,6 +3005,17 @@ export class WorldSimulator {
           invIt.decidedCnt = Math.max(invIt.decidedCnt || 0, invIt.cnt || 1);
           if (!selfNeed && pers === 'merchant') {
             invIt.sellCnt = Math.min(invIt.cnt || 1, (invIt.sellCnt || 0) + addedCnt);
+          } else if (isEnhanceScroll(clean) || isBlessPrefixScroll(clean)) {
+            const maxKeep = (isBlessPrefixScroll(clean) && !needsPrefixBlessing(this.gd, ch, clean))
+              ? 0
+              : (pers === 'merchant' ? 1 : 10);
+            const curUsable = (invIt.cnt || 1) - (invIt.sellCnt || 0);
+            if (curUsable > maxKeep) {
+              invIt.sellCnt = Math.max(0, (invIt.cnt || 1) - maxKeep);
+            }
+          }
+          if (isEnhanceScroll(clean) || isBlessPrefixScroll(clean)) {
+            usableScrollMap.set(clean, Math.max(0, (invIt.cnt || 1) - (invIt.sellCnt || 0)));
           }
         }
       }
