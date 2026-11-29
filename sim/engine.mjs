@@ -2385,6 +2385,7 @@ export class WorldSimulator {
     let nonBookOpenCount = 0;
     let otherOpenCount = 0;
     const sellerItemCount = new Map();
+    const globalBookCount = new Map();
     const classifyMarketCat = (rawName) => {
       const cn = cleanItemName(rawName || '');
       const isM = isSellableMaterial(cn);
@@ -2398,6 +2399,10 @@ export class WorldSimulator {
         if (!isM) nonMatOpenCount++;
         if (!isB) nonBookOpenCount++;
         if (!isM && !isB) otherOpenCount++;
+        if (isB) {
+          const bkCn = cleanItemName(l.item.n);
+          globalBookCount.set(bkCn, (globalBookCount.get(bkCn) || 0) + 1);
+        }
         if (l.sellerName !== ch.name) continue;
         myOpenCount++;
         const k = `${cleanItemName(l.item.n)}#${hasEquipUpgrades(l.item) ? (l.item.en || 0) : 0}`;
@@ -2418,7 +2423,14 @@ export class WorldSimulator {
       if (!canUseMarket || (myOpenCount + listedNow >= maxShelf) || this.market.list.length >= MARKET_GLOBAL_CAP) return false;
       const { isM, isB } = classifyMarketCat(rawName);
       if (isM) return nonBookOpenCount < MARKET_MAX_NON_BOOK;
-      if (isB) return nonMatOpenCount < MARKET_MAX_NON_MAT;
+      if (isB) {
+        if (nonMatOpenCount >= MARKET_MAX_NON_MAT) return false;
+        const clean = cleanItemName(rawName);
+        const skName = extractSkillName(clean);
+        const skDef = skName ? this.gd.skills?.find(s => s.n === skName || s.id === 'sk_' + skName) : null;
+        if ((skDef?.tier || 0) >= 7 && (globalBookCount.get(clean) || 0) >= 4) return false;
+        return true;
+      }
       return otherOpenCount < MARKET_MAX_OTHER && nonMatOpenCount < MARKET_MAX_NON_MAT && nonBookOpenCount < MARKET_MAX_NON_BOOK;
     };
     const markListedKey = (it) => {
@@ -2429,6 +2441,10 @@ export class WorldSimulator {
       if (!isM) nonMatOpenCount++;
       if (!isB) nonBookOpenCount++;
       if (!isM && !isB) otherOpenCount++;
+      if (isB) {
+        const bkCn = cleanItemName(it.n);
+        globalBookCount.set(bkCn, (globalBookCount.get(bkCn) || 0) + 1);
+      }
     };
 
     // Pass 1: priority listing for enhanced/★ gear, Panaceas, and Enhance Scrolls so junk never crowds them out
@@ -2470,7 +2486,8 @@ export class WorldSimulator {
         const isWrongClassCraft = isGear && (def?.sell || 0) >= 2000 && allowedCls !== '全職業' && !allowedCls.split('／').includes(clsZh)
           && !(ch.cls === 'dark' && /^(黑暗十字弓|黑暗鋼爪|黑暗雙刀)$/.test(clean));
         if (!isHalfEnhanced && !isUnfinishedCursed && (hasEquipUpgrades(it) || String(it.n).startsWith('★') || isWrongClassCraft) && canListKey(it)) {
-          const batchCnt = isGear ? 1 : Math.min(it.cnt || 1, 5);
+          const isBookP1 = !!extractSkillName(clean);
+          const batchCnt = (isGear || isBookP1) ? 1 : Math.min(it.cnt || 1, 5);
           markListedKey(it);
           this._createMarketListing(bot, i, batchCnt, rng);
         }
@@ -2632,7 +2649,7 @@ export class WorldSimulator {
       const listProb = keepForGamble ? 0.35 : (isHighTier ? 1.0 : (isPirateOrMambo ? 0.85 : (isGear || isScrollOrProp ? 0.55 : 0.45)));
 
       if (!isHalfEnhanced && !isUnfinishedCursed && canListThis && canListKey(it) && rng() < listProb) {
-        const batchCnt = isGear ? 1 : Math.min(it.cnt || 1, 5);
+        const batchCnt = (isGear || isBook) ? 1 : Math.min(it.cnt || 1, 5);
         markListedKey(it);
         this._createMarketListing(bot, i, batchCnt, rng);
         continue;

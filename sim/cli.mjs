@@ -3,7 +3,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { WorldSimulator } from './engine.mjs';
 import { syncBeforeSimStep, syncAfterSimStep } from './supabase-market.mjs';
-import { fetchLiveWorldSignals } from './daily-event.mjs';
+import { fetchLiveWorldSignals, refreshDailyEventWithLiveSignals } from './daily-event.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -399,6 +399,18 @@ function reportActiveMultipliers(sim, cfg, summary) {
   }
 }
 
+async function applyLiveSignalsToSim(sim) {
+  try {
+    const liveSignals = await fetchLiveWorldSignals(4500);
+    if (liveSignals) {
+      sim.setLiveSignals(liveSignals);
+      if (sim.dailyEvent) refreshDailyEventWithLiveSignals(sim.dailyEvent, liveSignals);
+    }
+  } catch (e) {
+    console.warn('[sim] Live market signal fetch skipped:', e.message);
+  }
+}
+
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const args = parseArgs(process.argv.slice(2));
@@ -413,10 +425,12 @@ if (isMain) {
     }
     sim = new WorldSimulator(gd, cfg);
     sim.stepOneTick();
+    await applyLiveSignalsToSim(sim);
     saveSnapshot(sim.toSnapshot(), interval);
     console.log(`[sim] Initialized world at tick ${sim.tick} with ${sim.bots.length} bots.`);
   } else if (args.toTick != null) {
     sim = jumpToTick(args.toTick);
+    await applyLiveSignalsToSim(sim);
     saveSnapshot(sim.toSnapshot(), interval);
     console.log(`[sim] Advanced & saved world at tick ${sim.tick} (${sim.tick / 24} days).`);
   } else if (args.preview != null) {
@@ -427,12 +441,7 @@ if (isMain) {
     sim = loadLatestSimulator();
     sim.cfg = cfg;
     if (steps > 0) {
-      try {
-        const liveSignals = await fetchLiveWorldSignals(4500);
-        if (liveSignals) sim.setLiveSignals(liveSignals);
-      } catch (e) {
-        console.warn('[sim] Live market signal fetch skipped:', e.message);
-      }
+      await applyLiveSignalsToSim(sim);
       try {
         const pre = await syncBeforeSimStep(sim);
         if (pre.enabled) console.log(`[sim] Loaded ${pre.openCount} open human market orders from Supabase.`);
