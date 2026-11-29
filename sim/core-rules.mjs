@@ -461,6 +461,21 @@ export function recalcCharStats(gd, ch) {
     }
   }
 
+  // Apply active Pledge blessing auras (precise / blaze / brave / support)
+  if (ch._pledgeAuras) {
+    const pa = ch._pledgeAuras;
+    if (pa.precise) ch.extraHit += 3;
+    if (pa.blaze) {
+      ch.hpRegen += 15;
+      ch.mpRegen += 3;
+    }
+    if (pa.brave) {
+      ch.extraDmg += 3;
+      ch.sp += 6;
+    }
+    if (pa.support) ch.dr += 3;
+  }
+
   const wpnAspd = wpnDef ? (WEAPON_ASPD[wpnDef.part] || 1) : 1;
   ch.aspd = +(buffAspd * extraBraveAspd * (clsDef.aspd || 1) * (1 - (polyFx.spd || 0) / 100) * wpnAspd).toFixed(2);
   ch.summon = getSummonSpec(ch);
@@ -1187,8 +1202,11 @@ export function removeItemFromInv(ch, idx, cnt = 1, fromSell = false) {
 
 export function simulateHourHunt(gd, ch, zone, rng, cfg) {
   const mult = cfg.multipliers;
-  const expMul = mult.exp_mul ?? 1;
-  const goldMul = mult.gold_mul ?? 1;
+  const paDragonLv = Math.min(5, Math.max(0, Number(ch._pledgeAuras?.dragonLv || 0)));
+  const dragonExpBonus = [0, 5, 7, 10, 12, 15][paDragonLv] || 0;
+  const dragonGoldBonus = [0, 0, 0, 5, 5, 10][paDragonLv] || 0;
+  const expMul = (mult.exp_mul ?? 1) * (1 + dragonExpBonus / 100);
+  const goldMul = (mult.gold_mul ?? 1) * (1 + dragonGoldBonus / 100);
   const dropMul = mult.drop_mul ?? 1;
   const catchupMul = mult.catchup_exp_mul ?? 1;
   const rarePct = mult.rare_rate_pct ?? 0.01;

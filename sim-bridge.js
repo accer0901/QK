@@ -25,6 +25,10 @@ const simState = {
   market: { list: [], log: [], totalTrades: 0, totalVolume: 0 },
   botsBrief: [],
   botsFull: null, // cached array of full bot saves
+  pledges: [],
+  parties: [],
+  joinedBotPartyId: null,
+  joinedBotPledgeId: null,
   zoneNames: {},
   // Static browser-side replay fallback cache
   gd: null,
@@ -132,6 +136,8 @@ async function loadStaticTick(targetTick) {
   simState.ticksPerHour = idx.ticksPerHour || 1;
   simState.snapshotInterval = idx.snapshotInterval || 100;
   simState.summary = sim.getStatsSummary();
+  simState.pledges = simState.summary?.pledges || sim.pledges || [];
+  simState.parties = simState.summary?.parties || sim.parties || [];
   simState.leaderboard = {
     power: sim.getLeaderboard('power'),
     level: sim.getLeaderboard('level'),
@@ -181,6 +187,8 @@ async function loadWorldState(targetTick = null) {
     simState.ticksPerHour = data.ticksPerHour || 1;
     simState.snapshotInterval = data.snapshotInterval || 100;
     simState.summary = data.summary;
+    simState.pledges = data.pledges || data.summary?.pledges || [];
+    simState.parties = data.parties || data.summary?.parties || [];
     simState.leaderboard = data.leaderboard;
     simState.market = data.market;
     simState.botsBrief = data.botsBrief || [];
@@ -534,6 +542,131 @@ function getSimServerLevel() {
   return avg != null ? Number(avg.toFixed(1)) : null;
 }
 
+function buildSimPartyListItems() {
+  return (simState.parties || [])
+    .filter(p => (p.members?.length || 0) < (p.max || 3))
+    .map(p => ({
+      id: p.id,
+      name: p.name,
+      leaderName: p.leader,
+      count: p.members?.length || 0,
+      max: p.max || 3,
+      autoJoin: p.autoJoin !== false,
+      lockClasses: p.lock || [],
+      reqClsName: '',
+      zoneName: p.zoneName || simState.zoneNames[p.zone] || p.zone || '—'
+    }));
+}
+
+function buildJoinedBotPartyPayload() {
+  if (!simState.joinedBotPartyId) return null;
+  const p = (simState.parties || []).find(x => x.id === simState.joinedBotPartyId);
+  if (!p) {
+    simState.joinedBotPartyId = null;
+    return null;
+  }
+  const briefByName = new Map((simState.botsBrief || []).map(b => [b.name, b]));
+  const humanName = window.lastState?.char?.name || '我';
+  const memNames = [...(p.members || []), humanName];
+  const members = memNames.map(name => {
+    if (name === humanName && window.lastState?.char) {
+      const ch = window.lastState.char;
+      return {
+        name: ch.name,
+        level: ch.level || 1,
+        clsName: ch.cls || '',
+        portrait: ch.portrait || '',
+        status: 'online',
+        place: p.zoneName || '練功中',
+        combat: true
+      };
+    }
+    const b = briefByName.get(name);
+    return {
+      name,
+      level: b?.level || 1,
+      clsName: b?.clsName || '',
+      portrait: '',
+      status: 'online',
+      place: b?.zoneName || p.zoneName || '—',
+      combat: !b?.inVillage
+    };
+  });
+  return {
+    id: p.id,
+    name: p.name,
+    isLeader: false,
+    autoJoin: true,
+    lockClasses: [],
+    reqClsName: '',
+    zoneName: p.zoneName || simState.zoneNames[p.zone] || '—',
+    max: p.max || 3,
+    members,
+    pending: [],
+    auras: []
+  };
+}
+
+function buildSimPledgeListItems() {
+  return (simState.pledges || []).map(p => ({
+    id: p.id,
+    name: p.name,
+    level: p.level || 1,
+    count: p.count ?? (p.members?.length || 0),
+    cap: p.cap || (8 + (p.level || 1)),
+    applied: false
+  }));
+}
+
+function buildJoinedBotPledgeState() {
+  if (!simState.joinedBotPledgeId) return null;
+  const p = (simState.pledges || []).find(x => x.id === simState.joinedBotPledgeId);
+  if (!p) {
+    simState.joinedBotPledgeId = null;
+    return null;
+  }
+  const briefByName = new Map((simState.botsBrief || []).map(b => [b.name, b]));
+  const srcMembers = (p.members && p.members.length)
+    ? p.members
+    : [{ name: p.master, contrib: 20 }];
+  const memberList = srcMembers.map(m => {
+    const nm = typeof m === 'string' ? m : m.name;
+    const b = briefByName.get(nm);
+    return {
+      name: nm,
+      u: nm,
+      ci: 0,
+      clsName: b?.clsName || '',
+      level: b?.level || 1,
+      status: 'online',
+      contrib: typeof m === 'object' ? (m.contrib || 0) : 0,
+      pts: 0
+    };
+  });
+  const human = window.lastState?.char;
+  if (human) {
+    memberList.push({ name: human.name, u: human.name, ci: 0, clsName: human.cls || '', level: human.level || 1, status: 'online', contrib: 0, pts: 0 });
+  }
+  const auraTxt = (p.activeAuras || []).map(a => a.name).join('、');
+  return {
+    inPledge: true,
+    mine: {
+      name: p.name,
+      level: p.level || 1,
+      exp: p.exp || 0,
+      expNeed: p.expNeed ?? null,
+      count: (p.count ?? 0) + 1,
+      cap: (p.cap || (8 + (p.level || 1))) + 1,
+      notice: auraTxt ? `啟用光環：${auraTxt}` : (p.notice || '十大血盟成員互助練功中'),
+      isMaster: false,
+      isDeputy: false,
+      hasDeputy: false,
+      members: memberList,
+      blessings: p.activeAuras || []
+    }
+  };
+}
+
 function getSimOnlineCount() {
   const botCount = simState.botsBrief?.length || simState.summary?.botCount || 0;
   return botCount ? botCount + (simState.inspectingBotAccount ? 0 : 1) : 1;
@@ -603,6 +736,12 @@ function pushWorldMeta(sock) {
   }
   sock.fire('onlineCount', getSimOnlineCount());
   syncSimWorldTaxEl();
+  if (simState.joinedBotPartyId && !(simState.parties || []).some(x => x.id === simState.joinedBotPartyId)) {
+    simState.joinedBotPartyId = null;
+    sock.fire('partyState', null);
+    sock.fire('partyList', buildSimPartyListItems());
+    sock.fire('toast', '模擬隊伍成員已分散，隊伍已解散');
+  }
 
   const msgs = getSimChatMessages();
   if (msgs.length) {
@@ -635,6 +774,21 @@ function installSocketHooks() {
         const simMsgs = getSimChatMessages();
         const humanMsgs = payload.filter(m => m && m.name !== '世界動態' && m.name !== '交易所');
         payload = [...simMsgs, ...humanMsgs];
+      } else if (ev === 'partyList' && Array.isArray(payload)) {
+        const botParties = buildSimPartyListItems().filter(bp => !payload.some(x => x && x.id === bp.id));
+        payload = [...botParties, ...payload];
+      } else if (ev === 'partyState' && !payload && simState.joinedBotPartyId) {
+        const joined = buildJoinedBotPartyPayload();
+        if (joined) payload = joined;
+      } else if (ev === 'pledgeState' && payload && !payload.inPledge) {
+        if (simState.joinedBotPledgeId) {
+          const joinedP = buildJoinedBotPledgeState();
+          if (joinedP) payload = joinedP;
+        }
+        if (payload && !payload.inPledge && Array.isArray(payload.list)) {
+          const simP = buildSimPledgeListItems().filter(sp => !payload.list.some(x => x && x.id === sp.id));
+          payload = Object.assign({}, payload, { list: [...simP, ...payload.list] });
+        }
       } else if (ev === 'state' && payload) {
         const zoneCounts = computeSimZoneCounts(payload.zoneId);
         payload.zoneCounts = zoneCounts;
@@ -704,6 +858,53 @@ function installSocketHooks() {
 
     if (ev === 'placeBid' && Number(args[0]) >= 100000000000) {
       handleBidCloudOrder(this, args[0], args[1]);
+      return;
+    }
+
+    if (ev === 'partyApply' && String(args[0] || '').startsWith('bot_pt_')) {
+      const pid = String(args[0]);
+      const p = (simState.parties || []).find(x => x.id === pid);
+      if (p && (p.members?.length || 0) < (p.max || 3)) {
+        simState.joinedBotPartyId = pid;
+        setTimeout(() => {
+          this.fire('partyState', buildJoinedBotPartyPayload());
+          this.fire('toast', `已免審核加入「${p.name}」（${p.zoneName || '練功區'}）`);
+        }, 20);
+      } else {
+        setTimeout(() => this.fire('toast', '該隊伍已滿或已解散'), 20);
+      }
+      return;
+    }
+
+    if (ev === 'partyLeave' && simState.joinedBotPartyId) {
+      simState.joinedBotPartyId = null;
+      setTimeout(() => {
+        this.fire('partyState', null);
+        this.fire('partyList', buildSimPartyListItems());
+        this.fire('toast', '已離開模擬組隊');
+      }, 20);
+      return;
+    }
+
+    if (ev === 'pledgeApply' && String(args[0] || '').startsWith('pledge_')) {
+      const pid = String(args[0]);
+      const p = (simState.pledges || []).find(x => x.id === pid);
+      if (p) {
+        simState.joinedBotPledgeId = pid;
+        setTimeout(() => {
+          this.fire('pledgeState', buildJoinedBotPledgeState());
+          this.fire('toast', `已加入「${p.name}」(Lv.${p.level})`);
+        }, 20);
+        return;
+      }
+    }
+
+    if (ev === 'pledgeLeave' && simState.joinedBotPledgeId) {
+      simState.joinedBotPledgeId = null;
+      setTimeout(() => {
+        this.fire('pledgeState', { inPledge: false, list: buildSimPledgeListItems() });
+        this.fire('toast', '已退出血盟');
+      }, 20);
       return;
     }
 

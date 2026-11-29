@@ -1082,6 +1082,20 @@
     </details>
 
     <details class="ticker-box" open>
+      <summary id="pledgePartySummary">🏰 十大血盟生態與同地圖免審核組隊概況</summary>
+      <div style="margin-top:8px;display:grid;gap:10px;font-size:0.84rem">
+        <div>
+          <div style="color:var(--muted);margin-bottom:6px;font-weight:600">十大血盟（成員互助出資升級 · 花費金幣開啟光環能力）</div>
+          <div id="pledgeGrid" class="tier-intro-grid"></div>
+        </div>
+        <div>
+          <div style="color:var(--muted);margin-bottom:6px;font-weight:600">同地圖自動組隊（每 3 人開 1 隊 2/3 免審核留位 · 分散即解散）</div>
+          <div id="partyPills" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+        </div>
+      </div>
+    </details>
+
+    <details class="ticker-box" open>
       <summary>世界近期快報（最近 10 則）</summary>
       <ul class="ticker-list" id="tickerList"></ul>
     </details>
@@ -2591,6 +2605,28 @@
           `<li><strong>[T${ev.tick}]</strong> ${esc(ev.text)}</li>`
         ).join('') || '<li style="color:var(--muted)">尚無最新世界動態</li>';
 
+        const AURA_ZH = { dragon: '🐉大威天龍', brave: '⚔️勇敢靈氣', precise: '🎯精準目標', support: '🛡️援護盟友', blaze: '🔥灼熱靈氣' };
+        const pledges = STATE.pledges || [];
+        document.getElementById('pledgeGrid').innerHTML = pledges.map(p => {
+          const cap = 8 + (p.level || 1);
+          const cnt = p.count ?? (p.members ? p.members.length : 0);
+          const auras = Array.isArray(p.activeAuras)
+            ? p.activeAuras.map(a => a.name || AURA_ZH[a.key] || a.key)
+            : Object.entries(p.bless || {}).filter(([, ut]) => Number(ut) > STATE.tick).map(([k]) => AURA_ZH[k] || k);
+          return `<article class="tier-card">
+            <div class="tier-card-hdr"><span class="badge">${esc(p.name)} Lv.${p.level || 1}</span><span>${cnt}/${cap} 人</span></div>
+            <p style="margin:2px 0 4px"><strong>盟主：</strong>${esc(p.master || '—')} · <strong>累計出資：</strong>${fmtNum(p.totalSpentGold || 0)} 金幣</p>
+            <div class="tier-live">${auras.length ? `已啟用光環：${esc(auras.join(' · '))}` : '尚未開啟光環（升 Lv.2 可開更多戰鬥祝福）'}</div>
+          </article>`;
+        }).join('') || '<div style="color:var(--muted)">尚無血盟資料（下個 Tick 自動建立 10 大血盟）</div>';
+
+        const parties = STATE.parties || [];
+        document.getElementById('partyPills').innerHTML = parties.map(pt =>
+          `<span class="ev-pill up">🏳️ ${esc(pt.name)} · 📍${esc(pt.zoneName || pt.zone)} (${(pt.members || []).length}/${pt.max || 3} 免審核 · ${esc((pt.members || []).join('、'))})</span>`
+        ).join('') || '<span style="color:var(--muted)">本 Tick 尚無同地圖達 3 人的開放隊伍</span>';
+        const pSum = document.getElementById('pledgePartySummary');
+        if (pSum) pSum.textContent = `🏰 十大血盟生態（${pledges.length} 盟）與同地圖免審核組隊（${parties.length} 隊開放）`;
+
         document.getElementById('cShops').textContent = fmtNum(STATE.shops.length);
         document.getElementById('cNpcs').textContent = fmtNum(bots.length);
         document.getElementById('cMarket').textContent = fmtNum(STATE.mktRef.length);
@@ -2619,6 +2655,8 @@
             STATE.autoEnabled = !!statusData.autoEnabled;
             STATE.multipliers = statusData.multipliers || STATIC_CFG?.multipliers || null;
             STATE.dailyEvent = statusData.dailyEvent || statusData.summary?.dailyEvent || null;
+            STATE.pledges = statusData.pledges || statusData.summary?.pledges || [];
+            STATE.parties = statusData.parties || statusData.summary?.parties || [];
           } catch {
             // Static GitHub Pages fallback: strictly read latest.json pushed by GitHub Actions
             const idx = await fetchJson('./world/index.json');
@@ -2630,11 +2668,15 @@
             STATE.latestTick = idx.latestTick || snap.tick;
             STATE.multipliers = STATIC_CFG?.multipliers || snap.configSummary?.multipliers || idx.multipliers || null;
             STATE.dailyEvent = snap.dailyEvent || idx.dailyEvent || null;
+            STATE.pledges = snap.pledges || [];
+            STATE.parties = snap.parties || [];
             statusData = {
               viewingTick: snap.tick,
               latestTick: STATE.latestTick,
               multipliers: STATE.multipliers,
               dailyEvent: STATE.dailyEvent,
+              pledges: STATE.pledges,
+              parties: STATE.parties,
               summary: { recentEvents: snap.events || [] },
               market: snap.market || { list: [], log: [], totalTrades: 0, totalVolume: 0 },
               levelLogs: snap.levelLogs || [],

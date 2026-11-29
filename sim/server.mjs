@@ -124,6 +124,8 @@ function buildApiPayload(sim, lbKind = 'power') {
     snapshotInterval: INTERVAL,
     multipliers: cfg.multipliers,
     dailyEvent: sim.dailyEvent || null,
+    pledges: sim.pledges || [],
+    parties: sim.parties || [],
     leaderboard: {
       power: sim.getLeaderboard('power'),
       level: sim.getLeaderboard('level'),

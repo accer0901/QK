@@ -29,6 +29,20 @@ import {
 } from './daily-event.mjs';
 
 const CLASSES = ['knight', 'elf', 'mage', 'dark'];
+const MAJOR_PLEDGE_NAMES = [
+  '亞丁榮耀', '奇岩商會', '白金騎士團', '妖森守護', '沉默暗影',
+  '象牙塔聖殿', '傲慢征服者', '屠龍先鋒', '海音海賊團', '銀騎兄弟會'
+];
+const PLEDGE_CREATE_COST = 200000;
+const PLEDGE_LEVEL_REQ = { 1: 1000, 2: 3000, 3: 6000, 4: 10000 };
+const PLEDGE_EXP_UNIT_GOLD = 10000;
+const PLEDGE_AURA_DEFS = [
+  { key: 'dragon', name: '大威天龍', minLv: 1, cost: 50000, duration: 12 },
+  { key: 'brave', name: '勇敢靈氣', minLv: 2, cost: 40000, duration: 12 },
+  { key: 'precise', name: '精準目標', minLv: 2, cost: 30000, duration: 12 },
+  { key: 'support', name: '援護盟友', minLv: 2, cost: 30000, duration: 12 },
+  { key: 'blaze', name: '灼熱靈氣', minLv: 2, cost: 30000, duration: 12 }
+];
 const PERSONALITY_COUNTS = {
   balanced: 26,
   conservative: 28,
@@ -578,6 +592,8 @@ export class WorldSimulator {
       this.bossState = state.bossState || { nextMidTick: Math.max(8, this.tick + 6), nextHighTick: Math.max(18, this.tick + 12), totalKills: 0 };
       this.dailyEvent = state.dailyEvent || null;
       this.recentEventIds = Array.isArray(state.recentEventIds) ? state.recentEventIds : [];
+      this.pledges = Array.isArray(state.pledges) ? state.pledges : [];
+      this.parties = Array.isArray(state.parties) ? state.parties : [];
       // Normalize any legacy open auction listings into buyout-only listings
       for (const l of (this.market.list || [])) {
         if (l && l.auc) {
@@ -605,6 +621,7 @@ export class WorldSimulator {
         recalcCharStats(this.gd, ch);
       }
       this._ensureExtraFarmers();
+      this._syncPledgeAurasToBots();
     } else {
       this.tick = 0;
       this.createdAt = new Date().toISOString();
@@ -616,6 +633,8 @@ export class WorldSimulator {
       this.bossState = { nextMidTick: 8, nextHighTick: 18, totalKills: 0 };
       this.dailyEvent = null;
       this.recentEventIds = [];
+      this.pledges = [];
+      this.parties = [];
       this._initBots();
     }
     this._liveSignals = null;
@@ -929,7 +948,9 @@ export class WorldSimulator {
       levelLogs: (this.levelLogs || []).slice(0, 1500),
       bossState: this.bossState,
       dailyEvent: this.dailyEvent,
-      recentEventIds: (this.recentEventIds || []).slice(-12)
+      recentEventIds: (this.recentEventIds || []).slice(-12),
+      pledges: this.pledges || [],
+      parties: this.parties || []
     };
   }
 
@@ -986,6 +1007,9 @@ export class WorldSimulator {
       else if (cn === '粗糙的米索莉塊') marketNeeds.mithrilSupply += q;
       else if (cn === '金屬塊') marketNeeds.metalSupply += q;
     }
+
+    // 1b. Ten Major Pledges ecosystem (form, join, gold upgrade, gold-only auras)
+    this._processPledgeEcosystem(rng);
 
     for (const idx of order) {
       const bot = this.bots[idx];
@@ -1063,6 +1087,9 @@ export class WorldSimulator {
       // Inventory management: auto-panacea, learn books, auto-equip, enhance, list on market (Lv.45+), sell junk
       this._manageBotInventoryAndGear(bot, rng);
     }
+
+    // 2b. Disband dispersed bot parties & open 2/3 auto-join parties per 3 bots on same hunting map
+    this._processPartiesForTick(rng);
 
     // 3. Shared Player-to-Player Market phase (shuffled order again)
     for (let i = order.length - 1; i > 0; i--) {
@@ -3690,6 +3717,10 @@ export class WorldSimulator {
     });
     fresh.rebirths = nextRebirth;
     if (ch.basicMatFarmer) fresh.basicMatFarmer = true;
+    if (ch.pledgeId) {
+      fresh.pledgeId = ch.pledgeId;
+      fresh.pledgeName = ch.pledgeName || '';
+    }
     fresh.gold = 50000;
     fresh.tickLogs = ch.tickLogs || [];
     fresh.levelLogs = ch.levelLogs || [];
@@ -3952,6 +3983,237 @@ export class WorldSimulator {
     return entries.map((e, idx) => Object.assign({ rank: idx + 1 }, e));
   }
 
+  _syncPledgeAurasToBots() {
+    const pledgeById = new Map((this.pledges || []).map(p => [p.id, p]));
+    for (const b of this.bots) {
+      const ch = b.char;
+      const p = ch.pledgeId ? pledgeById.get(ch.pledgeId) : null;
+      if (!p) {
+        delete ch._pledgeAuras;
+        if (ch.pledgeId) {
+          delete ch.pledgeId;
+          delete ch.pledgeName;
+        }
+        continue;
+      }
+      ch.pledgeName = p.name;
+      const bless = p.bless || {};
+      ch._pledgeAuras = {
+        precise: (bless.precise || 0) > this.tick,
+        blaze: (bless.blaze || 0) > this.tick,
+        brave: (bless.brave || 0) > this.tick,
+        support: (bless.support || 0) > this.tick,
+        dragonLv: (bless.dragon || 0) > this.tick ? (p.level || 1) : 0
+      };
+    }
+  }
+
+  _processPledgeEcosystem(rng) {
+    this.pledges = Array.isArray(this.pledges) ? this.pledges : [];
+    const botByName = new Map(this.bots.map(b => [b.char.name, b]));
+
+    // 1. Establish up to 10 Major Pledges (cost 200,000g from eligible founders)
+    if (this.pledges.length < MAJOR_PLEDGE_NAMES.length) {
+      const existingNames = new Set(this.pledges.map(p => p.name));
+      const candidates = this.bots
+        .filter(b => !b.char.pledgeId && (b.char.gold || 0) >= PLEDGE_CREATE_COST + 30000)
+        .sort((a, b) => ((b.char.level || 1) - (a.char.level || 1)) || ((b.char.gold || 0) - (a.char.gold || 0)));
+
+      for (const pName of MAJOR_PLEDGE_NAMES) {
+        if (this.pledges.length >= MAJOR_PLEDGE_NAMES.length) break;
+        if (existingNames.has(pName)) continue;
+        const founder = candidates.shift();
+        if (!founder) break;
+        founder.char.gold -= PLEDGE_CREATE_COST;
+        const pid = `pledge_${String(this.pledges.length + 1).padStart(2, '0')}`;
+        const p = {
+          id: pid,
+          name: pName,
+          level: 1,
+          exp: 0,
+          master: founder.char.name,
+          deputy: '',
+          notice: `${pName} 歡迎冒險者加入，共同出資升級並開啟血盟光環！`,
+          members: [{ name: founder.char.name, contrib: 20 }],
+          bless: {},
+          autoBless: ['dragon', 'brave', 'precise', 'support', 'blaze'],
+          totalSpentGold: PLEDGE_CREATE_COST,
+          createdTick: this.tick
+        };
+        founder.char.pledgeId = pid;
+        founder.char.pledgeName = pName;
+        this.pledges.push(p);
+        existingNames.add(pName);
+        this._pushEvent(`【十大血盟】${founder.char.name} 花費 200,000 金幣創立「${pName}」！`);
+      }
+    }
+
+    // 2. Unpledged bots join one of the 10 Pledges that has open slots (cap = 8 + level)
+    if (this.pledges.length > 0) {
+      const openPledges = this.pledges.filter(p => (p.members?.length || 0) < (8 + (p.level || 1)));
+      if (openPledges.length > 0) {
+        for (const b of this.bots) {
+          const ch = b.char;
+          if (ch.pledgeId) continue;
+          if ((ch.level || 1) < 10 && (ch.gold || 0) < 20000) continue;
+          const avail = openPledges.filter(p => (p.members?.length || 0) < (8 + (p.level || 1)));
+          if (!avail.length) break;
+          // Slight personality affinity while keeping spread balanced
+          const preferred = avail.slice().sort((a, b2) => (a.members.length - b2.members.length));
+          const pool = preferred.slice(0, Math.min(3, preferred.length));
+          const chosen = pool[Math.floor(rng() * pool.length)];
+          chosen.members.push({ name: ch.name, contrib: 0 });
+          ch.pledgeId = chosen.id;
+          ch.pledgeName = chosen.name;
+        }
+      }
+    }
+
+    // 3. Upgrade Pledges by deducting bot surplus gold (10,000g = +1 exp) & activate gold-only auras
+    for (const p of this.pledges) {
+      p.bless = p.bless || {};
+      for (const k of Object.keys(p.bless)) {
+        if ((p.bless[k] || 0) <= this.tick) delete p.bless[k];
+      }
+
+      const memberBots = (p.members || [])
+        .map(m => ({ meta: m, bot: botByName.get(m.name) }))
+        .filter(x => x.bot);
+      if (!memberBots.length) continue;
+
+      if (!botByName.has(p.master)) {
+        p.master = memberBots[0].bot.char.name;
+      }
+
+      // Invest surplus gold into Pledge EXP and level up
+      if ((p.level || 1) < 5) {
+        for (const { meta, bot } of memberBots) {
+          if ((p.level || 1) >= 5) break;
+          const ch = bot.char;
+          const reserve = (ch.personality === 'merchant' || ch.personality === 'gambler') ? 1500000 : 350000;
+          const spare = (ch.gold || 0) - reserve;
+          if (spare < PLEDGE_EXP_UNIT_GOLD * 2 || rng() >= 0.40) continue;
+          const maxUnits = Math.min(12, Math.floor((spare * 0.12) / PLEDGE_EXP_UNIT_GOLD));
+          if (maxUnits < 1) continue;
+          const spendUnits = 1 + Math.floor(rng() * maxUnits);
+          const goldCost = spendUnits * PLEDGE_EXP_UNIT_GOLD;
+          ch.gold -= goldCost;
+          p.exp = (p.exp || 0) + spendUnits;
+          meta.contrib = (meta.contrib || 0) + spendUnits;
+          p.totalSpentGold = (p.totalSpentGold || 0) + goldCost;
+
+          while ((p.level || 1) < 5 && p.exp >= (PLEDGE_LEVEL_REQ[p.level] || 999999)) {
+            p.exp -= PLEDGE_LEVEL_REQ[p.level];
+            p.level += 1;
+            this._pushEvent(`【血盟升級】「${p.name}」在成員出資捐獻下升至 Lv.${p.level}（人數上限 ${8 + p.level}）！`);
+          }
+        }
+      }
+
+      // Gold-only Pledge Auras: dragon (Lv1+) and up to (level - 1) combat auras (Lv2+)
+      const sortedPayers = memberBots
+        .slice()
+        .sort((a, b) => (b.bot.char.gold || 0) - (a.bot.char.gold || 0));
+      const payAuraGold = (cost) => {
+        const payer = sortedPayers.find(x => (x.bot.char.gold || 0) >= cost + 50000);
+        if (!payer) return false;
+        payer.bot.char.gold -= cost;
+        p.totalSpentGold = (p.totalSpentGold || 0) + cost;
+        return true;
+      };
+
+      const maxCombatAuras = Math.max(0, (p.level || 1) - 1);
+      let activeCombatCount = PLEDGE_AURA_DEFS.filter(a => a.key !== 'dragon' && (p.bless[a.key] || 0) > this.tick).length;
+      const newlyActivated = [];
+
+      for (const aura of PLEDGE_AURA_DEFS) {
+        if ((p.level || 1) < aura.minLv) continue;
+        if ((p.bless[aura.key] || 0) > this.tick) continue;
+        if (aura.key !== 'dragon' && activeCombatCount >= maxCombatAuras) continue;
+        if (!payAuraGold(aura.cost)) continue;
+        p.bless[aura.key] = this.tick + aura.duration;
+        if (aura.key !== 'dragon') activeCombatCount++;
+        newlyActivated.push(aura.name);
+      }
+
+      if (newlyActivated.length && this.tick <= 120) {
+        this._pushEvent(`【血盟光環】「${p.name}」(Lv.${p.level}) 花費金幣開啟：${newlyActivated.join('、')}！`);
+      }
+    }
+
+    this._syncPledgeAurasToBots();
+  }
+
+  _processPartiesForTick() {
+    const botByName = new Map(this.bots.map(b => [b.char.name, b]));
+    const zoneNameMap = new Map((this.gd.zones || []).map(z => [z.id, z.name]));
+    const prevParties = Array.isArray(this.parties) ? this.parties : [];
+    const surviving = [];
+    const partiedNames = new Set();
+
+    // Clear partyId first; restore only for intact parties
+    for (const b of this.bots) {
+      delete b.char.partyId;
+    }
+
+    // 1. Disband any party whose bot members dispersed (left the party's map or returned to town)
+    for (const p of prevParties) {
+      if (!p || !Array.isArray(p.members) || !p.zone) continue;
+      const allStillTogether = p.members.length >= 2 && p.members.every(name => {
+        const b = botByName.get(name);
+        return b && b.char.zone === p.zone && !String(b.char.zone).startsWith('town_');
+      });
+      if (!allStillTogether) continue;
+      surviving.push(p);
+      for (const name of p.members) {
+        partiedNames.add(name);
+        const b = botByName.get(name);
+        if (b) b.char.partyId = p.id;
+      }
+    }
+
+    // 2. Group unpartied bots on the same non-town hunting map: every 3 bots -> open a 2/3 auto-join party (1 free slot for player)
+    const byZone = new Map();
+    for (const b of this.bots) {
+      const z = b.char.zone;
+      if (!z || String(z).startsWith('town_') || partiedNames.has(b.char.name)) continue;
+      const arr = byZone.get(z);
+      if (arr) arr.push(b);
+      else byZone.set(z, [b]);
+    }
+
+    let seq = 0;
+    for (const [zoneId, list] of byZone) {
+      if (list.length < 3) continue;
+      const openCount = Math.floor(list.length / 3);
+      const zName = zoneNameMap.get(zoneId) || zoneId;
+      for (let i = 0; i < openCount; i++) {
+        const b1 = list[i * 3];
+        const b2 = list[i * 3 + 1];
+        if (!b1 || !b2) break;
+        seq++;
+        const pid = `bot_pt_${this.tick}_${seq}`;
+        const party = {
+          id: pid,
+          name: `${b1.char.name.slice(0, 6)}的組隊`,
+          zone: zoneId,
+          zoneName: zName,
+          lock: [],
+          auto: true,
+          max: 3,
+          leader: b1.char.name,
+          members: [b1.char.name, b2.char.name],
+          createdTick: this.tick
+        };
+        surviving.push(party);
+        b1.char.partyId = pid;
+        b2.char.partyId = pid;
+      }
+    }
+
+    this.parties = surviving;
+  }
+
   getStatsSummary() {
     const lb = this.getLeaderboard('level');
     let sumLv = 0;
@@ -3976,6 +4238,33 @@ export class WorldSimulator {
       openListings: (this.market.list || []).length,
       worldBossKills: this.bossState?.totalKills || 0,
       dailyEvent: this.dailyEvent || null,
+      pledgeCount: (this.pledges || []).length,
+      pledges: (this.pledges || []).map(p => ({
+        id: p.id,
+        name: p.name,
+        level: p.level,
+        exp: p.exp,
+        expNeed: PLEDGE_LEVEL_REQ[p.level] || null,
+        master: p.master,
+        count: (p.members || []).length,
+        cap: 8 + (p.level || 1),
+        members: (p.members || []).map(m => ({ name: m.name, contrib: m.contrib || 0 })),
+        totalSpentGold: p.totalSpentGold || 0,
+        activeAuras: PLEDGE_AURA_DEFS
+          .filter(a => (p.bless?.[a.key] || 0) > this.tick)
+          .map(a => ({ key: a.key, name: a.name, untilTick: p.bless[a.key] }))
+      })),
+      partyCount: (this.parties || []).length,
+      parties: (this.parties || []).map(p => ({
+        id: p.id,
+        name: p.name,
+        zone: p.zone,
+        zoneName: p.zoneName,
+        autoJoin: !!p.auto,
+        max: p.max || 3,
+        leader: p.leader,
+        members: p.members || []
+      })),
       recentTrades: (this.market.log || []).slice(0, 12),
       recentEvents: (this.events || []).slice(0, 12),
       recentLevelUps: (this.levelLogs || []).slice(0, 15)
