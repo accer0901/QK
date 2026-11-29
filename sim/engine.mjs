@@ -1192,6 +1192,16 @@ export class WorldSimulator {
     return this.bots.find(b => b.char.name === name);
   }
 
+  _isLowMagicBook(itemObj) {
+    if (!itemObj || String(itemObj.n || '').startsWith('★')) return false;
+    const clean = cleanItemName(itemObj.n);
+    if (!/^魔法書\(/.test(clean)) return false;
+    const skName = extractSkillName(clean);
+    if (!skName || skName === '魔力奪取') return false;
+    const skDef = this.gd.skills?.find(s => s.n === skName || s.id === 'sk_' + skName);
+    return skDef ? (skDef.tier || 0) <= 7 : clean === '魔法書(指定傳送)';
+  }
+
   _processExpiredListings(rng) {
     const remaining = [];
     for (const listing of this.market.list) {
@@ -1223,8 +1233,8 @@ export class WorldSimulator {
           if (listing.cloudOrderId) {
             this.resolvedHumanOrders.push({ cloudOrderId: listing.cloudOrderId, status: 'expired', tick: this.tick });
           }
-        } else if (!listing.relisted) {
-          // First expiration: 65% markdown relist once before NPC liquidation
+        } else if (!listing.relisted && !this._isLowMagicBook(listing.item)) {
+          // First expiration: 65% markdown relist once before NPC liquidation (<=7-tier non-★ 魔法書 except 魔力奪取 sell immediately on 1st expire)
           listing.price = Math.max(100, Math.round((listing.price * 0.65) / 100) * 100);
           if (listing.buyout) {
             listing.buyout = Math.max(listing.price + 100, Math.round((listing.buyout * 0.65) / 100) * 100);
@@ -1235,7 +1245,7 @@ export class WorldSimulator {
           listing.expireTick = this.tick + 12;
           remaining.push(listing);
         } else {
-          // Second expiration: return scrolls / ★ / high-enhance / >=5M reserve items; liquidate the rest to NPC shop
+          // Sell immediately (<=7-tier magic book on 1st expire, or other non-reserved items on 2nd expire)
           const seller = this._findBotByName(listing.sellerName);
           const def = getItemDef(this.gd, listing.item.n);
           const safe = def?.type === '飾品' ? 0 : (+def?.safe || 0);
@@ -1243,12 +1253,13 @@ export class WorldSimulator {
           const sellerPers = seller?.char?.personality;
           const itemTier = getGearTier(this.gd, listing.item.n);
           const isLowNonStar = itemTier === 'low' && !String(listing.item.n).startsWith('★') && (listing.item.en || 0) <= safe + 2;
-          const keepReserve = isAnyScroll(listing.item.n)
+          const forceSellLowBook = !listing.relisted && this._isLowMagicBook(listing.item);
+          const keepReserve = !forceSellLowBook && (isAnyScroll(listing.item.n)
             || String(listing.item.n).startsWith('★')
             || (listing.item.en || 0) > safe + 2
             || estVal >= 5000000
             || (!isLowNonStar && sellerPers === 'merchant' && (estVal >= 200000 || (listing.item.en || 0) >= 4))
-            || (!isLowNonStar && sellerPers === 'gambler' && (estVal >= 300000 || (listing.item.en || 0) > safe));
+            || (!isLowNonStar && sellerPers === 'gambler' && (estVal >= 300000 || (listing.item.en || 0) > safe)));
           if (seller) {
             if (keepReserve) {
               addItemToInv(this.gd, seller.char, listing.item.n, listing.item.cnt || 1, extractItemExtras(listing.item, true));
@@ -2360,18 +2371,33 @@ export class WorldSimulator {
     // 2b. Merchant / Gambler / Balanced gamble-enhance worthy spare +0 gear for Exchange resale
     this._tryGambleResellSpareGear(bot, rng);
 
-    // 3. List eligible items on the Exchange (Lv.45+; Merchant 15 slots / others 10 slots; 1000 global cap w/ 10% reserved for materials)
+    // 3. List eligible items on the Exchange (Lv.45+; Merchant 15 slots / others 10 slots; 1000 global cap w/ 10% materials & 10% skill books reserved)
     const MARKET_GLOBAL_CAP = 1000;
-    const MARKET_NON_MAT_CAP = Math.round(MARKET_GLOBAL_CAP * 0.90); // 10% (100 slots) independent material quota
+    const MARKET_MAT_RESERVE = Math.round(MARKET_GLOBAL_CAP * 0.10); // 100 slots (10%) dedicated for materials
+    const MARKET_BOOK_RESERVE = Math.round(MARKET_GLOBAL_CAP * 0.10); // 100 slots (10%) dedicated for skill books
+    const MARKET_MAX_NON_MAT = MARKET_GLOBAL_CAP - MARKET_MAT_RESERVE; // 900
+    const MARKET_MAX_NON_BOOK = MARKET_GLOBAL_CAP - MARKET_BOOK_RESERVE; // 900
+    const MARKET_MAX_OTHER = MARKET_GLOBAL_CAP - MARKET_MAT_RESERVE - MARKET_BOOK_RESERVE; // 800
     const canUseMarket = (ch.level || 1) >= 45;
     const maxShelf = ch.personality === 'merchant' ? 15 : 10;
     let myOpenCount = 0;
     let nonMatOpenCount = 0;
+    let nonBookOpenCount = 0;
+    let otherOpenCount = 0;
     const sellerItemCount = new Map();
+    const classifyMarketCat = (rawName) => {
+      const cn = cleanItemName(rawName || '');
+      const isM = isSellableMaterial(cn);
+      const isB = !isM && !!extractSkillName(cn);
+      return { isM, isB };
+    };
     if (canUseMarket) {
       for (const l of this.market.list) {
         if (l.status !== 'open' || !l.item) continue;
-        if (!isSellableMaterial(l.item.n)) nonMatOpenCount++;
+        const { isM, isB } = classifyMarketCat(l.item.n);
+        if (!isM) nonMatOpenCount++;
+        if (!isB) nonBookOpenCount++;
+        if (!isM && !isB) otherOpenCount++;
         if (l.sellerName !== ch.name) continue;
         myOpenCount++;
         const k = `${cleanItemName(l.item.n)}#${hasEquipUpgrades(l.item) ? (l.item.en || 0) : 0}`;
@@ -2388,22 +2414,33 @@ export class WorldSimulator {
       const maxSame = (hasEquipUpgrades(it) || String(it.n).startsWith('★') || (ch.personality === 'merchant' && isEnhanceScroll(clean))) ? 2 : 1;
       return (sellerItemCount.get(k) || 0) < maxSame;
     };
+    const canAcceptMarketCat = (rawName) => {
+      if (!canUseMarket || (myOpenCount + listedNow >= maxShelf) || this.market.list.length >= MARKET_GLOBAL_CAP) return false;
+      const { isM, isB } = classifyMarketCat(rawName);
+      if (isM) return nonBookOpenCount < MARKET_MAX_NON_BOOK;
+      if (isB) return nonMatOpenCount < MARKET_MAX_NON_MAT;
+      return otherOpenCount < MARKET_MAX_OTHER && nonMatOpenCount < MARKET_MAX_NON_MAT && nonBookOpenCount < MARKET_MAX_NON_BOOK;
+    };
     const markListedKey = (it) => {
       const k = itemKeyOf(it);
       sellerItemCount.set(k, (sellerItemCount.get(k) || 0) + 1);
       listedNow++;
-      if (!isSellableMaterial(it.n)) nonMatOpenCount++;
+      const { isM, isB } = classifyMarketCat(it.n);
+      if (!isM) nonMatOpenCount++;
+      if (!isB) nonBookOpenCount++;
+      if (!isM && !isB) otherOpenCount++;
     };
 
     // Pass 1: priority listing for enhanced/★ gear, Panaceas, and Enhance Scrolls so junk never crowds them out
     if (canUseMarket) {
       for (let i = ch.inv.length - 1; i >= 0; i--) {
-        if (myOpenCount + listedNow >= maxShelf || this.market.list.length >= MARKET_GLOBAL_CAP || nonMatOpenCount >= MARKET_NON_MAT_CAP) break;
+        if (myOpenCount + listedNow >= maxShelf || this.market.list.length >= MARKET_GLOBAL_CAP) break;
         const it = ch.inv[i];
         if (!it) continue;
         const def = getItemDef(this.gd, it.n);
         const clean = cleanItemName(it.n);
         if (clean === '藍鑽' || clean === '祝福粉末' || /無法交易|無法上架/.test((def?.desc || []).join(''))) continue;
+        if (!canAcceptMarketCat(it.n)) continue;
         if (isPanaceaItem(clean)) {
           const allCapDone = totalPanaUsed >= panaCap && (clean !== '純白的萬能藥' || panaMasteryNeed === 0);
           const sellQuota = allCapDone ? (it.cnt || 1) : (it.sellCnt || 0);
@@ -2450,8 +2487,7 @@ export class WorldSimulator {
       const clean = cleanItemName(it.n);
       if (clean === '藍鑽' || clean === '祝福粉末' || /無法交易|無法上架/.test((def?.desc || []).join(''))) continue;
 
-      const canListMat = canUseMarket && (myOpenCount + listedNow < maxShelf) && (this.market.list.length < MARKET_GLOBAL_CAP);
-      const canListNonMat = canListMat && (nonMatOpenCount < MARKET_NON_MAT_CAP);
+      const canListThis = canAcceptMarketCat(it.n);
 
       // Keep usable consumables (potions/arrows) or trim overflow directly to NPC; never list NPC goods or junk on Exchange
       const isNpcUnmodified = isNpcShopBaseItem(this.gd, clean) && !hasEquipUpgrades(it);
@@ -2520,7 +2556,7 @@ export class WorldSimulator {
         const isBulkOre = /^(粗糙的米索莉塊|金屬塊|銀礦石)$/.test(clean);
         const isRareMat = /龍鱗|之氣息|黑色血痕|惡魔之氣息|BOSS結晶|黑色米索莉|純粹的米索莉塊|高品質|古代鑰匙/.test(clean);
         const minBatch = isRareMat ? 1 : 2;
-        if (surplusMat >= minBatch && canListMat && canListKey(it) && rng() < (ch.basicMatFarmer ? 0.92 : 0.70)) {
+        if (surplusMat >= minBatch && canListThis && canListKey(it) && rng() < (ch.basicMatFarmer ? 0.92 : 0.70)) {
           const maxPack = isBulkOre ? 1000 : (isRareMat ? 5 : 50);
           const batchCnt = Math.min(surplusMat, maxPack);
           markListedKey(it);
@@ -2560,7 +2596,7 @@ export class WorldSimulator {
           ch.gold += unitSell * trimCnt;
           removeItemFromInv(ch, i, trimCnt);
         }
-        if (ch.inv.length > 56 && !canListNonMat && (!def.sell || def.sell < 50000)) {
+        if (ch.inv.length > 56 && !canListThis && (!def.sell || def.sell < 50000)) {
           const leftCnt = it.cnt || 1;
           ch.gold += unitSell * leftCnt;
           ch.inv.splice(i, 1);
@@ -2595,7 +2631,7 @@ export class WorldSimulator {
       const isHighTier = isBook || isBlessPrefixScroll(clean) || it.n.startsWith('★') || /^古代.+臂甲$/.test(clean) || clean === '德雷克的戒指' || /^曼波/.test(clean) || (isGear && (hasEquipUpgrades(it) || (def.sell || 0) >= 1500));
       const listProb = keepForGamble ? 0.35 : (isHighTier ? 1.0 : (isPirateOrMambo ? 0.85 : (isGear || isScrollOrProp ? 0.55 : 0.45)));
 
-      if (!isHalfEnhanced && !isUnfinishedCursed && canListNonMat && canListKey(it) && rng() < listProb) {
+      if (!isHalfEnhanced && !isUnfinishedCursed && canListThis && canListKey(it) && rng() < listProb) {
         const batchCnt = isGear ? 1 : Math.min(it.cnt || 1, 5);
         markListedKey(it);
         this._createMarketListing(bot, i, batchCnt, rng);

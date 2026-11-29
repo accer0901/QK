@@ -909,18 +909,41 @@ export function chooseHuntingTask(gd, ch, rng, personality = 'balanced', marketN
     (p.acReq == null || ac <= p.acReq + 26)
   );
 
-  // Dedicated basic-material farmers spend 85% of ticks hunting low-level basic crafting material zones
-  if (ch.basicMatFarmer && rng() < 0.85) {
-    const basicMatSet = ['皮革', '高級皮革', '金屬塊', '骨頭碎片', '線', '白色布料', '紅色布料', '藍色布料', '安特的樹枝', '安特的樹皮', '潘的鬃毛', '精靈玉', '粗糙的米索莉塊', '純粹的米索莉塊'];
-    const basicCands = survivable.filter(p => p.recLv <= 18 && p.matScore >= 70 && basicMatSet.some(m => p.dropItems.has(m)));
-    if (basicCands.length) {
-      const picked = pickWeightedZone(basicCands, c => {
-        const hitCnt = basicMatSet.reduce((s, m) => s + (c.dropItems.has(m) ? 1 : 0), 0);
-        const lowBonus = c.recLv <= 12 ? 1.5 : 1.0;
-        const rawBonus = (c.dropItems.has('皮革') || c.dropItems.has('金屬塊') || c.dropItems.has('粗糙的米索莉塊') || c.dropItems.has('骨頭碎片')) ? 1.4 : 1.0;
-        return Math.sqrt(c.matScore) * (1 + hitCnt * 0.35) * lowBonus * rawBonus;
-      }, rng);
-      return { zone: picked, mode: 'material' };
+  // Dedicated farmers (伐伐伐木工01~04): 40% basic materials, 40% Elmore Battlefield (zone_04), 20% other hunting zones
+  if (ch.basicMatFarmer) {
+    const fRoll = rng();
+    if (fRoll < 0.40) {
+      const basicMatSet = ['皮革', '高級皮革', '金屬塊', '骨頭碎片', '線', '白色布料', '紅色布料', '藍色布料', '安特的樹枝', '安特的樹皮', '潘的鬃毛', '精靈玉', '粗糙的米索莉塊', '純粹的米索莉塊'];
+      const basicCands = survivable.filter(p => p.recLv <= 18 && p.matScore >= 70 && basicMatSet.some(m => p.dropItems.has(m)));
+      if (basicCands.length) {
+        const picked = pickWeightedZone(basicCands, c => {
+          const hitCnt = basicMatSet.reduce((s, m) => s + (c.dropItems.has(m) ? 1 : 0), 0);
+          const lowBonus = c.recLv <= 12 ? 1.5 : 1.0;
+          const rawBonus = (c.dropItems.has('皮革') || c.dropItems.has('金屬塊') || c.dropItems.has('粗糙的米索莉塊') || c.dropItems.has('骨頭碎片')) ? 1.4 : 1.0;
+          return Math.sqrt(c.matScore) * (1 + hitCnt * 0.35) * lowBonus * rawBonus;
+        }, rng);
+        return { zone: picked, mode: 'material' };
+      }
+    } else if (fRoll < 0.80) {
+      const elmore = survivable.find(p => p.zone.id === 'zone_04');
+      if (elmore) return { zone: elmore.zone, mode: 'level' };
+    }
+    return { zone: chooseHuntingZone(gd, ch), mode: 'level' };
+  }
+
+  // Adventurers (balanced) & Farmers (conservative): 10% Dragon Valley Dungeon 5F/6F (zone_30/31) + 10% Elmore / Dream Island
+  if (personality === 'balanced' || personality === 'conservative') {
+    const spotRoll = rng();
+    if (spotRoll < 0.10) {
+      const dv56 = survivable.filter(p => p.zone.id === 'zone_30' || p.zone.id === 'zone_31');
+      if (dv56.length) {
+        return { zone: dv56[Math.floor(rng() * dv56.length)].zone, mode: 'level' };
+      }
+    } else if (spotRoll < 0.20) {
+      const elDream = survivable.filter(p => p.zone.id === 'zone_04' || p.zone.id === 'dream_island');
+      if (elDream.length) {
+        return { zone: elDream[Math.floor(rng() * elDream.length)].zone, mode: 'level' };
+      }
     }
   }
 

@@ -17,6 +17,9 @@
     "rare_rate_pct": 0.01,
     "market_tax": 0.1
   },
-  "snapshots": [],
-  "updatedAt": "2026-11-29T17:39:38.244Z"
+  "snapshots": [
+    1,
+    100
+  ],
+  "updatedAt": "2026-11-29T17:59:48.744Z"
 }
