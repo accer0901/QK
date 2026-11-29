@@ -178,8 +178,18 @@ function isAnyScroll(itemName) {
   return isEnhanceScroll(c) || isBlessPrefixScroll(c) || /卷軸/.test(c);
 }
 
+function getPrefixCount(eq) {
+  if (!eq) return 0;
+  return (eq.bl ? 1 : 0) + (eq.an ? 1 : 0) + (eq.at ? 1 : 0);
+}
+
+function getDesiredPrefixCap(ch) {
+  return ((ch?.personality || 'balanced') === 'gambler' && (ch?.level || 1) >= 53) ? 3 : 1;
+}
+
 function needsPrefixBlessing(gd, ch, blessScrollName) {
   const clean = cleanItemName(blessScrollName);
+  const cap = getDesiredPrefixCap(ch);
   const slots = clean === '賦予武器祝福卷軸'
     ? ['wpn']
     : clean === '賦予盔甲祝福卷軸'
@@ -193,7 +203,7 @@ function needsPrefixBlessing(gd, ch, blessScrollName) {
     const def = getItemDef(gd, eq.n);
     if (!def || def.noEnh) continue;
     const safe = def.type === '飾品' ? 0 : (+def.safe || 0);
-    if ((eq.en || 0) <= safe + 2 && (!eq.bl || !eq.an || !eq.at)) return true;
+    if ((eq.en || 0) <= safe + 2 && getPrefixCount(eq) < cap) return true;
   }
   return false;
 }
@@ -1245,21 +1255,25 @@ export class WorldSimulator {
       }
     }
 
-    // Prefix / socket premiums anchored dynamically to live economy & gem prices
+    // Prefix multipliers on equipment value + socket gem premiums
     if (itemObj.bl === '祝福的') {
-      const blessScroll = def?.type === '武器' ? '祝福的 對武器施法的卷軸' : '祝福的 對盔甲施法的卷軸';
-      unit += this._estimateBaseUnitPrice(blessScroll) * 0.75;
+      unit *= 2.5;
     } else if (itemObj.bl === '詛咒的' && def) {
       const safe = def.type === '飾品' ? 0 : (+def.safe || 0);
       if (en <= safe + 3) unit *= 0.45;
     }
     if (itemObj.an) {
-      const blessPrefixScr = def?.type === '武器'
-        ? '賦予武器祝福卷軸'
-        : (def?.type === '飾品' ? '賦予飾品祝福卷軸' : '賦予盔甲祝福卷軸');
-      unit += this._estimateBaseUnitPrice(blessPrefixScr) * 1.25;
+      unit *= 1.5;
+      const isStaff = def?.type === '武器' && (def?.part === '法杖' || def?.part === '魔杖' || /魔杖|魔法杖|法杖|之杖/.test(clean));
+      if (itemObj.an === '太初' && isStaff) {
+        unit *= 1.5;
+      }
     }
-    if (itemObj.at) unit += this._estimateBaseUnitPrice('元素石') * 3;
+    if (itemObj.at) {
+      const atTier = this.gd.equipMods?.at?.[itemObj.at]?.[1] || 1;
+      const atMul = atTier >= 3 ? 2 : (atTier === 2 ? 1.5 : 1.25);
+      unit *= atMul;
+    }
     if (Array.isArray(itemObj.dia) && itemObj.dia.length) {
       const gemRef = this._estimateBaseUnitPrice('品質鑽石');
       for (const d of itemObj.dia) {
@@ -2016,11 +2030,12 @@ export class WorldSimulator {
         return;
       }
 
-      // Prefix-blessing scroll rolling (武器/盔甲在安定+2以內持續洗，以湊齊 3 個字首為目標；飾品維持下方統一10%判定)
+      // Prefix-blessing scroll rolling (只有 Lv.53+ 賭徒衝到 3 字首，其餘與 Lv.53 前最多洗到 1 字首)
+      const prefixCap = getDesiredPrefixCap(ch);
       if (def.type !== '飾品') {
         const blessPrefixName = slotKey === 'wpn' ? '賦予武器祝福卷軸' : '賦予盔甲祝福卷軸';
         const powIdx = ch.inv.findIndex(x => cleanItemName(x.n) === blessPrefixName && ((x.cnt || 1) - (x.sellCnt || 0)) > 0);
-        if (powIdx >= 0 && curEn <= safe + 2 && eq.bl !== '詛咒的' && (!eq.bl || !eq.an || !eq.at) && rng() < 0.10) {
+        if (powIdx >= 0 && curEn <= safe + 2 && eq.bl !== '詛咒的' && getPrefixCount(eq) < prefixCap && rng() < 0.10) {
           removeItemFromInv(ch, powIdx, 1, false);
           const res = rollPrefix(eq);
           if (res && res.val === '詛咒的') {
@@ -2069,13 +2084,6 @@ export class WorldSimulator {
         if (rng() < prob[0]) {
           const step = curEn <= 2 ? 1 + Math.floor(rng() * 3) : Math.min(3, 1 + Math.floor(rng() * 2));
           eq.en = Math.min(100, curEn + step);
-          // Blessed scroll can also roll/upgrade prefix!
-          if (rng() < 0.45 && (!eq.bl || !eq.an || !eq.at)) {
-            const res = rollPrefix(eq);
-            if (res && res.val === '詛咒的') {
-              this._pushEvent(`【祝武防洗字首】${ch.name} 強化 +${eq.en} ${eq.n} 時附帶洗出「詛咒的」`);
-            }
-          }
           if (eq.en >= safe + 2) {
             this._pushEvent(`【祝武防強化】${ch.name} 用祝福卷軸把 ${eq.n} 衝到了 +${eq.en}！`);
           }
@@ -2143,12 +2151,13 @@ export class WorldSimulator {
           tryEnhance(pickedAcc, '對飾品施法的卷軸');
         }
       }
-      // Accessory prefix-blessing scroll (賦予飾品祝福卷軸; 安定+2以內持續洗，以湊齊 3 個字首為目標)
+      // Accessory prefix-blessing scroll (Lv.53+ 賭徒目標 3 字首，其餘最多洗到 1 字首)
       const accIdx = ch.inv.findIndex(x => cleanItemName(x.n) === '賦予飾品祝福卷軸' && ((x.cnt || 1) - (x.sellCnt || 0)) > 0);
       if (accIdx >= 0 && rng() < 0.10) {
+        const accPrefixCap = getDesiredPrefixCap(ch);
         const accSlots = ['neck', 'belt', 'ring1', 'ring2'].filter(s => {
           const eq = ch.eq[s];
-          return eq && eq.bl !== '詛咒的' && (eq.en || 0) <= 2 && (!eq.bl || !eq.an || !eq.at);
+          return eq && eq.bl !== '詛咒的' && (eq.en || 0) <= 2 && getPrefixCount(eq) < accPrefixCap;
         });
         if (accSlots.length) {
           const accSlot = accSlots[Math.floor(rng() * accSlots.length)];
