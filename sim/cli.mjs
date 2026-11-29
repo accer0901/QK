@@ -99,17 +99,94 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--init') args.init = true;
-    else if (a === '--step') args.step = +(argv[++i] || 6);
+    else if (a === '--step') {
+      const n = Number(argv[++i]);
+      if (Number.isFinite(n) && n >= 0) args.step = Math.floor(n);
+    }
     else if (a === '--to-tick') args.toTick = +(argv[++i] || 0);
     else if (a === '--preview') args.preview = +(argv[++i] || 0);
+    else if (a === '--set-exp') args.setExp = argv[++i];
+    else if (a === '--set-drop') args.setDrop = argv[++i];
+    else if (a === '--set-gold') args.setGold = argv[++i];
+    else if (a === '--set-wb-drop') args.setWbDrop = argv[++i];
+    else if (a === '--set-equip-drop') args.setEquipDrop = argv[++i];
+    else if (a === '--set-scroll-drop') args.setScrollDrop = argv[++i];
+    else if (a === '--set-scroll-items') args.setScrollItems = argv[++i];
   }
   return args;
+}
+
+function applyMultiplierOverrides(cfg, args) {
+  cfg.multipliers = cfg.multipliers || {};
+  let changed = false;
+  const numOverrides = [
+    ['exp_mul', args.setExp ?? process.env.SIM_EXP_MUL],
+    ['drop_mul', args.setDrop ?? process.env.SIM_DROP_MUL],
+    ['gold_mul', args.setGold ?? process.env.SIM_GOLD_MUL],
+    ['wb_drop_mul', args.setWbDrop ?? process.env.SIM_WB_DROP_MUL],
+    ['equip_drop_mul', args.setEquipDrop ?? process.env.SIM_EQUIP_DROP_MUL],
+    ['scroll_drop_mul', args.setScrollDrop ?? process.env.SIM_SCROLL_DROP_MUL]
+  ];
+  for (const [key, raw] of numOverrides) {
+    if (raw == null || String(raw).trim() === '') continue;
+    const val = Number(raw);
+    if (Number.isFinite(val) && val >= 0) {
+      cfg.multipliers[key] = val;
+      changed = true;
+    }
+  }
+  const itemSpecRaw = args.setScrollItems ?? process.env.SIM_SCROLL_ITEM_MULS;
+  if (itemSpecRaw != null && String(itemSpecRaw).trim() !== '') {
+    const s = String(itemSpecRaw).trim();
+    if (s === 'clear' || s === 'reset' || s === '{}') {
+      cfg.multipliers.scroll_item_muls = {};
+      changed = true;
+    } else if (s.startsWith('{')) {
+      try {
+        const parsed = JSON.parse(s);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          const next = Object.assign({}, cfg.multipliers.scroll_item_muls || {});
+          for (const [k, v] of Object.entries(parsed)) {
+            const name = String(k).trim();
+            const n = Number(v);
+            if (!name || !Number.isFinite(n) || n < 0) continue;
+            if (n === 1) delete next[name];
+            else next[name] = n;
+          }
+          cfg.multipliers.scroll_item_muls = next;
+          changed = true;
+        }
+      } catch (e) {
+        console.warn('[sim] Invalid scroll_item_muls JSON:', e.message);
+      }
+    } else {
+      const next = Object.assign({}, cfg.multipliers.scroll_item_muls || {});
+      for (const part of s.split(/[,;\n]+/)) {
+        const idx = part.indexOf('=');
+        const colonIdx = idx >= 0 ? idx : part.indexOf(':');
+        if (colonIdx <= 0) continue;
+        const name = part.slice(0, colonIdx).trim();
+        const n = Number(part.slice(colonIdx + 1).trim());
+        if (!name || !Number.isFinite(n) || n < 0) continue;
+        if (n === 1) delete next[name];
+        else next[name] = n;
+        changed = true;
+      }
+      cfg.multipliers.scroll_item_muls = next;
+    }
+  }
+  if (changed) {
+    fs.writeFileSync(CONFIG_PATH, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
+    console.log('[sim] Updated persistent multipliers in sim/config.json:', JSON.stringify(cfg.multipliers));
+  }
+  return changed;
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const args = parseArgs(process.argv.slice(2));
   const { gd, cfg } = loadGameAssets();
+  const cfgChanged = applyMultiplierOverrides(cfg, args);
   const interval = cfg.snapshot_interval || 100;
 
   let sim;
@@ -120,7 +197,7 @@ if (isMain) {
     sim = new WorldSimulator(gd, cfg);
     sim.stepOneTick();
     saveSnapshot(sim.toSnapshot(), interval);
-    console.log(`[sim] Initialized world at tick ${sim.tick} with ${sim.bots.length} bots (all multipliers 1x).`);
+    console.log(`[sim] Initialized world at tick ${sim.tick} with ${sim.bots.length} bots.`);
   } else if (args.toTick != null) {
     sim = jumpToTick(args.toTick);
     saveSnapshot(sim.toSnapshot(), interval);
@@ -131,27 +208,32 @@ if (isMain) {
   } else {
     const steps = args.step != null ? args.step : (cfg.ticks_per_hour || 1);
     sim = loadLatestSimulator();
-    try {
-      const pre = await syncBeforeSimStep(sim);
-      if (pre.enabled) console.log(`[sim] Loaded ${pre.openCount} open human market orders from Supabase.`);
-    } catch (e) {
-      console.warn('[sim] Supabase pre-step sync failed:', e.message);
-    }
-    for (let i = 0; i < steps; i++) {
-      sim.stepOneTick();
-      if (sim.tick % interval === 0) {
-        saveSnapshot(sim.toSnapshot(), interval);
+    sim.cfg = cfg;
+    if (steps > 0) {
+      try {
+        const pre = await syncBeforeSimStep(sim);
+        if (pre.enabled) console.log(`[sim] Loaded ${pre.openCount} open human market orders from Supabase.`);
+      } catch (e) {
+        console.warn('[sim] Supabase pre-step sync failed:', e.message);
+      }
+      for (let i = 0; i < steps; i++) {
+        sim.stepOneTick();
+        if (sim.tick % interval === 0) {
+          saveSnapshot(sim.toSnapshot(), interval);
+        }
+      }
+      try {
+        const post = await syncAfterSimStep(sim);
+        if (post.resolved || post.bidUpdated) {
+          console.log(`[sim] Synced human market results to Supabase (resolved=${post.resolved}, bids=${post.bidUpdated}).`);
+        }
+      } catch (e) {
+        console.warn('[sim] Supabase post-step sync failed:', e.message);
       }
     }
-    try {
-      const post = await syncAfterSimStep(sim);
-      if (post.resolved || post.bidUpdated) {
-        console.log(`[sim] Synced human market results to Supabase (resolved=${post.resolved}, bids=${post.bidUpdated}).`);
-      }
-    } catch (e) {
-      console.warn('[sim] Supabase post-step sync failed:', e.message);
+    if (steps > 0 || cfgChanged) {
+      saveSnapshot(sim.toSnapshot(), interval);
     }
-    saveSnapshot(sim.toSnapshot(), interval);
     console.log(`[sim] Stepped +${steps} ticks -> now tick ${sim.tick} (${(sim.tick / 24).toFixed(2)} days).`);
   }
 

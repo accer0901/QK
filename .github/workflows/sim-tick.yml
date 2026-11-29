@@ -6,9 +6,37 @@ on:
   workflow_dispatch:
     inputs:
       steps:
-        description: 'Number of in-game ticks to advance (default 1 tick = 1 in-game hour, 1:1)'
+        description: '推進幾個 Tick（1 Tick = 遊戲內 1 小時；填 0 可只改倍率不推進）'
         required: false
         default: '1'
+      exp_mul:
+        description: '整體經驗倍率（例如 2 代表 2x；留空維持目前設定）'
+        required: false
+        default: ''
+      drop_mul:
+        description: '整體掉寶倍率（例如 2 代表 2x；留空維持目前設定）'
+        required: false
+        default: ''
+      gold_mul:
+        description: '整體金幣倍率（例如 2；留空維持目前設定）'
+        required: false
+        default: ''
+      wb_drop_mul:
+        description: '世界王掉寶倍率（例如 2；留空維持目前設定）'
+        required: false
+        default: ''
+      equip_drop_mul:
+        description: '裝備類額外掉寶倍率（武器/防具/飾品，留空維持目前設定）'
+        required: false
+        default: ''
+      scroll_drop_mul:
+        description: '卷軸類額外掉寶倍率（所有卷軸，留空維持目前設定）'
+        required: false
+        default: ''
+      scroll_item_muls:
+        description: '個別卷軸倍率（例: 對武器施法的卷軸=3,對盔甲施法的卷軸=2；填 clear 清空，留空維持）'
+        required: false
+        default: ''
       prune_history:
         description: 'Force prune git history to single root commit (true/false)'
         required: false
@@ -42,15 +70,22 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SIM_EXP_MUL: ${{ github.event.inputs.exp_mul }}
+          SIM_DROP_MUL: ${{ github.event.inputs.drop_mul }}
+          SIM_GOLD_MUL: ${{ github.event.inputs.gold_mul }}
+          SIM_WB_DROP_MUL: ${{ github.event.inputs.wb_drop_mul }}
+          SIM_EQUIP_DROP_MUL: ${{ github.event.inputs.equip_drop_mul }}
+          SIM_SCROLL_DROP_MUL: ${{ github.event.inputs.scroll_drop_mul }}
+          SIM_SCROLL_ITEM_MULS: ${{ github.event.inputs.scroll_item_muls }}
         run: |
-          STEPS="${{ github.event.inputs.steps || '1' }}"
+          STEPS="${{ github.event.inputs.steps != '' && github.event.inputs.steps || '1' }}"
           node sim/cli.mjs --step "$STEPS"
 
       - name: Commit updated world state
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add world/
+          git add world/ sim/config.json
           if ! git diff --staged --quiet; then
             TICK=$(node -e "console.log(JSON.parse(require('fs').readFileSync('world/index.json','utf8')).latestTick)")
             # Weekly git history reset on Sunday 00:xx UTC (or manual prune_history=true) to keep repo size constant

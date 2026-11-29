@@ -14,6 +14,7 @@ const simState = {
   mode: 'unknown', // 'server' | 'static'
   viewingTick: 0,
   latestTick: 0,
+  updatedAt: null,
   snapshots: [],
   autoEnabled: false,
   ticksPerHour: 1,
@@ -59,7 +60,7 @@ Storage.prototype.removeItem = function (key) {
 };
 
 async function apiJson(url, opts) {
-  const fetchOpts = (typeof url === 'string' && url.includes('./world/'))
+  const fetchOpts = (typeof url === 'string' && (url.includes('./world/') || url.includes('./sim/config.json')))
     ? Object.assign({ cache: 'no-store' }, opts || {})
     : opts;
   const res = await nativeFetch(url, fetchOpts);
@@ -113,6 +114,19 @@ async function loadStaticTick(targetTick) {
   simState.mode = 'static';
   simState.viewingTick = sim.tick;
   simState.latestTick = idx.latestTick;
+  simState.updatedAt = snapData.updatedAt || idx.updatedAt || null;
+  const activeMult = idx.multipliers || snapData.configSummary?.multipliers || simState.cfg?.multipliers;
+  if (activeMult && typeof window !== 'undefined') {
+    window.__simMultipliers = Object.assign({
+      exp_mul: 1,
+      gold_mul: 1,
+      drop_mul: 1,
+      wb_drop_mul: 1,
+      equip_drop_mul: 1,
+      scroll_drop_mul: 1,
+      scroll_item_muls: {}
+    }, activeMult);
+  }
   simState.snapshots = snapTicks;
   simState.ticksPerHour = idx.ticksPerHour || 1;
   simState.snapshotInterval = idx.snapshotInterval || 100;
@@ -160,6 +174,7 @@ async function loadWorldState(targetTick = null) {
     simState.mode = 'server';
     simState.viewingTick = data.viewingTick;
     simState.latestTick = data.latestTick;
+    simState.updatedAt = data.updatedAt || null;
     simState.snapshots = data.snapshots || [];
     simState.autoEnabled = !!data.autoEnabled;
     simState.ticksPerHour = data.ticksPerHour || 1;
@@ -169,6 +184,17 @@ async function loadWorldState(targetTick = null) {
     simState.market = data.market;
     simState.botsBrief = data.botsBrief || [];
     simState.botsFull = null; // fetched on demand per bot from /sim-api/bot
+    if (data.summary?.multipliers && typeof window !== 'undefined') {
+      window.__simMultipliers = Object.assign({
+        exp_mul: 1,
+        gold_mul: 1,
+        drop_mul: 1,
+        wb_drop_mul: 1,
+        equip_drop_mul: 1,
+        scroll_drop_mul: 1,
+        scroll_item_muls: {}
+      }, data.summary.multipliers);
+    }
   } catch {
     await loadStaticTick(targetTick);
   }
@@ -543,6 +569,13 @@ function pushWorldMeta(sock) {
   if (msgs.length) {
     sock.fire('chatHistory', msgs);
   }
+  if (typeof window !== 'undefined' && window.__simMultipliers) {
+    sock.fire('__econ', {
+      drop: window.__simMultipliers.drop_mul ?? 1,
+      gold: window.__simMultipliers.gold_mul ?? 1,
+      wb: window.__simMultipliers.wb_drop_mul ?? 1
+    });
+  }
 }
 
 // Wrap GolineSocket to merge 100 simulated bots into ServerLevel, OnlineCount, Zones, Rankings, ViewPlayer, and Market
@@ -708,17 +741,29 @@ function installSocketHooks() {
   window.fetch = function (url, opts) {
     const u = String(url);
     if (/\/api\/mkt\/history/.test(u) && simState.market?.log?.length) {
-      const list = simState.market.log.map(entry => ({
-        k: 'sell',
-        n: entry.n + (entry.en ? ` (+${entry.en})` : ''),
-        c: entry.c || 1,
-        p: entry.p || 0,
-        net: entry.net || entry.p || 0,
-        who: `${entry.seller} -> ${entry.buyer}`,
-        note: `Tick ${entry.tick}`,
-        ts: Date.now(),
-        cur: 'gold'
-      }));
+      const baseUpdatedMs = simState.updatedAt ? Date.parse(simState.updatedAt) : NaN;
+      const tickMs = 3600000 / Math.max(1, simState.ticksPerHour || 1);
+      const list = simState.market.log.map(entry => {
+        let ts = Number(entry.ts);
+        if (!Number.isFinite(ts) || ts <= 0) {
+          if (Number.isFinite(baseUpdatedMs) && simState.latestTick > 0 && entry.tick != null) {
+            ts = Math.round(baseUpdatedMs - Math.max(0, simState.latestTick - Number(entry.tick)) * tickMs);
+          } else {
+            ts = Number.isFinite(baseUpdatedMs) ? baseUpdatedMs : Date.now();
+          }
+        }
+        return {
+          k: 'sell',
+          n: entry.n + (entry.en ? ` (+${entry.en})` : ''),
+          c: entry.c || 1,
+          p: entry.p || 0,
+          net: entry.net || entry.p || 0,
+          who: `${entry.seller} -> ${entry.buyer}`,
+          note: `Tick ${entry.tick}`,
+          ts,
+          cur: 'gold'
+        };
+      });
       return Promise.resolve(new Response(JSON.stringify({ list }), {
         headers: { 'Content-Type': 'application/json' }
       }));

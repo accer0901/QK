@@ -18868,7 +18868,7 @@
         return (_0x3b2ca1[_0x515c1d] || 1) * (_0x5a2e01[_0x515c1d] > 0 ? _0x5a2e01[_0x515c1d] : 1);
       },
       _0x2cb18d = (_0x386903, _0x5d3113) => _0x5994c9[_0x386903] != null && isFinite(+_0x5994c9[_0x386903]) && +_0x5994c9[_0x386903] >= 0 ? +_0x5994c9[_0x386903] : _0x5d3113,
-      _0x25ccc9 = () => 1,
+      _0x25ccc9 = () => typeof window !== "undefined" && window.__simMultipliers && window.__simMultipliers.wb_drop_mul != null ? +window.__simMultipliers.wb_drop_mul : 1,
       _0x27e951 = () => _0x2cb18d("monHitLv", 0.5),
       _0x21da9a = () => _0x2cb18d("monCrit", 10),
       _0x104103 = () => _0x482cdd("monCritMul", 1.5),
@@ -18933,8 +18933,25 @@
       },
       _0x4c8eef = () => _0x5994c9.rareRate ?? 0.01,
       _0x5120ba = _0x4735c8 => /^★|^(神官|武官)/.test(_0x4735c8),
-      _0x2a978b = () => _0x5994c9.goldMul != null ? +_0x5994c9.goldMul : 1,
-      _0x3ac7e1 = () => 1;
+      _0x2a978b = () => _0x5994c9.goldMul != null ? +_0x5994c9.goldMul : typeof window !== "undefined" && window.__simMultipliers && window.__simMultipliers.gold_mul != null ? +window.__simMultipliers.gold_mul : 1,
+      _0x3ac7e1 = () => typeof window !== "undefined" && window.__simMultipliers && window.__simMultipliers.drop_mul != null ? +window.__simMultipliers.drop_mul : 1,
+      _0xsimExpMul = () => typeof window !== "undefined" && window.__simMultipliers && window.__simMultipliers.exp_mul != null ? +window.__simMultipliers.exp_mul : 1,
+      _0xsimItemDropMul = (_0xin, _0xwb) => {
+        const _0xb = _0xwb ? _0x25ccc9() : _0x3ac7e1(),
+          _0xm = typeof window !== "undefined" ? window.__simMultipliers : null;
+        if (!_0xm || !_0xin) return _0xb;
+        const _0xcl = _0x5671d6(_0xin),
+          _0xdf = _0x213e7d(_0xcl);
+        let _0xcm = 1;
+        if (_0xdf && (_0xdf.type === "武器" || _0xdf.type === "防具" || _0xdf.type === "飾品")) _0xcm *= +(_0xm.equip_drop_mul ?? 1);
+        if (_0xdf && _0xdf.type === "卷軸" || /卷軸/.test(_0xcl)) _0xcm *= +(_0xm.scroll_drop_mul ?? 1);
+        const _0xim = _0xm.scroll_item_muls;
+        if (_0xim && typeof _0xim === "object") {
+          const _0xov = _0xim[_0xin] ?? _0xim[_0xcl];
+          if (_0xov != null && isFinite(+_0xov)) _0xcm *= Math.max(0, +_0xov);
+        }
+        return Math.max(0, _0xb * _0xcm);
+      };
     window.__econ = () => ({
       'drop': _0x3ac7e1(),
       'gold': _0x2a978b(),
@@ -19330,7 +19347,7 @@
       }
       const _0x2165d8 = _0x6a2bd7(_0x1097bf),
         _0x4a96de = Math.round(_0x49c638.maxHp * _0x2a978b() * (1 + _0x2165d8[1] / 100) * (_0x174316() ? 2 : 1)),
-        _0x3133b6 = Math.round(_0x49c638.exp * _0x1358cc / _0x206444 * _0xbe3192(_0x1097bf.level) * _0x439510(_0x1097bf.level - _0x49c638.lv) * (1 + (_0x1097bf.dollExp || 0) / 100) * (1 + (_0x1097bf.codexExp || 0) / 100) * (1 + _0x2165d8[0] / 100));
+        _0x3133b6 = Math.round(_0x49c638.exp * _0x1358cc / _0x206444 * _0xsimExpMul() * _0xbe3192(_0x1097bf.level) * _0x439510(_0x1097bf.level - _0x49c638.lv) * (1 + (_0x1097bf.dollExp || 0) / 100) * (1 + (_0x1097bf.codexExp || 0) / 100) * (1 + _0x2165d8[0] / 100));
       _0x1097bf.exp += _0x3133b6, _0x1097bf.gold += _0x4a96de;
       function _0x4b33ec(_0x41da8e, _0x5cfe5c) {
         return _0x56e5ca(_0x41da8e - -1112, _0x5cfe5c);
@@ -19380,28 +19397,34 @@
       if (_0x3a4eab) {
         const _0x37c624 = _0x49c638.n === "扭曲的潔尼斯女王" ? _0x2cb18d('jenisDrop', 0.25) : 1;
         for (const [_0x146d99, _0x1f244b] of _0x3a4eab) {
-          Math.random() * 100 < _0x1f244b * _0x3ac7e1() * _0x37c624 && _0x143d98.push(_0x146d99);
+          Math.random() * 100 < _0x1f244b * _0xsimItemDropMul(_0x146d99, false) * _0x37c624 && _0x143d98.push(_0x146d99);
         }
         for (const _0x36052d of _0x46e609(_0x49c638.n)) {
-          Math.random() * 100 < (_0x36052d.startsWith('★') ? _0x4c8eef() : _0x438a1c) * _0x3ac7e1() && _0x143d98.push(_0x36052d);
+          Math.random() * 100 < (_0x36052d.startsWith('★') ? _0x4c8eef() : _0x438a1c) * _0xsimItemDropMul(_0x36052d, false) && _0x143d98.push(_0x36052d);
         }
       } else {
         const _0x52b559 = _0x49c638.drops.filter(_0x18e3f2 => !_0x18e3f2.startsWith('★'));
-        _0x52b559.length && Math.random() < _0x3ac7e1() * 0.35 && _0x143d98.push(_0x52b559[Math.floor(Math.random() * _0x52b559.length)]);
+        if (_0x52b559.length) {
+          const _0xhasOv = _0x52b559.some(_0xdn => _0xsimItemDropMul(_0xdn, false) !== _0x3ac7e1());
+          if (!_0xhasOv) Math.random() < _0x3ac7e1() * 0.35 && _0x143d98.push(_0x52b559[Math.floor(Math.random() * _0x52b559.length)]);else {
+            const _0xep = 35 / _0x52b559.length;
+            for (const _0xdn of _0x52b559) Math.random() * 100 < _0xep * _0xsimItemDropMul(_0xdn, false) && _0x143d98.push(_0xdn);
+          }
+        }
         for (const _0x346c89 of _0x49c638.drops) {
-          _0x346c89.startsWith('★') && Math.random() * 100 < _0x4c8eef() * _0x3ac7e1() && _0x143d98.push(_0x346c89);
+          _0x346c89.startsWith('★') && Math.random() * 100 < _0x4c8eef() * _0xsimItemDropMul(_0x346c89, false) && _0x143d98.push(_0x346c89);
         }
       }
-      _0x2483cc[_0x49c638.n] && Math.random() * 100 < _0x3ac7e1() * 0.01 && _0x143d98.push(_0x2483cc[_0x49c638.n]);
+      _0x2483cc[_0x49c638.n] && Math.random() * 100 < _0xsimItemDropMul(_0x2483cc[_0x49c638.n], false) * 0.01 && _0x143d98.push(_0x2483cc[_0x49c638.n]);
       if (_0x49c638.lv >= 40) for (const _0x5223b8 of Object.values(_0x2e919b)) {
-        Math.random() * 100 < 0.05 && _0x143d98.push(_0x5223b8);
+        Math.random() * 100 < 0.05 * _0xsimItemDropMul(_0x5223b8, false) && _0x143d98.push(_0x5223b8);
       }
       if (/^(妖精森林周邊|眠龍洞穴[123]樓)$/.test((_0x4167d7(_0x497ad9) || {}).name || '')) for (const _0x134f41 of ["元素石", "粗糙的米索莉塊", '精靈玉']) {
-        Math.random() * 100 < _0x3ac7e1() * 3 && _0x143d98.push(_0x134f41);
+        Math.random() * 100 < _0xsimItemDropMul(_0x134f41, false) * 3 && _0x143d98.push(_0x134f41);
       }
       {
         const _0x6555a5 = /^pride_f(\d+)$/.exec(_0x497ad9 || '');
-        _0x6555a5 && +_0x6555a5[1] >= 21 && Math.random() * 100 < 0.2 * _0x3ac7e1() && _0x143d98.push("祝福粉末"), (_0x49c638.n === '殘暴的食屍鬼' || _0x49c638.n === "殘暴的史巴托" || _0x49c638.n === '殘暴的骷髏斧兵') && Math.random() * 100 < 0.01 * _0x3ac7e1() && _0x143d98.push("黑色血痕"), (_0x49c638.n === "恐怖的吸血鬼" || _0x49c638.n === "死亡的殭屍王") && Math.random() * 100 < 0.01 * _0x3ac7e1() && _0x143d98.push('技術書(反擊屏障)');
+        _0x6555a5 && +_0x6555a5[1] >= 21 && Math.random() * 100 < 0.2 * _0xsimItemDropMul("祝福粉末", false) && _0x143d98.push("祝福粉末"), (_0x49c638.n === '殘暴的食屍鬼' || _0x49c638.n === "殘暴的史巴托" || _0x49c638.n === '殘暴的骷髏斧兵') && Math.random() * 100 < 0.01 * _0xsimItemDropMul("黑色血痕", false) && _0x143d98.push("黑色血痕"), (_0x49c638.n === "恐怖的吸血鬼" || _0x49c638.n === "死亡的殭屍王") && Math.random() * 100 < 0.01 * _0xsimItemDropMul('技術書(反擊屏障)', false) && _0x143d98.push('技術書(反擊屏障)');
       }
       _0x218532 && (_0x143d98.length = 0);
       for (const _0x592d71 of _0x143d98) {
@@ -20622,7 +20645,7 @@
               _0x49c19f = _0x44ea26[_0x177abb];
             if (_0x49c19f) {
               const _0x31e092 = _0x177abb === '扭曲的潔尼斯女王' ? _0x2cb18d("jenisDrop", 0.25) : 1,
-                _0x5d7cb1 = _0x49c19f.map(([_0x5b4bfd, _0x542eb4]) => [_0x5b4bfd, _0x542eb4 * _0x3ac7e1() * _0x31e092]).concat(_0x46e609(_0x177abb).map(_0x29e415 => [_0x29e415, (_0x29e415.startsWith('★') ? _0x4c8eef() : _0x438a1c) * _0x3ac7e1()]));
+                _0x5d7cb1 = _0x49c19f.map(([_0x5b4bfd, _0x542eb4]) => [_0x5b4bfd, _0x542eb4 * _0xsimItemDropMul(_0x5b4bfd, false) * _0x31e092]).concat(_0x46e609(_0x177abb).map(_0x29e415 => [_0x29e415, (_0x29e415.startsWith('★') ? _0x4c8eef() : _0x438a1c) * _0xsimItemDropMul(_0x29e415, false)]));
               for (const [_0x53d0da, _0x768ce8] of _0x5d7cb1) {
                 let _0x32fe3e = 0;
                 for (let _0x3322b7 = 0; _0x3322b7 < _0x32ad42; _0x3322b7++) {
@@ -20633,14 +20656,25 @@
             } else {
               const _0x3c389a = _0x1fcedd.dr.filter(_0x18d18a => !_0x18d18a.startsWith('★'));
               if (_0x3c389a.length) {
-                const _0x154c02 = _0x3ac7e1() * 0.35;
-                for (let _0x14c6dc = 0; _0x14c6dc < _0x32ad42; _0x14c6dc++) {
-                  Math.random() < _0x154c02 && _0x20c283(_0x3c389a[Math.floor(Math.random() * _0x3c389a.length)], 1);
+                const _0xhasOvA = _0x3c389a.some(_0xdn => _0xsimItemDropMul(_0xdn, false) !== _0x3ac7e1());
+                if (!_0xhasOvA) {
+                  const _0x154c02 = _0x3ac7e1() * 0.35;
+                  for (let _0x14c6dc = 0; _0x14c6dc < _0x32ad42; _0x14c6dc++) {
+                    Math.random() < _0x154c02 && _0x20c283(_0x3c389a[Math.floor(Math.random() * _0x3c389a.length)], 1);
+                  }
+                } else {
+                  const _0xepA = 35 / _0x3c389a.length;
+                  for (const _0xdn of _0x3c389a) {
+                    const _0xpcA = _0xepA * _0xsimItemDropMul(_0xdn, false);
+                    let _0xctA = 0;
+                    for (let _0x14c6dc = 0; _0x14c6dc < _0x32ad42; _0x14c6dc++) Math.random() * 100 < _0xpcA && _0xctA++;
+                    _0x20c283(_0xdn, _0xctA);
+                  }
                 }
               }
               for (const _0x573132 of _0x1fcedd.dr) {
                 if (_0x573132.startsWith('★')) {
-                  const _0x538fa7 = _0x4c8eef() * _0x3ac7e1();
+                  const _0x538fa7 = _0x4c8eef() * _0xsimItemDropMul(_0x573132, false);
                   let _0x55f2c4 = 0;
                   for (let _0x86dec8 = 0; _0x86dec8 < _0x32ad42; _0x86dec8++) {
                     Math.random() * 100 < _0x538fa7 && _0x55f2c4++;
@@ -20657,14 +20691,14 @@
             if (_0x1fcedd.lv >= 40) for (const _0x3bb853 of Object.values(_0x2e919b)) {
               let _0x5a01dd = 0;
               for (let _0x2129be = 0; _0x2129be < _0x32ad42; _0x2129be++) {
-                Math.random() * 100 < 0.05 && _0x5a01dd++;
+                Math.random() * 100 < 0.05 * _0xsimItemDropMul(_0x3bb853, false) && _0x5a01dd++;
               }
               _0x20c283(_0x3bb853, _0x5a01dd);
             }
             if (_0x2483cc[_0x177abb]) {
               let _0x439f35 = 0;
               for (let _0x2deb9e = 0; _0x2deb9e < _0x32ad42; _0x2deb9e++) {
-                Math.random() * 100 < _0x3ac7e1() * 0.01 && _0x439f35++;
+                Math.random() * 100 < _0xsimItemDropMul(_0x2483cc[_0x177abb], false) * 0.01 && _0x439f35++;
               }
               _0x20c283(_0x2483cc[_0x177abb], _0x439f35);
             }
@@ -21341,13 +21375,13 @@
       function _0x1ca02a(_0x15c188, _0x1f3a0b) {
         return _0x429043(_0x15c188 - 303, _0x1f3a0b);
       }
-      const _0x46c049 = Math.round(_0x23e346 * 10 / _0x23675a.members.length * _0xbe3192(_0x357067.level) * (1 + (_0x357067.dollExp || 0) / 100) * (1 + (_0x357067.codexExp || 0) / 100) * (1 + _0x446c37[0] / 100)),
+      const _0x46c049 = Math.round(_0x23e346 * 10 / _0x23675a.members.length * _0xsimExpMul() * _0xbe3192(_0x357067.level) * (1 + (_0x357067.dollExp || 0) / 100) * (1 + (_0x357067.codexExp || 0) / 100) * (1 + _0x446c37[0] / 100)),
         _0x150aa6 = Math.round(_0x23675a.lv * 2000 / _0x23675a.members.length * _0x2a978b() * (1 + _0x446c37[1] / 100));
       _0x357067.exp += _0x46c049, _0x357067.gold += _0x150aa6, _0x357067.kills++, _0x291feb.exp += _0x46c049, _0x291feb.gold += _0x150aa6, _0x291feb.names.push(_0x1d8ebe.n);
       const _0x2f34b6 = (_0x41d7b3.find(_0x40df41 => _0x40df41.n === _0x1d8ebe.n && _0x40df41.members.length === 1) || _0x23675a).drops;
       for (const [_0x352ae5, _0x15b3de] of _0x2f34b6) {
         const _0x2c8135 = _0x352ae5 === "BOSS結晶" ? 15 : _0x15b3de ? 0.5 : 8;
-        Math.random() * 100 < _0x2c8135 * _0x25ccc9() && (_0xb6040(_0x352ae5), _0x291feb.drops.push(_0x352ae5), (_0x15b3de || _0x5120ba(_0x352ae5)) && _0x210938('drop', {
+        Math.random() * 100 < _0x2c8135 * _0xsimItemDropMul(_0x352ae5, true) && (_0xb6040(_0x352ae5), _0x291feb.drops.push(_0x352ae5), (_0x15b3de || _0x5120ba(_0x352ae5)) && _0x210938('drop', {
           'who': _0x357067.name,
           'mon': _0x23675a.n,
           'item': _0x352ae5.replace(/^★/, '')

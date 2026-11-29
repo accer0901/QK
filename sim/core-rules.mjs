@@ -134,6 +134,29 @@ export function calcEnhanceProb(gd, itemName, curEn, isBlessed = false, enhanceM
   return [p, 1 - p];
 }
 
+export function getItemDropMul(gd, cfg, itemName, isWorldBoss = false) {
+  const m = cfg?.multipliers || {};
+  const baseMul = isWorldBoss ? (Number(m.wb_drop_mul ?? 1) || 0) : (Number(m.drop_mul ?? 1) || 0);
+  const clean = cleanItemName(itemName);
+  const def = getItemDef(gd, clean);
+  let catMul = 1;
+  if (def && (def.type === '武器' || def.type === '防具' || def.type === '飾品')) {
+    catMul *= Number(m.equip_drop_mul ?? 1) || 0;
+  }
+  if ((def && def.type === '卷軸') || /卷軸/.test(clean)) {
+    catMul *= Number(m.scroll_drop_mul ?? 1) || 0;
+  }
+  const itemMap = m.scroll_item_muls && typeof m.scroll_item_muls === 'object' ? m.scroll_item_muls : null;
+  let itemMul = 1;
+  if (itemMap) {
+    const raw = itemMap[itemName] ?? itemMap[clean];
+    if (raw != null && Number.isFinite(Number(raw))) {
+      itemMul = Math.max(0, Number(raw));
+    }
+  }
+  return Math.max(0, baseMul * catMul * itemMul);
+}
+
 function getItemModStats(gd, itemObj) {
   const def = getItemDef(gd, itemObj.n);
   if (!def) return {};
@@ -1267,62 +1290,80 @@ export function simulateHourHunt(gd, ch, zone, rng, cfg) {
       if (dt.explicit && dt.explicit.length) {
         const jenisMul = m.n === '扭曲的潔尼斯女王' ? 0.25 : 1;
         for (const [dName, ratePct] of dt.explicit) {
-          if (rng() * 100 < ratePct * dropMul * jenisMul) {
+          if (rng() * 100 < ratePct * getItemDropMul(gd, cfg, dName) * jenisMul) {
             recordDrop(dName);
           }
         }
         for (const dName of (dt.extra || [])) {
           const pct = dName.startsWith('★') ? rarePct : 1;
-          if (rng() * 100 < pct * dropMul) {
+          if (rng() * 100 < pct * getItemDropMul(gd, cfg, dName)) {
             recordDrop(dName);
           }
         }
       } else {
         const normal = (dt.extra || []).filter(x => !x.startsWith('★'));
-        if (normal.length && rng() < 0.35 * dropMul) {
-          recordDrop(normal[Math.floor(rng() * normal.length)]);
+        if (normal.length) {
+          let hasOverride = false;
+          for (let ni = 0; ni < normal.length; ni++) {
+            if (getItemDropMul(gd, cfg, normal[ni]) !== dropMul) {
+              hasOverride = true;
+              break;
+            }
+          }
+          if (!hasOverride) {
+            if (rng() < 0.35 * dropMul) {
+              recordDrop(normal[Math.floor(rng() * normal.length)]);
+            }
+          } else {
+            const eachPct = 35 / normal.length;
+            for (const dName of normal) {
+              if (rng() * 100 < eachPct * getItemDropMul(gd, cfg, dName)) {
+                recordDrop(dName);
+              }
+            }
+          }
         }
         for (const dName of (dt.extra || [])) {
-          if (dName.startsWith('★') && rng() * 100 < rarePct * dropMul) {
+          if (dName.startsWith('★') && rng() * 100 < rarePct * getItemDropMul(gd, cfg, dName)) {
             recordDrop(dName);
           }
         }
       }
     }
 
-    if (gd.breatheDrops[m.n] && rng() * 100 < 0.01 * dropMul) {
+    if (gd.breatheDrops[m.n] && rng() * 100 < 0.01 * getItemDropMul(gd, cfg, gd.breatheDrops[m.n])) {
       recordDrop(gd.breatheDrops[m.n]);
     }
 
     // Pure Panacea (純白的萬能藥) from Lv.40+ monsters/elites (3 craft into any 萬能藥)
     if ((m.lv || 1) >= 40) {
       const purePct = (m.maxHp || m.hp || 0) >= 1000 ? 0.28 : 0.05;
-      if (rng() * 100 < purePct * dropMul) {
+      if (rng() * 100 < purePct * getItemDropMul(gd, cfg, '純白的萬能藥')) {
         recordDrop('純白的萬能藥');
       }
       // Vanilla prefix-blessing scrolls from Lv.40+ monsters (0.01% tooltip rate so Exchange/exchange quest retain value)
       for (const blessScr of ['賦予武器祝福卷軸', '賦予盔甲祝福卷軸', '賦予飾品祝福卷軸']) {
-        if (rng() * 100 < 0.01 * dropMul) {
+        if (rng() * 100 < 0.01 * getItemDropMul(gd, cfg, blessScr)) {
           recordDrop(blessScr);
         }
       }
     }
 
     // Vanilla Arrogance Tower 21F+ & elite drops (excluding World Bosses per user request)
-    if (isPrideZone && prideFloor >= 21 && rng() * 100 < 0.2 * dropMul) {
+    if (isPrideZone && prideFloor >= 21 && rng() * 100 < 0.2 * getItemDropMul(gd, cfg, '祝福粉末')) {
       recordDrop('祝福粉末');
     }
-    if (/^殘暴的(食屍鬼|史巴托|骷髏斧兵)$/.test(m.n) && rng() * 100 < 0.01 * dropMul) {
+    if (/^殘暴的(食屍鬼|史巴托|骷髏斧兵)$/.test(m.n) && rng() * 100 < 0.01 * getItemDropMul(gd, cfg, '黑色血痕')) {
       recordDrop('黑色血痕');
     }
-    if (/^(恐怖的吸血鬼|死亡的殭屍王)$/.test(m.n) && rng() * 100 < 0.01 * dropMul) {
+    if (/^(恐怖的吸血鬼|死亡的殭屍王)$/.test(m.n) && rng() * 100 < 0.01 * getItemDropMul(gd, cfg, '技術書(反擊屏障)')) {
       recordDrop('技術書(反擊屏障)');
     }
 
     // Native Elf Forest / Sleepy Dragon Cave extra material drops (元素石 / 粗糙的米索莉塊 / 精靈玉)
     if (isOreZone) {
       for (const matName of ['元素石', '粗糙的米索莉塊', '精靈玉']) {
-        if (rng() * 100 < 3 * dropMul) {
+        if (rng() * 100 < 3 * getItemDropMul(gd, cfg, matName)) {
           recordDrop(matName);
         }
       }

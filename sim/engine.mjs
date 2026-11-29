@@ -18,6 +18,7 @@ import {
   simulateHourHunt,
   expectedMonsterDPS,
   getPanaceaCap,
+  getItemDropMul,
   TRIAL_QUESTS,
   MASTERY_DEFS
 } from './core-rules.mjs';
@@ -458,41 +459,41 @@ export class WorldSimulator {
           if (dt.explicit && dt.explicit.length) {
             const jenisMul = mn === '扭曲的潔尼斯女王' ? 0.25 : 1;
             for (const [dName, ratePct] of dt.explicit) {
-              recordSource(dName, ratePct * dropMul * jenisMul, mob, z.mobs.length);
+              recordSource(dName, ratePct * getItemDropMul(this.gd, this.cfg, dName) * jenisMul, mob, z.mobs.length);
             }
             for (const dName of (dt.extra || [])) {
               const pct = dName.startsWith('★') ? rarePct : 1;
-              recordSource(dName, pct * dropMul, mob, z.mobs.length);
+              recordSource(dName, pct * getItemDropMul(this.gd, this.cfg, dName), mob, z.mobs.length);
             }
           } else {
             const normal = (dt.extra || []).filter(x => !x.startsWith('★'));
             if (normal.length) {
-              const eachPct = (35 / normal.length) * dropMul;
-              for (const dName of normal) recordSource(dName, eachPct, mob, z.mobs.length);
+              const eachBase = 35 / normal.length;
+              for (const dName of normal) recordSource(dName, eachBase * getItemDropMul(this.gd, this.cfg, dName), mob, z.mobs.length);
             }
             for (const dName of (dt.extra || [])) {
-              if (dName.startsWith('★')) recordSource(dName, rarePct * dropMul, mob, z.mobs.length);
+              if (dName.startsWith('★')) recordSource(dName, rarePct * getItemDropMul(this.gd, this.cfg, dName), mob, z.mobs.length);
             }
           }
         }
         if (this.gd.breatheDrops?.[mn]) {
-          recordSource(this.gd.breatheDrops[mn], 0.01 * dropMul, mob, z.mobs.length);
+          recordSource(this.gd.breatheDrops[mn], 0.01 * getItemDropMul(this.gd, this.cfg, this.gd.breatheDrops[mn]), mob, z.mobs.length);
         }
         if ((mob.lv || 1) >= 40) {
           const purePct = (mob.maxHp || mob.hp || 0) >= 1000 ? 0.28 : 0.05;
-          recordSource('純白的萬能藥', purePct * dropMul, mob, z.mobs.length);
+          recordSource('純白的萬能藥', purePct * getItemDropMul(this.gd, this.cfg, '純白的萬能藥'), mob, z.mobs.length);
           for (const blessScr of ['賦予武器祝福卷軸', '賦予盔甲祝福卷軸', '賦予飾品祝福卷軸']) {
-            recordSource(blessScr, 0.01 * dropMul, mob, z.mobs.length);
+            recordSource(blessScr, 0.01 * getItemDropMul(this.gd, this.cfg, blessScr), mob, z.mobs.length);
           }
         }
         if (isPrideZone && prideFloor >= 21) {
-          recordSource('祝福粉末', 0.2 * dropMul, mob, z.mobs.length);
+          recordSource('祝福粉末', 0.2 * getItemDropMul(this.gd, this.cfg, '祝福粉末'), mob, z.mobs.length);
         }
         if (/^殘暴的(食屍鬼|史巴托|骷髏斧兵)$/.test(mn)) {
-          recordSource('黑色血痕', 0.01 * dropMul, mob, z.mobs.length);
+          recordSource('黑色血痕', 0.01 * getItemDropMul(this.gd, this.cfg, '黑色血痕'), mob, z.mobs.length);
         }
         if (/^(恐怖的吸血鬼|死亡的殭屍王)$/.test(mn)) {
-          recordSource('技術書(反擊屏障)', 0.01 * dropMul, mob, z.mobs.length);
+          recordSource('技術書(反擊屏障)', 0.01 * getItemDropMul(this.gd, this.cfg, '技術書(反擊屏障)'), mob, z.mobs.length);
         }
       }
     }
@@ -981,6 +982,7 @@ export class WorldSimulator {
     this.market.totalVolume = (this.market.totalVolume || 0) + price;
     this.market.log.unshift({
       tick: this.tick,
+      ts: Date.now(),
       k: 'trade',
       n: listing.item.n,
       en: listing.item.en || 0,
@@ -3318,7 +3320,7 @@ export class WorldSimulator {
 
       const goldMul = this.cfg.multipliers.gold_mul ?? 1;
       const expMul = this.cfg.multipliers.exp_mul ?? 1;
-      const dropMul = this.cfg.multipliers.drop_mul ?? 1;
+      const wbDropMul = this.cfg.multipliers.wb_drop_mul ?? 1;
       const goldEach = Math.max(1000, Math.round(Math.min(600000, boss.hp * 0.08 * goldMul) / raiders.length));
       const expEach = Math.round((boss.lv * boss.lv * 160 * expMul) / raiders.length);
       for (const b of raiders) {
@@ -3336,16 +3338,26 @@ export class WorldSimulator {
 
       const normalPool = boss.drops.filter(d => d[1] === 0 && d[0] !== 'BOSS結晶').map(d => resolveDropKey(d[0])).filter(Boolean);
       const rarePool = boss.drops.filter(d => d[1] === 1).map(d => resolveDropKey(d[0])).filter(Boolean);
-      const normalRolls = 2 + Math.floor(rng() * 3);
+      const pickWeighted = (pool) => {
+        const weights = pool.map(it => Math.max(0.05, getItemDropMul(this.gd, this.cfg, it, true)));
+        const sum = weights.reduce((a, b) => a + b, 0);
+        let r = rng() * sum;
+        for (let i = 0; i < pool.length; i++) {
+          r -= weights[i];
+          if (r <= 0) return pool[i];
+        }
+        return pool[pool.length - 1];
+      };
+      const normalRolls = Math.max(1, Math.round((2 + Math.floor(rng() * 3)) * Math.min(4, Math.sqrt(Math.max(1, wbDropMul)))));
       for (let ri = 0; ri < normalRolls && normalPool.length; ri++) {
-        const item = normalPool[Math.floor(rng() * normalPool.length)];
+        const item = pickWeighted(normalPool);
         const winner = raiders[Math.floor(rng() * raiders.length)];
         addItemToInv(this.gd, winner.char, item, 1);
         lootSummary.push(item);
       }
-      const rareChance = Math.min(0.85, (isHigh ? 0.35 : 0.22) * Math.min(2.5, Math.sqrt(Math.max(1, dropMul))));
+      const rareChance = Math.min(0.85, (isHigh ? 0.35 : 0.22) * Math.min(2.5, Math.sqrt(Math.max(1, wbDropMul))));
       if (rarePool.length && rng() < rareChance) {
-        const rareItem = rarePool[Math.floor(rng() * rarePool.length)];
+        const rareItem = pickWeighted(rarePool);
         const winner = raiders[Math.floor(rng() * raiders.length)];
         addItemToInv(this.gd, winner.char, rareItem, 1);
         lootSummary.push(rareItem);
