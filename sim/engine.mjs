@@ -1679,33 +1679,32 @@ export class WorldSimulator {
     const enhMul = this.cfg.multipliers.enhance_mul ?? 1;
     if (!ch.inv) ch.inv = [];
 
-    // 0a. Allocate Panaceas & Scrolls: reserve excess for Exchange & cap self-use per scroll at <= 10 (0 if prefix blessing done)
+    // 0a. Allocate Panaceas & Scrolls: Panaceas split 60/40; Scrolls only sell excess over 20 (0 if prefix blessing done, 1 for merchants)
     for (const it of ch.inv) {
       if (!it) continue;
       const clean = cleanItemName(it.n);
       const isEnh = isEnhanceScroll(clean);
       const isBlessPre = isBlessPrefixScroll(clean);
-      if (!isPanaceaItem(clean) && !isEnh && !isBlessPre) continue;
+      const isPana = isPanaceaItem(clean);
+      if (!isPana && !isEnh && !isBlessPre) continue;
       const cnt = Math.max(1, it.cnt || 1);
-      const decided = Math.min(cnt, it.decidedCnt || 0);
-      let sellCnt = Math.min(decided, it.sellCnt || 0);
-      if (cnt > decided) {
-        const sellProb = isBlessPre ? 0.75 : 0.6;
-        for (let u = decided; u < cnt; u++) {
-          if (rng() < sellProb) sellCnt++;
-        }
-        it.decidedCnt = cnt;
-      }
       if (isEnh || isBlessPre) {
         const maxKeep = (isBlessPre && !needsPrefixBlessing(this.gd, ch, clean))
           ? 0
-          : (ch.personality === 'merchant' ? 1 : 10);
-        if (cnt - sellCnt > maxKeep) {
-          sellCnt = Math.max(0, cnt - maxKeep);
+          : (ch.personality === 'merchant' ? 1 : 20);
+        it.decidedCnt = cnt;
+        it.sellCnt = Math.max(0, cnt - maxKeep);
+      } else {
+        const decided = Math.min(cnt, it.decidedCnt || 0);
+        let sellCnt = Math.min(decided, it.sellCnt || 0);
+        if (cnt > decided) {
+          for (let u = decided; u < cnt; u++) {
+            if (rng() < 0.6) sellCnt++;
+          }
           it.decidedCnt = cnt;
         }
+        it.sellCnt = sellCnt;
       }
-      it.sellCnt = sellCnt;
     }
 
     // 0b. Attempt crafting / trial equipment from accumulated materials
@@ -2627,7 +2626,7 @@ export class WorldSimulator {
     const totalPanaUsed = Object.values(ch.pana || {}).reduce((a, b) => a + b, 0);
     const needPanaceaMastery = (ch.level || 1) >= 45 && ((ch.mastery?.m_panacea?.lv) || 0) < 5;
 
-    // Count self-use (non-sellCnt) per scroll type (< 3 buys, > 10 excess is listed on Exchange)
+    // Count self-use (non-sellCnt) per scroll type (< 6 buys, > 20 excess is listed on Exchange)
     const usableScrollMap = new Map();
     const getUsableScroll = (n) => usableScrollMap.get(n) || 0;
     let gambleSpareTargets = 0;
@@ -2646,7 +2645,7 @@ export class WorldSimulator {
     }
     const usableWpnScrolls = getUsableScroll('對武器施法的卷軸');
     const usableArmScrolls = getUsableScroll('對盔甲施法的卷軸');
-    const scrollBuyCap = 3;
+    const scrollBuyCap = 6;
     const myOpenShopCnt = pers === 'merchant'
       ? this.market.list.filter(l => l.status === 'open' && l.sellerName === ch.name).length
       : 0;
@@ -3008,7 +3007,7 @@ export class WorldSimulator {
           } else if (isEnhanceScroll(clean) || isBlessPrefixScroll(clean)) {
             const maxKeep = (isBlessPrefixScroll(clean) && !needsPrefixBlessing(this.gd, ch, clean))
               ? 0
-              : (pers === 'merchant' ? 1 : 10);
+              : (pers === 'merchant' ? 1 : 20);
             const curUsable = (invIt.cnt || 1) - (invIt.sellCnt || 0);
             if (curUsable > maxKeep) {
               invIt.sellCnt = Math.max(0, (invIt.cnt || 1) - maxKeep);
