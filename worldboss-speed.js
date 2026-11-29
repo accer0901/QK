@@ -103,41 +103,31 @@
 
   function buildControls() {
     const area = document.getElementById("boss-area");
-    if (!area || document.getElementById("wb-speed-bar")) return;
+    const statusWrap = document.getElementById("status-wrap");
+    if ((!area && !statusWrap) || document.getElementById("wb-speed-bar")) return;
 
     speedBar = document.createElement("div");
     speedBar.id = "wb-speed-bar";
     speedBar.style.cssText =
-      "display:none;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;" +
-      "width:100%;margin:2px 0 4px;padding:6px 8px;box-sizing:border-box;" +
-      "border:1px solid rgba(193,154,74,.55);border-radius:9px;" +
-      "background:rgba(20,14,9,.82);color:#e8dcc0;font-size:12px;z-index:5;";
-
-    const label = document.createElement("span");
-    label.textContent = "戰鬥速度";
-    label.style.cssText = "font-weight:700;color:#f5c451;margin-right:2px;";
-    speedBar.appendChild(label);
+      "display:none;align-items:center;gap:4px;flex-shrink:0;margin-left:auto;" +
+      "padding:2px 4px;border:1px solid rgba(193,154,74,.45);border-radius:8px;" +
+      "background:rgba(20,14,9,.85);";
 
     for (const speed of ALLOWED_SPEEDS) {
       const button = document.createElement("button");
       button.type = "button";
       button.dataset.speed = String(speed);
-      button.textContent = speed === 1 ? "1× 正常" : speed + "×";
+      button.textContent = speed + "×";
+      button.title = speed === 1 ? "世界王 1× 原速" : "世界王 " + speed + "× 加速";
       button.style.cssText =
-        "min-width:48px;padding:5px 10px;border:1px solid #6b552f;border-radius:7px;" +
-        "background:rgba(24,18,12,.92);color:#e8dcc0;font-size:12px;cursor:pointer;";
+        "min-width:30px;padding:2px 7px;border:1px solid #6b552f;border-radius:6px;" +
+        "background:rgba(24,18,12,.92);color:#e8dcc0;font-size:11.5px;line-height:1.3;cursor:pointer;";
       button.addEventListener("click", () => setSpeed(speed));
       speedButtons.push(button);
       speedBar.appendChild(button);
     }
 
-    const note = document.createElement("span");
-    note.textContent = "預設 1× 原速（可手動切換）";
-    note.style.cssText = "color:#b6a684;font-size:11px;margin-left:2px;";
-    speedBar.appendChild(note);
-
-    const grid = document.getElementById("boss-grid");
-    if (grid && grid.parentElement === area) grid.insertAdjacentElement("afterend", speedBar);
+    if (statusWrap) statusWrap.appendChild(speedBar);
     else area.appendChild(speedBar);
 
     updateButtons();
@@ -146,7 +136,7 @@
     const stop = document.getElementById("btn-stop");
     if (typeof MutationObserver !== "undefined") {
       const observer = new MutationObserver(updateVisibility);
-      observer.observe(area, { attributes: true, attributeFilter: ["class"] });
+      if (area) observer.observe(area, { attributes: true, attributeFilter: ["class"] });
       if (stop) observer.observe(stop, { attributes: true, attributeFilter: ["class"] });
     }
     setInterval(updateVisibility, 500);
