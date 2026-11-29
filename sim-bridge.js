@@ -556,6 +556,13 @@ function getSimChatMessages() {
 
 function pushWorldMeta(sock) {
   if (!sock) return;
+  if (typeof window !== 'undefined' && window.__simMultipliers) {
+    sock.fire('__econ', {
+      drop: window.__simMultipliers.drop_mul ?? 1,
+      gold: window.__simMultipliers.gold_mul ?? 1,
+      wb: window.__simMultipliers.wb_drop_mul ?? 1
+    });
+  }
   const botCount = simState.botsBrief?.length || simState.summary?.botCount || 0;
   if (!botCount) return;
 
@@ -568,13 +575,6 @@ function pushWorldMeta(sock) {
   const msgs = getSimChatMessages();
   if (msgs.length) {
     sock.fire('chatHistory', msgs);
-  }
-  if (typeof window !== 'undefined' && window.__simMultipliers) {
-    sock.fire('__econ', {
-      drop: window.__simMultipliers.drop_mul ?? 1,
-      gold: window.__simMultipliers.gold_mul ?? 1,
-      wb: window.__simMultipliers.wb_drop_mul ?? 1
-    });
   }
 }
 
@@ -740,6 +740,18 @@ function installSocketHooks() {
   const prevFetch = window.fetch;
   window.fetch = function (url, opts) {
     const u = String(url);
+    if (/\/api\/econ/.test(u)) {
+      const m = (typeof window !== 'undefined' && window.__simMultipliers) || simState.cfg?.multipliers;
+      if (m) {
+        return Promise.resolve(new Response(JSON.stringify({
+          drop: m.drop_mul ?? 1,
+          gold: m.gold_mul ?? 1,
+          wb: m.wb_drop_mul ?? 1
+        }), {
+          headers: { 'Content-Type': 'application/json' }
+        }));
+      }
+    }
     if (/\/api\/mkt\/history/.test(u) && simState.market?.log?.length) {
       const baseUpdatedMs = simState.updatedAt ? Date.parse(simState.updatedAt) : NaN;
       const tickMs = 3600000 / Math.max(1, simState.ticksPerHour || 1);
