@@ -583,6 +583,19 @@ function installSocketHooks() {
         setTimeout(() => pushWorldMeta(this), 60);
       }
     }
+    if (ev === 'state' && payload) {
+      if (payload.mode === 'bosscombat') {
+        const ctx = window.__wbSimBridge?.getBossContext?.();
+        if (ctx && ctx.inCombat) window.__wbSim?.onHumanAttack?.(ctx);
+      } else if (payload.mode === 'boss') {
+        if (wbRaidState.pendingBossId) window.__wbSim?.stopRaid?.();
+        else if (wbRaidState.raid && wbRaidState.raid.active && !wbRaidState.raid.paused) {
+          window.__wbSim?.pauseRaid?.();
+        }
+      } else if (wbRaidState.raid || wbRaidState.pendingBossId) {
+        window.__wbSim?.stopRaid?.();
+      }
+    }
     if (ev === 'enterGame' && hudRoot) {
       setTimeout(() => renderHud(), 80);
     }
@@ -670,25 +683,22 @@ function installSocketHooks() {
   };
 
   // Hook World Boss combat lifecycle for simulated raid assistance
+  // Note: GolineSocket.prototype.emit dispatches action handlers inside setTimeout(..., 30),
+  // so check boss combat state after the async handler runs (GS.prototype.fire('state') also syncs immediately).
   const afterEmit = GS.prototype.emit;
   GS.prototype.emit = function (ev, ...args) {
     const res = afterEmit.call(this, ev, ...args);
-    if (ev === 'attack') {
-      const ctx = window.__wbSimBridge?.getBossContext?.();
-      if (ctx && ctx.inCombat) {
-        window.__wbSim?.onHumanAttack?.(ctx);
-      } else {
-        window.__wbSim?.stopRaid?.();
-      }
-    } else if (ev === 'stop') {
-      window.__wbSim?.pauseRaid?.();
-    } else if (ev === 'toLobby' || ev === 'setZone' || ev === 'joinBoss') {
-      const ctx = window.__wbSimBridge?.getBossContext?.();
-      if (!ctx || !ctx.inCombat) {
-        if (!ctx || ev !== 'joinBoss' || ctx.id !== wbRaidState.raid?.bossId) {
+    if (ev === 'attack' || ev === 'stop' || ev === 'toLobby' || ev === 'setZone' || ev === 'joinBoss') {
+      setTimeout(() => {
+        const ctx = window.__wbSimBridge?.getBossContext?.();
+        if (ctx && ctx.inCombat) {
+          window.__wbSim?.onHumanAttack?.(ctx);
+        } else if (ev === 'stop' && ctx && !ctx.inCombat) {
+          window.__wbSim?.pauseRaid?.();
+        } else if (!ctx || ev !== 'joinBoss' || ctx.id !== wbRaidState.raid?.bossId) {
           window.__wbSim?.stopRaid?.();
         }
-      }
+      }, 60);
     }
     return res;
   };
@@ -1189,6 +1199,10 @@ function boot() {
   installSocketHooks();
   buildHud();
   loadWorldState(null);
+  const initBossCtx = window.__wbSimBridge?.getBossContext?.();
+  if (initBossCtx && initBossCtx.inCombat) {
+    window.__wbSim?.onHumanAttack?.(initBossCtx);
+  }
   setInterval(() => {
     if (!document.hidden) syncIfNewTick(0);
   }, 30000);
@@ -1337,6 +1351,7 @@ const WB_CLS_NAMES = { knight: '騎士', elf: '妖精', mage: '法師', dark: '�
 const wbRaidState = {
   seq: 0,
   raid: null,
+  pendingBossId: null,
   tickTimer: null
 };
 
@@ -1687,6 +1702,7 @@ function resumeWbSimRaid() {
 
 function stopWbSimRaid() {
   wbRaidState.seq++;
+  wbRaidState.pendingBossId = null;
   const raid = wbRaidState.raid;
   wbRaidState.raid = null;
   if (wbRaidState.tickTimer) {
@@ -1711,35 +1727,43 @@ async function onHumanWorldBossAttack(ctx) {
     if (existing.paused) resumeWbSimRaid();
     return;
   }
+  if (wbRaidState.pendingBossId === ctx.id) return;
 
   stopWbSimRaid();
+  wbRaidState.pendingBossId = ctx.id;
   const seq = wbRaidState.seq;
-  const pool = await ensureRaidBotsPool();
-  if (seq !== wbRaidState.seq || !pool.length) return;
-  const freshCtx = window.__wbSimBridge?.getBossContext?.();
-  if (!freshCtx || !freshCtx.inCombat || freshCtx.id !== ctx.id || !freshCtx.aliveSlots.length) return;
+  try {
+    const pool = await ensureRaidBotsPool();
+    if (seq !== wbRaidState.seq || !pool.length) return;
+    const freshCtx = window.__wbSimBridge?.getBossContext?.();
+    if (!freshCtx || !freshCtx.inCombat || freshCtx.id !== ctx.id || !freshCtx.aliveSlots.length) return;
 
-  const targetCount = calcBossHelperCount(freshCtx);
-  const picked = selectRaidBots(pool, freshCtx, targetCount);
-  if (!picked.length) return;
+    const targetCount = calcBossHelperCount(freshCtx);
+    const picked = selectRaidBots(pool, freshCtx, targetCount);
+    if (!picked.length) return;
 
-  const participants = picked.map((b, i) => buildRaidParticipant(b, freshCtx, i, picked.length));
-  const raid = {
-    bossId: freshCtx.id,
-    bossName: freshCtx.name,
-    active: true,
-    paused: false,
-    loggedFirstArrived: false,
-    loggedAllArrived: false,
-    startedAt: Date.now(),
-    nextHolyReadyAt: Date.now() + 2500,
-    nextBlessReadyAt: Date.now() + 3500,
-    bots: participants
-  };
-  wbRaidState.raid = raid;
-  window.__wbSimBridge?.log?.(`📣 正在號召模擬玩家趕來支援討伐 ${freshCtx.name}（預計 1~10 秒內陸續到場 ${participants.length} 人）`);
-  for (const p of participants) scheduleBotArrival(raid, p);
-  wbRaidState.tickTimer = setInterval(stepWbSimRaid, 1000);
+    const participants = picked.map((b, i) => buildRaidParticipant(b, freshCtx, i, picked.length));
+    const raid = {
+      bossId: freshCtx.id,
+      bossName: freshCtx.name,
+      active: true,
+      paused: false,
+      loggedFirstArrived: false,
+      loggedAllArrived: false,
+      startedAt: Date.now(),
+      nextHolyReadyAt: Date.now() + 2500,
+      nextBlessReadyAt: Date.now() + 3500,
+      bots: participants
+    };
+    wbRaidState.raid = raid;
+    window.__wbSimBridge?.log?.(`📣 正在號召模擬玩家趕來支援討伐 ${freshCtx.name}（預計 1~10 秒內陸續到場 ${participants.length} 人）`);
+    for (const p of participants) scheduleBotArrival(raid, p);
+    wbRaidState.tickTimer = setInterval(stepWbSimRaid, 1000);
+  } finally {
+    if (seq === wbRaidState.seq) {
+      wbRaidState.pendingBossId = null;
+    }
+  }
 }
 
 const WB_CLS_HURT_MUL = { knight: 0.7, elf: 1.2, dark: 1.2, mage: 1.5 };
