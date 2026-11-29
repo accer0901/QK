@@ -8,7 +8,7 @@
     "exp_mul": 2,
     "gold_mul": 5,
     "drop_mul": 1.5,
-    "wb_drop_mul": 1,
+    "wb_drop_mul": 5,
     "equip_drop_mul": 2,
     "scroll_drop_mul": 2,
     "scroll_item_muls": {
