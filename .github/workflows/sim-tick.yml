@@ -6,31 +6,31 @@ on:
   workflow_dispatch:
     inputs:
       steps:
-        description: '推進幾個 Tick（1 Tick = 遊戲內 1 小時；填 0 可只改倍率不推進）'
+        description: '推進 Tick（1Tick=1小時，0=只改倍率；下方倍率留空=維持原設定）'
         required: false
         default: '1'
       exp_mul:
-        description: '整體經驗倍率（例如 2 代表 2x；留空維持目前設定）'
+        description: '整體經驗倍率（例如 2 代表 2x）'
         required: false
         default: ''
       drop_mul:
-        description: '整體掉寶倍率（例如 2 代表 2x；留空維持目前設定）'
+        description: '整體掉寶倍率（例如 2 代表 2x）'
         required: false
         default: ''
       gold_mul:
-        description: '整體金幣倍率（例如 2；留空維持目前設定）'
+        description: '整體金幣倍率（例如 2 代表 2x）'
         required: false
         default: ''
       wb_drop_mul:
-        description: '世界王掉寶倍率（例如 2；留空維持目前設定）'
+        description: '世界王掉寶倍率（例如 2 代表 2x）'
         required: false
         default: ''
       equip_drop_mul:
-        description: '裝備類額外掉寶倍率（武器/防具/飾品，留空維持目前設定）'
+        description: '裝備掉寶加成（武器/防具/飾品）'
         required: false
         default: ''
       scroll_drop_mul:
-        description: '卷軸類額外掉寶倍率（所有卷軸，留空維持目前設定）'
+        description: '卷軸掉寶加成（所有卷軸）'
         required: false
         default: ''
       scroll_item_muls:
@@ -38,7 +38,7 @@ on:
         required: false
         default: ''
       prune_history:
-        description: 'Force prune git history to single root commit (true/false)'
+        description: '壓縮 Git 歷史為單一節點（true/false）'
         required: false
         default: 'false'
 
