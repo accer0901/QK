@@ -99,6 +99,13 @@ export function calcEnhanceProb(gd, itemName, curEn, isBlessed = false, enhanceM
   if (!def || def.noEnh) return null;
   const en = Math.max(0, Math.floor(Number(curEn) || 0));
   const clean = cleanItemName(itemName);
+  if (/^古代.+臂甲$/.test(clean)) {
+    if (isBlessed || en >= 9) return null;
+    const base = [0.5, 0.45, 0.4, 0.35, 0.3, 0.25, 0.2, 0.15, 0.1][en];
+    if (typeof base !== 'number') return null;
+    const p = Math.min(1, Math.max(0, base * enhanceMul));
+    return [p, 1 - p];
+  }
   if (/臂甲/.test(clean)) {
     if (en >= 4) return null;
     const base = [0.5, 0.4, 0.3, 0.2][en];
@@ -216,8 +223,13 @@ export const MASTERY_DEFS = [
   { key: 'm_mhit', cls: 'mage', n: '精準打擊', cap: 3, eff: { hit: [2, 5, 10] }, bk: MASTERY_BK_DEFAULT },
   { key: 'm_wind', cls: 'elf', n: '願風神護佑你', cap: 5, range: 'ranged', choice: 1, acc: [[['粗糙的米索莉塊', 2000]], [['金屬塊', 2000]], [['粗糙的米索莉塊', 5000]], [['金屬塊', 5000]], [['粗糙的米索莉塊', 10000]]], bk: MASTERY_BK_DEFAULT },
   { key: 'm_fire', cls: 'elf', n: '火之意志', cap: 5, range: 'near', choice: 1, acc: [[['粗糙的米索莉塊', 2000]], [['金屬塊', 2000]], [['粗糙的米索莉塊', 5000]], [['金屬塊', 5000]], [['粗糙的米索莉塊', 10000]]], bk: MASTERY_BK_DEFAULT },
-  { key: 'm_soul', cls: 'elf', n: '魂體共鳴', cap: 5, eff: { soul: [1, 2, 3, 4, 5] }, bk: MASTERY_BK_DEFAULT }
+  { key: 'm_soul', cls: 'elf', n: '魂體共鳴', cap: 5, eff: { soul: [1, 2, 3, 4, 5] }, bk: MASTERY_BK_DEFAULT },
+  { key: 'm_panacea', cls: 'all', n: '萬能藥精通', minLv: 45, cap: 5, eff: { capBonus: [1, 2, 3, 4, 5] }, bk: [1000000, 1000000, 1000000, 1000000, 1000000], bkItems: [[['純白的萬能藥', 1]], [['純白的萬能藥', 1]], [['純白的萬能藥', 1]], [['純白的萬能藥', 1]], [['純白的萬能藥', 1]]] }
 ];
+
+export function getPanaceaCap(ch) {
+  return 20 + ((ch?.mastery?.m_panacea?.lv) || 0);
+}
 
 function getActiveMasteryBonuses(ch) {
   const bon = { hit: 0, dmg: 0, mh: 0, md: 0, rh: 0, rd: 0, mc: 0, sumHit: 0, sumDmg: 0, pot: 0, sweep: 0 };
@@ -258,14 +270,27 @@ export function recalcCharStats(gd, ch) {
   const lv = ch.level || 1;
   const bon = {};
   let acSum = 0;
+  const cleanNames = new Set();
 
   for (const eq of Object.values(ch.eq || {})) {
     if (!eq) continue;
     const def = getItemDef(gd, eq.n) || {};
+    const clean = cleanItemName(eq.n);
+    cleanNames.add(clean);
     const en = eq.en || 0;
     if (def.type === '武器') {
       bon['傷害'] = (bon['傷害'] || 0) + en;
       bon['命中'] = (bon['命中'] || 0) + en;
+    } else if (/^古代.+臂甲$/.test(clean)) {
+      const tier = en >= 9 ? 3 : en >= 7 ? 2 : en >= 5 ? 1 : 0;
+      acSum += (+def.df || 0) + tier * 2;
+      bon['最大HP'] = (bon['最大HP'] || 0) + 10 * en;
+      if (tier > 0) {
+        if (clean === '古代守護臂甲') bon['傷害減免'] = (bon['傷害減免'] || 0) + tier;
+        else if (clean === '古代法師臂甲') { bon['魔法傷害'] = (bon['魔法傷害'] || 0) + tier; bon['魔法命中'] = (bon['魔法命中'] || 0) + tier; }
+        else if (clean === '古代神射臂甲') { bon['遠距離傷害'] = (bon['遠距離傷害'] || 0) + tier; bon['遠距離命中'] = (bon['遠距離命中'] || 0) + tier; }
+        else if (clean === '古代鬥士臂甲') { bon['近距離傷害'] = (bon['近距離傷害'] || 0) + tier; bon['近距離命中'] = (bon['近距離命中'] || 0) + tier; }
+      }
     } else if (+def.df > 0 || en > 0) {
       const canEnhDf = (def.type === '防具' || def.type === '飾品') && !def.noEnh;
       acSum += (+def.df || 0) + (canEnhDf ? en : 0);
@@ -276,6 +301,10 @@ export function recalcCharStats(gd, ch) {
     for (const [k, v] of Object.entries(def.perEn || {})) {
       bon[k] = (bon[k] || 0) + v * en;
     }
+  }
+  if (['藍海賊頭巾', '藍海賊皮盔甲', '藍海賊手套', '藍海賊長靴', '藍海賊斗篷'].every(n => cleanNames.has(n))) {
+    acSum += 3;
+    bon['最大HP'] = (bon['最大HP'] || 0) + 30;
   }
 
   const dollFx = (ch.doll && gd.dolls.find(d => d.id === ch.doll.id)?.fx) || {};
@@ -356,16 +385,17 @@ export function recalcCharStats(gd, ch) {
   ch.mr = clsDef.mr + Math.max(0, (eff.wis - 10) * 4) + (bon['魔防'] || 0) + (polyFx.mr || 0) + bMr;
 
   const mBon = getActiveMasteryBonuses(ch);
-  ch.meleeDmg = strT[0] + (ch.ranged ? 0 : baseDmgBon) + (polyFx.md || 0) + (dollFx.md || 0) + bMd + mBon.dmg + mBon.md;
+  const drakeBon = cleanNames.has('德雷克的戒指') ? 1 : 0;
+  ch.meleeDmg = strT[0] + (ch.ranged ? 0 : baseDmgBon) + (bon['近距離傷害'] || 0) + (polyFx.md || 0) + (dollFx.md || 0) + bMd + mBon.dmg + mBon.md;
   ch.meleeHit = strT[1] + (ch.ranged ? 0 : baseHitBon) + (bon['近距離命中'] || 0) + 4 + (clsDef.mh || 0) + (polyFx.mh || 0) + (dollFx.mh || 0) + bMh + mBon.hit + mBon.mh;
-  ch.rangedDmg = dexT[0] + (ch.ranged ? baseDmgBon : 0) + (polyFx.rd || 0) + (dollFx.rd || 0) + bRd + mBon.dmg + mBon.rd;
+  ch.rangedDmg = dexT[0] + (ch.ranged ? baseDmgBon : 0) + (bon['遠距離傷害'] || 0) + (polyFx.rd || 0) + (dollFx.rd || 0) + bRd + mBon.dmg + mBon.rd;
   ch.rangedHit = dexT[1] + (ch.ranged ? baseHitBon : 0) + (bon['遠距離命中'] || 0) + (polyFx.rh || 0) + (dollFx.rh || 0) + bRh + mBon.hit + mBon.rh;
 
   ch.meleeCrit = strT[2] + (clsDef.crit || 0) + (dollFx.critM || 0) + mBon.mc;
   ch.rangedCrit = dexT[4] + (dollFx.critR || 0);
 
   ch.magicDmg = intT[0] + (bon['魔法傷害'] || 0) + (polyFx.mg || 0) + (dollFx.mgd || 0);
-  ch.magicHit = intT[1];
+  ch.magicHit = intT[1] + (bon['魔法命中'] || 0);
   ch.sp = intT[2] + (bon['額外魔法點數'] || 0) + (polyFx.sp || 0);
   ch.mpReduce = intT[3];
   ch.magicCrit = intT[4] + (dollFx.mcrit || 0);
@@ -374,7 +404,10 @@ export function recalcCharStats(gd, ch) {
   ch.mpRegen = wisT[0] + (bon['MP恢復'] || 0) + (polyFx.mpr || 0) + (dollFx.mpr || 0) + bMpr;
   ch.extraDmg = polyFx.xdmg || 0;
   ch.extraHit = polyFx.xhit || 0;
-  ch.sumHit = polyFx.sh || 0;
+  ch.sumHit = (polyFx.sh || 0) + drakeBon;
+  ch.sumDmg = drakeBon * 5;
+  ch.petHit = drakeBon;
+  ch.petDmg = drakeBon * 5;
   ch.dr = (bon['傷害減免'] || 0) + (polyFx.dr || 0) + (dollFx.dr || 0) + bDr + (skills.has('sk_反擊屏障') && is2H ? 2 : 0);
   ch.pveDmg = 5 + (skills.has('sk_反擊屏障') && is2H ? 6 : 0);
   ch.pveDr = 4 + (skills.has('sk_聖結界') ? 10 : 0);
@@ -516,6 +549,7 @@ const HIGH_TIER_ARMORS = new Set([
   '水屬性斗篷', '火屬性斗篷', '地屬性斗篷', '風屬性斗篷',
   '古老的皮盔甲', '古老的長袍', '古老的金屬盔甲', '古老的鱗甲',
   '伊娃之盾', '精靈金屬盔甲', '深水長靴', '艾爾穆的祝福', '力量手套', '體力臂甲',
+  '古代守護臂甲', '古代法師臂甲', '古代神射臂甲', '古代鬥士臂甲',
   '光明身體腰帶', '光明精神腰帶', '光明靈魂腰帶',
   '巴土瑟之帽', '卡士柏之帽', '西瑪之帽', '馬庫爾之帽',
   '隱身斗篷', '銀光斗篷', '反射之盾', '瑪那水晶球', '黑暗斗篷', '黑暗頭飾'
@@ -523,6 +557,7 @@ const HIGH_TIER_ARMORS = new Set([
 
 const MID_TIER_ARMORS = new Set([
   '鋼鐵金屬盔甲', '鋼鐵頭盔', '鋼鐵盾牌', '鋼鐵手套', '鋼鐵長靴',
+  '藍海賊頭巾', '藍海賊皮盔甲', '藍海賊手套', '藍海賊長靴', '藍海賊斗篷', '曼波帽子', '曼波外套',
   '保護者斗篷', 'T恤', '精靈T恤', '精靈鏈甲', '精靈盾牌', '精靈護胸金屬板',
   '精靈斗篷', '精靈敏捷頭盔', '精靈體質頭盔', '法師之帽', '法師長袍',
   '紅騎士頭巾', '紅騎士盾牌', '瑪那斗篷', '魔法能量之書', '腕甲', '水晶手套',
@@ -595,7 +630,7 @@ export function getVillageForZone(zoneId) {
   if (/^(silver_knight|zone_34|zone_35|zone_36)/.test(id)) return 'town_silver_knight';
   if (/^(zone_01|elf_forest|zone_15|zone_16|zone_17)/.test(id)) return 'town_elf';
   if (/^(gludio|windwood|kent|desert|zone_0[6-9]|zone_1[0-2]|zone_2[2-5]|zone_32|zone_33)/.test(id)) return 'town_gludio';
-  if (/^(heine|mirror_forest|eva_kingdom|oblivion_island)/.test(id)) return 'town_heine';
+  if (/^(heine|mirror_forest|eva_kingdom|oblivion_island|pirate_)/.test(id)) return 'town_heine';
   if (/^(zone_0[2-5]|crystal_cave)/.test(id)) return 'town_oren';
   if (/^(zone_3[7-9]|zone_40|zone_41|dream_island)/.test(id)) return 'town_ivory_tower';
   if (/^fire_dragon/.test(id)) return 'town_witon';
@@ -608,11 +643,16 @@ export function isZoneUnlockedForChar(zoneId, ch) {
   const pm = /^pride_f(\d+)$/.exec(zoneId || '');
   if (pm) {
     const f = +pm[1];
+    if (f >= 41) return lv >= 58;
     if (f >= 31) return lv >= 60;
     if (f >= 21) return lv >= 58;
     if (f >= 11) return lv >= 55;
     return lv >= 50;
   }
+  if (zoneId === 'pirate_dg3') return lv >= 53;
+  if (zoneId === 'pirate_dg2') return lv >= 50;
+  if (zoneId === 'pirate_dg1') return lv >= 48;
+  if (zoneId === 'pirate_island') return lv >= 45;
   if (zoneId === 'twilight_mt') return lv >= 55;
   if (zoneId === 'oblivion_island') return lv >= 41;
   if (zoneId === 'dream_island') return lv >= 39;
@@ -640,7 +680,7 @@ export function chooseHuntingZone(gd, ch) {
     if (diff > 2) sc -= /^pride_f/.test(z.id) ? Math.min(28, diff * 2.5) : diff * 10;
     if (diff < -6) sc -= (-diff - 6) * 10;
     // Encourage entering newly unlocked milestone maps (Dream Island, Oblivion Island, Rastabad, Pride Tower, Twilight Mt)
-    if (/^(dream_island|oblivion_island|twilight_mt|rastabad_|dark_magic_lab|necro_training|elder_room|pride_f)/.test(z.id)) {
+    if (/^(dream_island|oblivion_island|pirate_island|pirate_dg|twilight_mt|rastabad_|dark_magic_lab|necro_training|elder_room|pride_f)/.test(z.id)) {
       sc += 18;
     }
     if (sc > bestScore) {
@@ -651,7 +691,7 @@ export function chooseHuntingZone(gd, ch) {
   return best || gd.zones[1];
 }
 
-const MAT_ZONE_RE = /^(皮革|高級皮革|骨頭碎片|不死族的骨頭|不死族的鑰匙|金屬塊|純粹的米索莉塊|粗糙的米索莉塊|黑色米索莉|米索莉線|米索莉金屬板|奧里哈魯根|奧里哈魯根金屬板|線|銀|精靈羽翼|魔法笛子|藍色長笛|安特的樹枝|安特的樹皮|潘的鬃毛|芮克妮的網|芮克妮的蛻皮|食人巨魔的血|變形怪的血|食屍鬼的指甲|食屍鬼的牙齒|骷髏頭|人魚之鱗|蛇女之鱗|光明的鱗片|火龍鱗|水龍鱗|風龍鱗|地龍鱗|火之氣息|水之氣息|風之氣息|地之氣息|惡魔之氣息|黑色血痕|元素石|精靈玉|魔法寶石|綠寶石|紅寶石|藍寶石|鑽石|品質綠寶石|品質紅寶石|品質藍寶石|品質鑽石|高品質綠寶石|高品質紅寶石|高品質藍寶石|高品質鑽石|三級黑魔石|四級黑魔石|五級黑魔石|古代鑰匙|墮落鑰匙|黑騎士的誓約|古老的交易文件|龍龜甲|雪怪首級|妖魔長老首級|都達瑪拉妖魔魔法書|甘地妖魔魔法書|那魯加妖魔魔法書|阿吐巴妖魔魔法書|受封印 被遺忘的劍|受封印 被遺忘的巨劍|受封印 被遺忘的弩槍|古代的卷軸|月光碎片|BOSS結晶|力量魔法頭盔|敏捷魔法頭盔|黑暗精靈水晶\(暗影之牙\))/;
+const MAT_ZONE_RE = /^(皮革|高級皮革|骨頭碎片|不死族的骨頭|不死族的鑰匙|金屬塊|純粹的米索莉塊|粗糙的米索莉塊|黑色米索莉|米索莉線|米索莉金屬板|奧里哈魯根|奧里哈魯根金屬板|線|銀|精靈羽翼|魔法笛子|藍色長笛|安特的樹枝|安特的樹皮|潘的鬃毛|芮克妮的網|芮克妮的蛻皮|食人巨魔的血|變形怪的血|食屍鬼的指甲|食屍鬼的牙齒|骷髏頭|人魚之鱗|蛇女之鱗|光明的鱗片|火龍鱗|水龍鱗|風龍鱗|地龍鱗|火之氣息|水之氣息|風之氣息|地之氣息|惡魔之氣息|黑色血痕|海賊藏寶圖碎片|炎魔之心|炎魔之劍|炎魔之爪|元素石|精靈玉|魔法寶石|綠寶石|紅寶石|藍寶石|鑽石|品質綠寶石|品質紅寶石|品質藍寶石|品質鑽石|高品質綠寶石|高品質紅寶石|高品質藍寶石|高品質鑽石|三級黑魔石|四級黑魔石|五級黑魔石|古代鑰匙|墮落鑰匙|黑騎士的誓約|古老的交易文件|龍龜甲|雪怪首級|妖魔長老首級|都達瑪拉妖魔魔法書|甘地妖魔魔法書|那魯加妖魔魔法書|阿吐巴妖魔魔法書|受封印 被遺忘的劍|受封印 被遺忘的巨劍|受封印 被遺忘的弩槍|古代的卷軸|月光碎片|BOSS結晶|力量魔法頭盔|敏捷魔法頭盔|黑暗精靈水晶\(暗影之牙\))/;
 const SCROLL_ZONE_RE = /對(武器|盔甲|飾品)施法的卷軸/;
 
 export const TRIAL_QUESTS = [
@@ -659,16 +699,20 @@ export const TRIAL_QUESTS = [
   { id: 'knight_30a', cls: 'knight', lv: 30, req: { '夏洛伯之爪': 1 }, rw: ['紅騎士之劍'] },
   { id: 'knight_30b', cls: 'knight', lv: 30, req: { '蛇女之鱗': 1 }, rw: ['紅騎士盾牌'] },
   { id: 'knight_45', cls: 'knight', lv: 45, req: { '夜之視野': 1, '古代鑰匙': 1 }, rw: ['勇敢皮帶'] },
+  { id: 'knight_50_d', cls: 'knight', lv: 50, req: { '炎魔之心': 1, '炎魔之劍': 1 }, rw: ['黑燄之劍'] },
   { id: 'mage_15', cls: 'mage', lv: 15, req: { '食屍鬼的指甲': 1, '食屍鬼的牙齒': 1, '骷髏頭': 1 }, rw: ['魔法能量之書'] },
   { id: 'mage_30', cls: 'mage', lv: 30, req: { '不死族的鑰匙': 1, '不死族的骨頭': 1 }, rw: ['水晶魔杖'] },
   { id: 'mage_45', cls: 'mage', lv: 45, req: { '變形怪的血': 1 }, rw: ['瑪那魔杖', '瑪那斗篷'] },
+  { id: 'mage_50_d', cls: 'mage', lv: 50, req: { '炎魔之心': 1, '炎魔之爪': 1 }, rw: ['瑪那水晶球'] },
   { id: 'elf_15', cls: 'elf', lv: 15, req: { '都達瑪拉妖魔魔法書': 1, '那魯加妖魔魔法書': 1, '甘地妖魔魔法書': 1, '阿吐巴妖魔魔法書': 1 }, rw: ['精靈敏捷頭盔', '精靈體質頭盔'] },
   { id: 'elf_30', cls: 'elf', lv: 30, req: { '受詛咒的精靈書': 1 }, rw: ['精靈水晶(召喚屬性精靈)', '精靈T恤'] },
   { id: 'elf_45', cls: 'elf', lv: 45, req: { '藍色長笛': 1, '古代鑰匙': 1 }, rw: ['保護者手套', '精靈水晶(召喚強力屬性精靈)'] },
+  { id: 'elf_50_d', cls: 'elf', lv: 50, req: { '炎魔之心': 1, '炎魔之爪': 1 }, rw: ['赤焰之弓', '赤焰之劍'] },
   { id: 'dark_15', cls: 'dark', lv: 15, req: { '妖魔長老首級': 1 }, rw: ['影子面具'] },
   { id: 'dark_30', cls: 'dark', lv: 30, req: { '死亡誓約': 1 }, rw: ['影子手套'] },
   { id: 'dark_45', cls: 'dark', lv: 45, req: { '雪怪首級': 1 }, rw: ['影子長靴'] },
-  { id: 'dark_50', cls: 'dark', lv: 50, req: { '墮落鑰匙': 1 }, rw: ['死亡之指'] }
+  { id: 'dark_50', cls: 'dark', lv: 50, req: { '墮落鑰匙': 1 }, rw: ['死亡之指'] },
+  { id: 'dark_50_d', cls: 'dark', lv: 50, req: { '炎魔之心': 1, '炎魔之劍': 1, '炎魔之爪': 1 }, rw: ['黑燄之劍', '赤焰之劍'] }
 ];
 
 export function getZoneProfiles(gd) {
@@ -813,7 +857,7 @@ export function chooseHuntingTask(gd, ch, rng, personality = 'balanced', marketN
   else if (trait < 7 && lv >= 39) panaProb += 0.12;
 
   const totalPana = Object.values(ch.pana || {}).reduce((a, b) => a + b, 0);
-  if (lv >= 39 && totalPana < 20) panaProb += 0.15;
+  if (lv >= 39 && totalPana < getPanaceaCap(ch)) panaProb += 0.15;
   const wpnTier = ch.eq?.wpn ? getGearTier(gd, ch.eq.wpn.n) : 'low';
   if (lv >= 28 && wpnTier === 'low') matProb += 0.16; // Mid-game: actively farm materials to transition off low-tier gear!
   else if (lv >= 42 && wpnTier !== 'high') matProb += 0.08;
@@ -996,7 +1040,7 @@ export function expectedMonsterDPS(gd, ch, mon) {
     const sumHitProb = Math.max(0.05, Math.min(0.95, sumHitRaw * 0.05));
     const avgSumDice = sum.dice[0] * (sum.dice[1] + 1) / 2;
     const acMit = Math.floor(Math.max(0, -(mon.ac || 0)) / 2.75);
-    let singleHit = Math.max(1, avgSumDice + Math.floor((cha * (ch.level || 1)) / 60) + ringBon - acMit);
+    let singleHit = Math.max(1, avgSumDice + Math.floor((cha * (ch.level || 1)) / 60) + ringBon + (ch.sumDmg || 0) - acMit);
     if (sum.n === '黑豹') singleHit *= 1.5;
     summonDps = (singleHit * sumHitProb * (sum.cnt || 1)) / 1.4;
   }

@@ -14592,7 +14592,9 @@
         '鱷魚': "遺忘之島鱷魚",
         '巨大鱷魚': "遺忘之島巨大鱷魚",
         '邪惡思克巴': "思克巴",
-        '邪惡密密': '密密'
+        '邪惡密密': '密密',
+        '海賊狂暴蜥蜴人': '狂暴蜥蜴人',
+        '海賊高等蜥蜴人': '高等蜥蜴人'
       },
       _0x33e8c5 = {
         '小惡魔': 1,
@@ -14988,7 +14990,7 @@
       },
       'desc': ['魔杖\x20攻擊\x2015/15\x20額外攻擊點數\x20+3\x20武器命中\x20+6\x20STR\x20+3\x20魔攻\x20+3\x20吸取魔力\x20不會損壞\x20無法賣店', "魔力吸取：每次命中回 1~5 MP；+6 再多 1、+7 多 2、+8 多 3、+9 以上多 4。+9 以上攻擊不會落空（不判定命中）。"]
     });
-    _0x151d8e.雷雨之劍 && (_0x151d8e.雷雨之劍.desc = _0x151d8e.雷雨之劍.desc.concat(["武器特效：天公仔", '強化\x20+9\x20時攻擊有\x2020%\x20機率觸發天公仔：近距離爆擊率\x20+20、近距離傷害\x20+20，持續\x2020\x20秒，冷卻\x2030\x20秒']));
+    _0x151d8e.雷雨之劍 && (_0x151d8e.雷雨之劍.desc = _0x151d8e.雷雨之劍.desc.concat(["武器特效：寒霜", '強化\x20+9\x20時攻擊有\x2020%\x20機率觸發寒霜：近距離爆擊率\x20+20、近距離傷害\x20+20，持續\x2020\x20秒，冷卻\x2030\x20秒']));
     _0x151d8e.沙哈之弓 && (_0x151d8e.沙哈之弓.desc = _0x151d8e.沙哈之弓.desc.concat(["+9 以上：三重矢傷害 +15%、遠距離爆擊率 +5%"]));
     Object.assign(_0x151d8e.沙哈之弓, {
       'bon': {
@@ -15001,7 +15003,7 @@
         '命中': 3,
         '額外傷害': 2
       },
-      'desc': ["命中 +3傷害 +2寒霜:機率提升近距離爆擊與傷害攻擊速度快無法賣店", "【天公仔】強化 +7 以上時，每次攻擊有 8% 機率進入「天公仔」狀態（觸發後 30 秒內不會再觸發）：+7 近距離爆擊率 +2、近距離傷害 +5，持續 5 秒；+8 近距離爆擊率 +4、近距離傷害 +10，持續 10 秒；+9 以上 近距離爆擊率 +6、近距離傷害 +15，持續 15 秒。"]
+      'desc': ["命中 +3傷害 +2寒霜:機率提升近距離爆擊與傷害攻擊速度快無法賣店", "【寒霜】強化 +7 以上時，每次攻擊有 8% 機率進入「寒霜」狀態（觸發後 30 秒內不會再觸發）：+7 近距離爆擊率 +2、近距離傷害 +5，持續 5 秒；+8 近距離爆擊率 +4、近距離傷害 +10，持續 10 秒；+9 以上 近距離爆擊率 +6、近距離傷害 +15，持續 15 秒。"]
     }), _0x151d8e.鋼鐵瑪那魔杖.desc = ["力量 +3命中 +6傷害 +3+9 起必定命中吸取魔力無法賣店", "【吸取魔力】每次命中回復 MP：+7 以下 1 點、+8 2 點、+9 以上 4 點。 【必定命中】強化 +9 以上每一下攻擊都會命中；+7 最低命中率 25%、+8 最低 50%（原本命中率比較高時不受影響）。"], _0x151d8e.惡魔王雙刀.desc = ["命中 +5傷害 +3 雙擊:機率傷害加倍(15%,+7 起最高 23%)攻擊速度快雙手武器", '惡魔的雙刀。雙擊：攻擊時\x2015%\x20機率傷害加倍；強化\x20+7\x20起機率提高（+7\x2017%、+8\x2019%、+9\x2021%、+10\x20以上\x2023%）。\x20💡\x20雙擊把「整刀的傷害」加倍,連角色的力量、強化、各種加成一起翻倍,平均每刀多\x2015%。強化\x20+7\x20起機率提高:+7\x2017%、+8\x2019%、+9\x2021%、+10\x20以上\x2023%。'];
     const _0x247856 = _0x2cfd0a => _0x130463[_0x2cfd0a] || _0x2cfd0a,
       _0x41bad6 = {
@@ -15812,7 +15814,8 @@
         '寵物裝備(限狗)': "pet"
       },
       _0x53069d = /雙手|雙刀|鋼爪/,
-      _0x1e7c27 = _0x14cc18 => /臂甲/.test(_0x5671d6(_0x14cc18 || ''));
+      _0x1e7c27 = _0x14cc18 => /臂甲/.test(_0x5671d6(_0x14cc18 || '')),
+      _0x5a3c71 = _0x14cc18 => /^古代.+臂甲$/.test(_0x5671d6(_0x14cc18 || ''));
     let _0x3a1205 = "mockSave_v4",
       _0x5994c9 = {
         'chars': [null, null, null]
@@ -15934,8 +15937,358 @@
         '金屬板': [],
         '亞連斧': [],
         '貝卡合金武士刀': []
+      };
+    Object.assign(_0x151d8e, {
+      '古代守護臂甲': {
+        'type': '防具',
+        'part': '盾牌',
+        'cls': '全職業',
+        'dmg': null,
+        'df': 0,
+        'safe': 0,
+        'buy': 100000,
+        'sell': 30000,
+        'icon': 'assets/icons/armors/體力臂甲.png',
+        'bon': { '最大HP': 10, '傷害減免': 1 },
+        'perEn': { '最大HP': 10 },
+        'rare': true,
+        'desc': ['古代守護騎士以身擋下千軍的臂甲，厚重的護面上滿是刀痕。', '臂甲：裝於副手，可與雙手武器並用；傷害減免 +1，強化每 +1 HP +10，+5／+7／+9 時傷害減免改為 +2／+3／+4、防禦 +2／+4／+6。最高 +9，只能用「臂甲強化卷軸」強化；+0～+3 失敗退一階（+0 不變），+4 起失敗消失。']
       },
-      _0x323fa9 = new Set(Object.keys(_0xfec817));
+      '古代法師臂甲': {
+        'type': '防具',
+        'part': '盾牌',
+        'cls': '全職業',
+        'dmg': null,
+        'df': 0,
+        'safe': 0,
+        'buy': 100000,
+        'sell': 30000,
+        'icon': 'assets/icons/armors/體力臂甲.png',
+        'bon': { '最大HP': 10, '魔法傷害': 1 },
+        'perEn': { '最大HP': 10 },
+        'rare': true,
+        'desc': ['古代大法師纏滿符文的臂甲，指尖仍殘留著遠古咒語的餘溫。', '臂甲：裝於副手，可與雙手武器並用；魔法傷害 +1，強化每 +1 HP +10，+5／+7／+9 時魔法傷害改為 +2／+3／+4、魔法命中 +1／+2／+3、防禦 +2／+4／+6。最高 +9，只能用「臂甲強化卷軸」強化；+0～+3 失敗退一階，+4 起失敗消失。']
+      },
+      '古代神射臂甲': {
+        'type': '防具',
+        'part': '盾牌',
+        'cls': '全職業',
+        'dmg': null,
+        'df': 0,
+        'safe': 0,
+        'buy': 100000,
+        'sell': 30000,
+        'icon': 'assets/icons/armors/體力臂甲.png',
+        'bon': { '最大HP': 10, '遠距離傷害': 1 },
+        'perEn': { '最大HP': 10 },
+        'rare': true,
+        'desc': ['古代神射手綁縛拉弦之臂的護甲，仍留有他百步穿楊的氣度。', '臂甲：裝於副手，可與雙手武器（含弓）並用；遠距離傷害 +1，強化每 +1 HP +10，+5／+7／+9 時遠距離傷害改為 +2／+3／+4、遠距離命中 +1／+2／+3、防禦 +2／+4／+6。最高 +9，只能用「臂甲強化卷軸」強化；+0～+3 失敗退一階，+4 起失敗消失。']
+      },
+      '古代鬥士臂甲': {
+        'type': '防具',
+        'part': '盾牌',
+        'cls': '全職業',
+        'dmg': null,
+        'df': 0,
+        'safe': 0,
+        'buy': 100000,
+        'sell': 30000,
+        'icon': 'assets/icons/armors/體力臂甲.png',
+        'bon': { '最大HP': 10, '近距離傷害': 1 },
+        'perEn': { '最大HP': 10 },
+        'rare': true,
+        'desc': ['古代競技場鬥士磨礪近身搏殺的臂甲，刻滿了無數場生死搏鬥的痕跡。', '臂甲：裝於副手，可與雙手武器並用；近距離傷害 +1、四屬性抗性各 +5，強化每 +1 HP +10，+5／+7／+9 時近距離傷害改為 +2／+3／+4、近距離命中 +1／+2／+3、防禦 +2／+4／+6。最高 +9，只能用「臂甲強化卷軸」強化；+0～+3 失敗退一階，+4 起失敗消失。']
+      },
+      '臂甲強化卷軸': {
+        'type': '其他',
+        'part': null,
+        'cls': '全職業',
+        'dmg': null,
+        'df': null,
+        'safe': null,
+        'buy': 9000,
+        'sell': 2700,
+        'icon': 'assets/icons/items/對盔甲施法的卷軸.png',
+        'desc': ['古代臂甲專用的強化卷軸（威頓村「阿肥大師」用對盔甲施法的卷軸×10 提煉，成功率 5%）。']
+      },
+      '海賊藏寶圖碎片': {
+        'type': '其他',
+        'part': null,
+        'cls': '全職業',
+        'dmg': null,
+        'df': null,
+        'safe': null,
+        'buy': null,
+        'sell': 0,
+        'noSell': true,
+        'icon': 'assets/icons/items/古代的卷軸.png',
+        'desc': ['海賊島一帶流傳的藏寶圖殘片。集滿 20 張再加 30 萬金幣交給海音的「庫得」，可以換一個「海賊寶箱」。']
+      },
+      '海賊寶箱': {
+        'type': '道具',
+        'part': null,
+        'cls': '全職業',
+        'dmg': null,
+        'df': null,
+        'safe': null,
+        'buy': null,
+        'sell': 0,
+        'noSell': true,
+        'icon': 'assets/icons/items/變身卷軸指定箱.png',
+        'desc': ['用 20 張海賊藏寶圖碎片和 30 萬金幣換來的寶箱。開啟可隨機獲得藍海賊套裝、曼波套裝、寶石、臂甲強化卷軸、四龍鱗、BOSS結晶或德雷克的戒指。']
+      },
+      '德雷克的戒指': {
+        'type': '飾品',
+        'part': '戒指',
+        'cls': '全職業',
+        'dmg': null,
+        'df': 0,
+        'safe': 0,
+        'buy': 100000,
+        'sell': 30000,
+        'rare': true,
+        'icon': 'assets/icons/accessories/長者戒指.png',
+        'desc': ['海賊船長德雷克統御手下用的戒指。寵物／召喚獸命中 +1、傷害 +5（同時戴兩顆只算一顆）。']
+      },
+      '火靈戒指': {
+        'type': '飾品',
+        'part': '戒指',
+        'cls': '全職業',
+        'dmg': null,
+        'df': 0,
+        'safe': 0,
+        'buy': 50000,
+        'sell': 15000,
+        'icon': 'assets/icons/accessories/哈維戒指.png',
+        'desc': ['火屬性抗性 +10。封存著熾烈火魂的戒指。']
+      },
+      '藍海賊頭巾': {
+        'type': '防具',
+        'part': '頭盔',
+        'cls': '全職業',
+        'dmg': null,
+        'df': 2,
+        'safe': 4,
+        'buy': null,
+        'sell': 0,
+        'noSell': true,
+        'icon': 'assets/icons/armors/騎士頭巾.png',
+        'desc': ['藍海賊套裝之一（頭盔）。穿齊 5 件額外 AC -3、最大HP +30。']
+      },
+      '藍海賊皮盔甲': {
+        'type': '防具',
+        'part': '盔甲',
+        'cls': '全職業',
+        'dmg': null,
+        'df': 5,
+        'safe': 4,
+        'buy': null,
+        'sell': 0,
+        'noSell': true,
+        'icon': 'assets/icons/armors/皮盔甲.png',
+        'desc': ['藍海賊套裝之一（盔甲）。穿齊 5 件額外 AC -3、最大HP +30。']
+      },
+      '藍海賊手套': {
+        'type': '防具',
+        'part': '手套',
+        'cls': '全職業',
+        'dmg': null,
+        'df': 1,
+        'safe': 4,
+        'buy': null,
+        'sell': 0,
+        'noSell': true,
+        'icon': 'assets/icons/armors/巴蘭卡手套.png',
+        'desc': ['藍海賊套裝之一（手套）。穿齊 5 件額外 AC -3、最大HP +30。']
+      },
+      '藍海賊長靴': {
+        'type': '防具',
+        'part': '靴子',
+        'cls': '全職業',
+        'dmg': null,
+        'df': 2,
+        'safe': 4,
+        'buy': null,
+        'sell': 0,
+        'noSell': true,
+        'icon': 'assets/icons/armors/深水長靴.png',
+        'desc': ['藍海賊套裝之一（靴子）。穿齊 5 件額外 AC -3、最大HP +30。']
+      },
+      '藍海賊斗篷': {
+        'type': '防具',
+        'part': '斗篷',
+        'cls': '全職業',
+        'dmg': null,
+        'df': 2,
+        'safe': 4,
+        'buy': null,
+        'sell': 0,
+        'noSell': true,
+        'icon': 'assets/icons/armors/保護者斗篷.png',
+        'desc': ['藍海賊套裝之一（斗篷）。穿齊 5 件額外 AC -3、最大HP +30。']
+      },
+      '曼波帽子': {
+        'type': '防具',
+        'part': '頭盔',
+        'cls': '全職業',
+        'dmg': null,
+        'df': 1,
+        'safe': 4,
+        'buy': null,
+        'sell': 0,
+        'noSell': true,
+        'icon': 'assets/icons/armors/皮帽子.png',
+        'bon': { '魅力': 3, '傷害減免': 1 },
+        'desc': ['曼波套裝之一。魅力 +3、傷害減免 +1。']
+      },
+      '曼波外套': {
+        'type': '防具',
+        'part': '盔甲',
+        'cls': '全職業',
+        'dmg': null,
+        'df': 2,
+        'safe': 4,
+        'buy': null,
+        'sell': 0,
+        'noSell': true,
+        'icon': 'assets/icons/armors/古老的長袍.png',
+        'bon': { '力量': 1, '魅力': 3, '傷害減免': 1 },
+        'desc': ['曼波套裝之一。力量 +1、魅力 +3、傷害減免 +1。']
+      },
+      '傲慢之塔移動卷軸(11F)': {
+        'type': '道具',
+        'part': null,
+        'cls': '全職業',
+        'dmg': null,
+        'df': null,
+        'safe': null,
+        'buy': null,
+        'sell': 0,
+        'noSell': true,
+        'icon': 'assets/icons/items/瞬間移動卷軸.png',
+        'desc': ['傲慢之塔 11F 移動卷軸（測試版免費進場，可保留作收藏）。']
+      },
+      '傲慢之塔移動卷軸(21F)': {
+        'type': '道具',
+        'part': null,
+        'cls': '全職業',
+        'dmg': null,
+        'df': null,
+        'safe': null,
+        'buy': null,
+        'sell': 0,
+        'noSell': true,
+        'icon': 'assets/icons/items/瞬間移動卷軸.png',
+        'desc': ['傲慢之塔 21F 移動卷軸。']
+      },
+      '傲慢之塔移動卷軸(31F)': {
+        'type': '道具',
+        'part': null,
+        'cls': '全職業',
+        'dmg': null,
+        'df': null,
+        'safe': null,
+        'buy': null,
+        'sell': 0,
+        'noSell': true,
+        'icon': 'assets/icons/items/瞬間移動卷軸.png',
+        'desc': ['傲慢之塔 31F 移動卷軸。']
+      },
+      '傲慢之塔移動卷軸(41F)': {
+        'type': '道具',
+        'part': null,
+        'cls': '全職業',
+        'dmg': null,
+        'df': null,
+        'safe': null,
+        'buy': null,
+        'sell': 0,
+        'noSell': true,
+        'icon': 'assets/icons/items/瞬間移動卷軸.png',
+        'desc': ['傲慢之塔 41F 移動卷軸。']
+      },
+      '封印的傲慢之塔傳送符(11F)': {
+        'type': '道具',
+        'part': null,
+        'cls': '全職業',
+        'dmg': null,
+        'df': null,
+        'safe': null,
+        'buy': null,
+        'sell': 0,
+        'noSell': true,
+        'icon': 'assets/icons/items/古代的卷軸.png',
+        'desc': ['封印著傲慢之塔 11F 傳送力的符咒。']
+      }
+    });
+    Object.assign(_0x130463, {
+      '古代守護臂甲': 'armguard_ancguard',
+      '古代法師臂甲': 'armguard_ancmage',
+      '古代神射臂甲': 'armguard_archer',
+      '古代鬥士臂甲': 'armguard_fighter',
+      '臂甲強化卷軸': 'scroll_armguard',
+      '海賊藏寶圖碎片': 'mat_pirate_map',
+      '海賊寶箱': 'pack_pirate_chest',
+      '德雷克的戒指': 'acc_drake_ring',
+      '火靈戒指': 'rng_fire',
+      '藍海賊頭巾': 'col_blue_bandana',
+      '藍海賊皮盔甲': 'col_blue_leather',
+      '藍海賊手套': 'col_blue_gloves',
+      '藍海賊長靴': 'col_blue_boots',
+      '藍海賊斗篷': 'col_blue_cloak',
+      '曼波帽子': 'col_mambo_hat',
+      '曼波外套': 'col_mambo_coat',
+      '傲慢之塔移動卷軸(11F)': 'item_pride_scroll_11',
+      '傲慢之塔移動卷軸(21F)': 'item_pride_scroll_21',
+      '傲慢之塔移動卷軸(31F)': 'item_pride_scroll_31',
+      '傲慢之塔移動卷軸(41F)': 'item_pride_scroll_41',
+      '封印的傲慢之塔傳送符(11F)': 'item_pride_sealed_11'
+    });
+    Object.assign(_0x4ac22b, {
+      '狂野之毒': { 'lv': 43, 'hp': 540, 'ac': -13, 'exp': 2578, 'el': '風', 'drops': ['紅寶石', '皮革', '海賊藏寶圖碎片'], 'img': 'assets/anim/狂野之毒/idle_0.png' },
+      '狂野毒牙': { 'lv': 43, 'hp': 540, 'ac': -32, 'exp': 2578, 'el': '地', 'drops': ['綠寶石', '皮革', '海賊藏寶圖碎片'], 'img': 'assets/anim/狂野毒牙/idle_0.png' },
+      '狂野之魔': { 'lv': 44, 'hp': 570, 'ac': -41, 'exp': 2846, 'el': '風', 'drops': ['鑽石', '皮革', '海賊藏寶圖碎片'], 'img': 'assets/anim/狂野之魔/idle_0.png' },
+      '狂暴蜥蜴人': { 'lv': 45, 'hp': 570, 'ac': -26, 'exp': 2976, 'el': '風', 'drops': ['綠寶石', '海賊藏寶圖碎片'], 'img': 'assets/anim/狂暴蜥蜴人/idle_0.png' },
+      '藍尾蜥蜴': { 'lv': 45, 'hp': 620, 'ac': -51, 'exp': 3260, 'el': '水', 'drops': ['藍寶石', '海賊藏寶圖碎片'], 'img': 'assets/anim/藍尾蜥蜴/idle_0.png' },
+      '高等蜥蜴人': { 'lv': 46, 'hp': 510, 'ac': -41, 'exp': 2782, 'el': '水', 'drops': ['藍寶石', '品質藍寶石', '海賊藏寶圖碎片'], 'img': 'assets/anim/高等蜥蜴人/idle_0.png' },
+      '奇異鸚鵡': { 'lv': 47, 'hp': 700, 'ac': -58, 'exp': 3976, 'el': '風', 'drops': ['綠寶石', '品質綠寶石', '海賊藏寶圖碎片'], 'img': 'assets/anim/奇異鸚鵡/idle_0.png' },
+      '海賊狂暴蜥蜴人': { 'lv': 47, 'hp': 630, 'ac': -31, 'exp': 3724, 'el': '風', 'drops': ['綠寶石', '海賊藏寶圖碎片'], 'img': 'assets/anim/狂暴蜥蜴人/idle_0.png' },
+      '海賊高等蜥蜴人': { 'lv': 49, 'hp': 570, 'ac': -49, 'exp': 3621, 'el': '水', 'drops': ['藍寶石', '品質藍寶石', '海賊藏寶圖碎片'], 'img': 'assets/anim/高等蜥蜴人/idle_0.png' },
+      '重裝蜥蜴人': { 'lv': 50, 'hp': 660, 'ac': -46, 'exp': 3983, 'el': '風', 'drops': ['鑽石', '品質鑽石', '海賊藏寶圖碎片'], 'img': 'assets/anim/重裝蜥蜴人/idle_0.png' },
+      '海賊骷髏': { 'lv': 51, 'hp': 610, 'ac': -50, 'exp': 3887, 'el': '地', 'drops': ['綠寶石', '品質綠寶石', '海賊藏寶圖碎片'], 'img': 'assets/anim/海賊骷髏/idle_0.png' },
+      '海賊骷髏士兵': { 'lv': 52, 'hp': 670, 'ac': -48, 'exp': 4393, 'el': '地', 'drops': ['藍寶石', '品質藍寶石', '海賊藏寶圖碎片'], 'img': 'assets/anim/海賊骷髏士兵/idle_0.png' },
+      '海賊骷髏刀手': { 'lv': 53, 'hp': 530, 'ac': -44, 'exp': 2987, 'el': '地', 'drops': ['綠寶石', '品質綠寶石', '對武器施法的卷軸', '海賊藏寶圖碎片'], 'img': 'assets/anim/海賊骷髏刀手/idle_0.png' },
+      '海賊骷髏首領': { 'lv': 54, 'hp': 440, 'ac': -43, 'exp': 2594, 'el': '地', 'drops': ['鑽石', '品質鑽石', '對盔甲施法的卷軸', '海賊藏寶圖碎片'], 'img': 'assets/anim/海賊骷髏首領/idle_0.png' },
+      '德雷克': { 'lv': 56, 'hp': 2200, 'ac': -53, 'exp': 13989, 'el': '地', 'drops': ['鑽石', '綠寶石', '紅寶石', '藍寶石', '品質鑽石', '品質綠寶石', '品質紅寶石', '品質藍寶石', '高品質鑽石', '高品質綠寶石', '高品質紅寶石', '高品質藍寶石', '★魔法書(魔法屏障)', '★魔法書(靈魂昇華)', '★精靈水晶(屬性之火)', '海賊藏寶圖碎片', '德雷克的戒指'], 'img': 'assets/anim/德雷克/idle_0.png' },
+      '幼龍': { 'lv': 60, 'hp': 1900, 'ac': -90, 'exp': 37000, 'el': '', 'drops': ['鑽石', '紅寶石', '藍寶石', '綠寶石', '品質鑽石', '品質紅寶石', '品質藍寶石', '品質綠寶石', '高品質鑽石', '高品質紅寶石', '高品質藍寶石', '高品質綠寶石', '對盔甲施法的卷軸', '古代法師臂甲'], 'img': 'assets/anim/幼龍/idle_0.png' },
+      '火焰之靈魂(紅)': { 'lv': 60, 'hp': 1900, 'ac': -90, 'exp': 37000, 'el': '地', 'drops': ['對盔甲施法的卷軸'], 'img': 'assets/anim/火焰之靈魂(紅)/idle_0.png' },
+      '火焰之靈魂(藍)': { 'lv': 60, 'hp': 1900, 'ac': -90, 'exp': 37000, 'el': '', 'drops': [], 'img': 'assets/anim/火焰之靈魂(藍)/idle_0.png' },
+      '恐怖的鋼鐵高崙': { 'lv': 60, 'hp': 1900, 'ac': -90, 'exp': 37000, 'el': '', 'drops': ['對飾品施法的卷軸', '力量手套', '金屬塊', '粗糙的米索莉塊', '黑暗精靈水晶(暗影之牙)'], 'img': 'assets/anim/恐怖的鋼鐵高崙/idle_0.png' },
+      '火焰之魔法師': { 'lv': 60, 'hp': 1900, 'ac': -90, 'exp': 37000, 'el': '火', 'drops': ['力量項鍊', '變形控制戒指', '★召喚控制戒指', '對武器施法的卷軸', '對盔甲施法的卷軸', '黑暗精靈水晶(會心一擊)', '長者戒指', '長老項鍊', '炎魔之心', '炎魔之劍', '炎魔之爪'], 'img': 'assets/anim/火焰之魔法師/idle_0.png' },
+      '骨龍': { 'lv': 60, 'hp': 1900, 'ac': -90, 'exp': 37000, 'el': '', 'drops': ['對飾品施法的卷軸', '★召喚控制戒指', '鑽石', '紅寶石', '藍寶石', '綠寶石', '品質鑽石', '品質紅寶石', '品質藍寶石', '品質綠寶石', '高品質鑽石', '高品質紅寶石', '高品質藍寶石', '高品質綠寶石', '黑暗精靈水晶(會心一擊)', '對武器施法的卷軸', '對盔甲施法的卷軸', '古代守護臂甲'], 'img': 'assets/anim/骨龍/idle_0.png' }
+    });
+    (() => {
+      const _pzBg = 'assets/background/area/talking_island_port.jpg',
+        _dgBg = 'assets/background/area/eva_kingdom.jpg',
+        _p9Bg = (_0x1c3f3c.find(_z => _z.id === 'pride_f9') || {}).bg || 'assets/background/area/zone_06.jpg',
+        _newZones = [
+          { 'id': 'pirate_island', 'name': '海賊島', 'cat': 'wild', 'recLv': 45, 'mobs': ['狂野之毒', '狂野毒牙', '狂野之魔', '狂暴蜥蜴人', '藍尾蜥蜴', '高等蜥蜴人', '奇異鸚鵡'], 'mobW': null, 'bg': _pzBg, 'acReq': -60, 'players': 0 },
+          { 'id': 'pirate_dg1', 'name': '海賊島地監1樓', 'cat': 'dungeon', 'recLv': 48, 'mobs': ['海賊狂暴蜥蜴人', '海賊高等蜥蜴人'], 'mobW': null, 'bg': _dgBg, 'acReq': -64, 'players': 0 },
+          { 'id': 'pirate_dg2', 'name': '海賊島地監2樓', 'cat': 'dungeon', 'recLv': 50, 'mobs': ['海賊狂暴蜥蜴人', '海賊高等蜥蜴人', '重裝蜥蜴人', '海賊骷髏', '海賊骷髏士兵'], 'mobW': null, 'bg': _dgBg, 'acReq': -66, 'players': 0 },
+          { 'id': 'pirate_dg3', 'name': '海賊島地監3樓', 'cat': 'dungeon', 'recLv': 53, 'mobs': ['海賊骷髏', '海賊骷髏士兵', '海賊骷髏刀手', '海賊骷髏首領', '德雷克'], 'mobW': { '德雷克': 0.2 }, 'bg': _dgBg, 'acReq': -68, 'players': 0 },
+          { 'id': 'pride_f41', 'name': '傲慢之塔41樓', 'cat': 'dungeon', 'recLv': 58, 'mobs': ['幼龍', '火焰之靈魂(紅)', '火焰之靈魂(藍)'], 'mobW': null, 'bg': _p9Bg, 'acReq': -85, 'players': 0 },
+          { 'id': 'pride_f42', 'name': '傲慢之塔42樓', 'cat': 'dungeon', 'recLv': 58, 'mobs': ['恐怖的鋼鐵高崙', '火焰之靈魂(紅)', '火焰之靈魂(藍)'], 'mobW': null, 'bg': _p9Bg, 'acReq': -85, 'players': 0 },
+          { 'id': 'pride_f43', 'name': '傲慢之塔43樓', 'cat': 'dungeon', 'recLv': 58, 'mobs': ['幼龍', '火焰之靈魂(紅)', '火焰之靈魂(藍)'], 'mobW': null, 'bg': _p9Bg, 'acReq': -85, 'players': 0 },
+          { 'id': 'pride_f44', 'name': '傲慢之塔44樓', 'cat': 'dungeon', 'recLv': 59, 'mobs': ['幼龍', '火焰之靈魂(紅)', '火焰之靈魂(藍)'], 'mobW': null, 'bg': _p9Bg, 'acReq': -85, 'players': 0 },
+          { 'id': 'pride_f45', 'name': '傲慢之塔45樓', 'cat': 'dungeon', 'recLv': 59, 'mobs': ['幼龍', '火焰之靈魂(紅)', '火焰之靈魂(藍)'], 'mobW': null, 'bg': _p9Bg, 'acReq': -85, 'players': 0 },
+          { 'id': 'pride_f46', 'name': '傲慢之塔46樓', 'cat': 'dungeon', 'recLv': 59, 'mobs': ['幼龍', '火焰之靈魂(紅)', '火焰之靈魂(藍)'], 'mobW': null, 'bg': _p9Bg, 'acReq': -85, 'players': 0 },
+          { 'id': 'pride_f47', 'name': '傲慢之塔47樓', 'cat': 'dungeon', 'recLv': 60, 'mobs': ['幼龍', '火焰之魔法師', '骨龍'], 'mobW': null, 'bg': _p9Bg, 'acReq': -85, 'players': 0 },
+          { 'id': 'pride_f48', 'name': '傲慢之塔48樓', 'cat': 'dungeon', 'recLv': 60, 'mobs': ['幼龍', '火焰之魔法師', '骨龍'], 'mobW': null, 'bg': _p9Bg, 'acReq': -85, 'players': 0 },
+          { 'id': 'pride_f49', 'name': '傲慢之塔49樓', 'cat': 'dungeon', 'recLv': 60, 'mobs': ['幼龍', '火焰之魔法師', '骨龍'], 'mobW': null, 'bg': _p9Bg, 'acReq': -85, 'players': 0 }
+        ];
+      for (const _nz of _newZones) !_0x1c3f3c.some(_z => _z.id === _nz.id) && _0x1c3f3c.push(_nz);
+    })();
+    const _0x323fa9 = new Set(Object.keys(_0xfec817));
     for (const _0x2ff0e2 of Object.values(_0x4ac22b)) {
       _0x2ff0e2.drops && _0x2ff0e2.drops.some(_0x16f443 => _0xfec817[_0x16f443]) && (_0x2ff0e2.drops = [...new Set(_0x2ff0e2.drops.flatMap(_0x3509cb => _0xfec817[_0x3509cb] || [_0x3509cb]))]);
     }
@@ -15984,7 +16337,7 @@
         '防具': '對盔甲施法的卷軸',
         '飾品': '對飾品施法的卷軸'
       },
-      _0x3df21a = (_0x323532, _0x521232) => _0x521232 ? "祝福的 " + _0x3c50e2[_0x323532] : _0x3c50e2[_0x323532],
+      _0x3df21a = (_0x323532, _0x521232, _0x4f91a2) => _0x5a3c71(_0x4f91a2) ? "臂甲強化卷軸" : _0x521232 ? "祝福的 " + _0x3c50e2[_0x323532] : _0x3c50e2[_0x323532],
       _0x4c8cb2 = (_0x531fce, _0x25decc) => _0x531fce === '飾品' || _0x25decc <= 2 ? _0x48984f(3) : _0x25decc <= 5 ? _0x48984f(2) : 1,
       _0x56a2e2 = {
         'wpn': {
@@ -16001,6 +16354,11 @@
       const _0x33a7a3 = _0x213e7d(_0x5685c9);
       if (!_0x33a7a3) return null;
       const _0x55c2a1 = Math.max(0, Math.floor(Number(_0x3f06ff) || 0));
+      if (_0x5a3c71(_0x5685c9)) {
+        if (_0x4b6ddc || _0x55c2a1 >= 9) return null;
+        const _0x4b3f0b = [0.5, 0.45, 0.4, 0.35, 0.3, 0.25, 0.2, 0.15, 0.1][_0x55c2a1];
+        return typeof _0x4b3f0b === 'number' ? [_0x4b3f0b, 1 - _0x4b3f0b] : null;
+      }
       if (_0x1e7c27(_0x5685c9)) {
         if (_0x55c2a1 >= 4) return null;
         const _0x1a76e1 = [0.5, 0.4, 0.3, 0.2][_0x55c2a1];
@@ -16103,7 +16461,14 @@
             if (!_0x4af17d) continue;
             const _0x5d4d4f = _0x213e7d(_0x4af17d.n) || {},
               _0x3f6a0f = _0x4af17d.en || 0;
-            if (_0x5d4d4f.type === '武器') _0x548515('傷害', _0x3f6a0f), _0x548515('命中', _0x3f6a0f);else (+_0x5d4d4f.df > 0 || _0x3f6a0f) && (_0x3412c7 += (+_0x5d4d4f.df || 0) + (_0x5d4d4f.type !== '防具' && _0x5d4d4f.type !== '飾品' || !_0x65c798(_0x4af17d.n) ? 0 : _0x3f6a0f));
+            if (_0x5d4d4f.type === '武器') _0x548515('傷害', _0x3f6a0f), _0x548515('命中', _0x3f6a0f);else if (_0x5a3c71(_0x4af17d.n)) {
+              const _0x51a0t = _0x3f6a0f >= 9 ? 3 : _0x3f6a0f >= 7 ? 2 : _0x3f6a0f >= 5 ? 1 : 0,
+                _0x51acn = _0x5671d6(_0x4af17d.n);
+              _0x3412c7 += (+_0x5d4d4f.df || 0) + _0x51a0t * 2;
+              if (_0x51a0t > 0) {
+                if (_0x51acn === '古代守護臂甲') _0x548515('傷害減免', _0x51a0t);else if (_0x51acn === '古代法師臂甲') _0x548515('魔法傷害', _0x51a0t), _0x548515('魔法命中', _0x51a0t);else if (_0x51acn === '古代神射臂甲') _0x548515('遠距離傷害', _0x51a0t), _0x548515('遠距離命中', _0x51a0t);else if (_0x51acn === '古代鬥士臂甲') _0x548515('近距離傷害', _0x51a0t), _0x548515('近距離命中', _0x51a0t);
+              }
+            } else (+_0x5d4d4f.df > 0 || _0x3f6a0f) && (_0x3412c7 += (+_0x5d4d4f.df || 0) + (_0x5d4d4f.type !== '防具' && _0x5d4d4f.type !== '飾品' || !_0x65c798(_0x4af17d.n) ? 0 : _0x3f6a0f));
             for (const [_0x18fbc9, _0x1cbce0] of Object.entries(_0x5d4d4f.bon || {})) {
               _0x548515(_0x18fbc9, _0x1cbce0);
             }
@@ -16170,7 +16535,7 @@
       _0x31f33c.ranged = !!_0x195208 && _0x17ee6a(_0x195208.n), _0x31f33c.dice = _0x195208 ? _0x2b651b(_0x195208.n) : [2, 2];
       const _0x66b125 = (_0x38ade5.傷害 || 0) + (_0x38ade5.額外傷害 || 0) + (_0x359b14.dmg || 0),
         _0x31537e = (_0x38ade5.命中 || 0) + (_0x38ade5.額外命中 || 0) + (_0x359b14.hit || 0);
-      _0x31f33c.meleeDmg = _0x11656b[0] + (_0x31f33c.ranged ? 0 : _0x66b125) + (_0x359b14.meleeDmg || 0), _0x31f33c.meleeHit = _0x11656b[1] + (_0x31f33c.ranged ? 0 : _0x31537e) + (_0x38ade5.近距離命中 || 0) + (_0x359b14.meleeHit || 0), _0x31f33c.rangedDmg = _0x3c4462[0] + (_0x31f33c.ranged ? _0x66b125 : 0) + (_0x359b14.rangedDmg || 0), _0x31f33c.rangedHit = _0x3c4462[1] + (_0x31f33c.ranged ? _0x31537e : 0) + (_0x38ade5.遠距離命中 || 0) + (_0x359b14.rangedHit || 0), _0x31f33c.meleeHit += 4 + (_0x417d4b.mh || 0), _0x31f33c.meleeCrit = _0x11656b[2] + (_0x417d4b.crit || 0), _0x31f33c.rangedCrit = _0x3c4462[4], _0x31f33c.aspd = +_0x359b14.aspd.toFixed(2), _0x31f33c.magicDmg = _0x5ecdf7[0] + (_0x38ade5.魔法傷害 || 0) + (_0x359b14.magicDmg || 0), _0x31f33c.magicHit = _0x5ecdf7[1], _0x31f33c.sp = _0x5ecdf7[2] + (_0x38ade5.額外魔法點數 || 0), _0x31f33c.mpReduce = _0x5ecdf7[3], _0x31f33c.magicCrit = _0x5ecdf7[4], _0x31f33c.hpRegen = 12 + _0x221cf5("CON", _0x165ba8.con)[0] + (_0x38ade5.HP恢復 || 0), _0x31f33c.pveDmg = 5, _0x31f33c.pveDr = 4, _0x31f33c.mpRegen = _0x221cf5("WIS", _0x165ba8.wis)[0] + (_0x38ade5.MP恢復 || 0) + (_0x359b14.mpr || 0);
+      _0x31f33c.meleeDmg = _0x11656b[0] + (_0x31f33c.ranged ? 0 : _0x66b125) + (_0x38ade5.近距離傷害 || 0) + (_0x359b14.meleeDmg || 0), _0x31f33c.meleeHit = _0x11656b[1] + (_0x31f33c.ranged ? 0 : _0x31537e) + (_0x38ade5.近距離命中 || 0) + (_0x359b14.meleeHit || 0), _0x31f33c.rangedDmg = _0x3c4462[0] + (_0x31f33c.ranged ? _0x66b125 : 0) + (_0x38ade5.遠距離傷害 || 0) + (_0x359b14.rangedDmg || 0), _0x31f33c.rangedHit = _0x3c4462[1] + (_0x31f33c.ranged ? _0x31537e : 0) + (_0x38ade5.遠距離命中 || 0) + (_0x359b14.rangedHit || 0), _0x31f33c.meleeHit += 4 + (_0x417d4b.mh || 0), _0x31f33c.meleeCrit = _0x11656b[2] + (_0x417d4b.crit || 0), _0x31f33c.rangedCrit = _0x3c4462[4], _0x31f33c.aspd = +_0x359b14.aspd.toFixed(2), _0x31f33c.magicDmg = _0x5ecdf7[0] + (_0x38ade5.魔法傷害 || 0) + (_0x359b14.magicDmg || 0), _0x31f33c.magicHit = _0x5ecdf7[1] + (_0x38ade5.魔法命中 || 0), _0x31f33c.sp = _0x5ecdf7[2] + (_0x38ade5.額外魔法點數 || 0), _0x31f33c.mpReduce = _0x5ecdf7[3], _0x31f33c.magicCrit = _0x5ecdf7[4], _0x31f33c.hpRegen = 12 + _0x221cf5("CON", _0x165ba8.con)[0] + (_0x38ade5.HP恢復 || 0), _0x31f33c.pveDmg = 5, _0x31f33c.pveDr = 4, _0x31f33c.mpRegen = _0x221cf5("WIS", _0x165ba8.wis)[0] + (_0x38ade5.MP恢復 || 0) + (_0x359b14.mpr || 0);
       const _0x510801 = _0x13bcbc(_0x31f33c),
         _0x5f3868 = _0x1dafd1(_0x31f33c);
       _0x52acc8(_0x31f33c), _0x31f33c.extraDmg = _0x510801.dmg + _0x5f3868.xdmg, _0x31f33c.meleeCrit += _0x510801.mc || 0, _0x31f33c.extraHit = _0x510801.hit + _0x5f3868.xhit, _0x31f33c.meleeDmg += _0x5f3868.md, _0x31f33c.meleeHit += _0x5f3868.mh, _0x31f33c.rangedDmg += _0x5f3868.rd, _0x31f33c.rangedHit += _0x5f3868.rh, _0x31f33c.meleeDmg += _0x510801.md, _0x31f33c.meleeHit += _0x510801.mh, _0x31f33c.rangedDmg += _0x510801.rd, _0x31f33c.rangedHit += _0x510801.rh, _0x31f33c.magicDmg += _0x5f3868.mg, _0x31f33c.sp += _0x5f3868.sp, _0x31f33c.mpRegen += _0x5f3868.mpr, _0x31f33c.ac -= _0x5f3868.ac, _0x31f33c.mr += _0x5f3868.mr, _0x31f33c.er += _0x5f3868.er;
@@ -16228,7 +16593,7 @@
           }
         })), _0x232b7a;
       }(_0x31f33c);
-      _0x31f33c.extraDmg += _0x4fbc55.xdmg, _0x31f33c.extraHit += _0x4fbc55.xhit, _0x31f33c.sp += _0x4fbc55.sp, _0x31f33c.ac -= _0x4fbc55.ac, _0x31f33c.mr += _0x4fbc55.mr, _0x31f33c.magicDmg += _0x4fbc55.mg, _0x31f33c.er += _0x4fbc55.er, _0x31f33c.dr = _0x4fbc55.dr, _0x31f33c.meleeDmg += _0x4fbc55.md, _0x31f33c.meleeHit += _0x4fbc55.mh, _0x31f33c.rangedDmg += _0x4fbc55.rd, _0x31f33c.rangedHit += _0x4fbc55.rh, _0x31f33c.maxHp += _0x4fbc55.hp, _0x31f33c.maxMp += _0x4fbc55.mp, _0x31f33c.mpRegen += _0x4fbc55.mpr, _0x31f33c.extraDmg += _0x2f6d91.xdmg || 0, _0x31f33c.extraHit += _0x2f6d91.xhit || 0, _0x31f33c.meleeDmg += _0x2f6d91.md || 0, _0x31f33c.meleeHit += _0x2f6d91.mh || 0, _0x31f33c.rangedDmg += _0x2f6d91.rd || 0, _0x31f33c.rangedHit += _0x2f6d91.rh || 0, _0x31f33c.magicDmg += _0x2f6d91.mgd || 0, _0x31f33c.maxHp += _0x2f6d91.hp || 0, _0x31f33c.maxMp += _0x2f6d91.mp || 0, _0x31f33c.mpRegen += _0x2f6d91.mpr || 0, _0x31f33c.hpRegen += _0x2f6d91.hpRegen || 0, _0x31f33c.ac += _0x2f6d91.ac || 0, _0x31f33c.er += _0x2f6d91.er || 0, _0x31f33c.dr += _0x2f6d91.dr || 0;
+      _0x31f33c.extraDmg += _0x4fbc55.xdmg, _0x31f33c.extraHit += _0x4fbc55.xhit, _0x31f33c.sp += _0x4fbc55.sp, _0x31f33c.ac -= _0x4fbc55.ac, _0x31f33c.mr += _0x4fbc55.mr, _0x31f33c.magicDmg += _0x4fbc55.mg, _0x31f33c.er += _0x4fbc55.er, _0x31f33c.dr = (_0x38ade5.傷害減免 || 0) + _0x4fbc55.dr, _0x31f33c.meleeDmg += _0x4fbc55.md, _0x31f33c.meleeHit += _0x4fbc55.mh, _0x31f33c.rangedDmg += _0x4fbc55.rd, _0x31f33c.rangedHit += _0x4fbc55.rh, _0x31f33c.maxHp += _0x4fbc55.hp, _0x31f33c.maxMp += _0x4fbc55.mp, _0x31f33c.mpRegen += _0x4fbc55.mpr, _0x31f33c.extraDmg += _0x2f6d91.xdmg || 0, _0x31f33c.extraHit += _0x2f6d91.xhit || 0, _0x31f33c.meleeDmg += _0x2f6d91.md || 0, _0x31f33c.meleeHit += _0x2f6d91.mh || 0, _0x31f33c.rangedDmg += _0x2f6d91.rd || 0, _0x31f33c.rangedHit += _0x2f6d91.rh || 0, _0x31f33c.magicDmg += _0x2f6d91.mgd || 0, _0x31f33c.maxHp += _0x2f6d91.hp || 0, _0x31f33c.maxMp += _0x2f6d91.mp || 0, _0x31f33c.mpRegen += _0x2f6d91.mpr || 0, _0x31f33c.hpRegen += _0x2f6d91.hpRegen || 0, _0x31f33c.ac += _0x2f6d91.ac || 0, _0x31f33c.er += _0x2f6d91.er || 0, _0x31f33c.dr += _0x2f6d91.dr || 0;
       (_0x31f33c.tgz || 0) > _0x99b6df() && (_0x31f33c.meleeCrit += _0x31f33c.tgzC || 20, _0x31f33c.meleeDmg += _0x31f33c.tgzD || 20);
       _0x31f33c.meleeCrit += _0x2f6d91.critM || 0, _0x31f33c.rangedCrit += (_0x2f6d91.critR || 0) + (_0x31f33c.eq && _0x31f33c.eq.wpn && _0x5671d6(_0x31f33c.eq.wpn.n) === "沙哈之弓" ? [0, 1, 3, 5][Math.max(0, Math.min(3, (_0x31f33c.eq.wpn.en || 0) - 6))] : 0), _0x31f33c.potBoost += _0x2f6d91.potion || 0, _0x31f33c.dollExp = _0x2f6d91.exp || 0, _0x31f33c.dollPhys = _0x2f6d91.physPct || 0, _0x31f33c.magicCrit += _0x2f6d91.mcrit || 0, _0x31f33c.res = {
         'resFire': _0x4fbc55.resFire,
@@ -16248,9 +16613,12 @@
             '紅騎士盾牌': 10
           };
         _0x31f33c.neutRed = 0;
+        const _bpItems = ['藍海賊頭巾', '藍海賊皮盔甲', '藍海賊手套', '藍海賊長靴', '藍海賊斗篷'],
+          _eqNames = new Set();
         for (const _0x3c1f5b of Object.values(_0x31f33c.eq || {})) {
           if (!_0x3c1f5b) continue;
           const _0x123da4 = _0x5671d6(_0x3c1f5b.n);
+          _eqNames.add(_0x123da4);
           _0x468c84[_0x123da4] && (_0x31f33c.res[_0x468c84[_0x123da4]] = (_0x31f33c.res[_0x468c84[_0x123da4]] || 0) + 20);
           {
             const _0x5cf893 = {
@@ -16258,11 +16626,19 @@
               '水屬性斗篷': "resWater",
               '風屬性斗篷': "resWind",
               '地屬性斗篷': "resEarth",
-              '哈維戒指': "resWind"
+              '哈維戒指': "resWind",
+              '火靈戒指': "resFire"
             };
             _0x5cf893[_0x123da4] && (_0x31f33c.res[_0x5cf893[_0x123da4]] = (_0x31f33c.res[_0x5cf893[_0x123da4]] || 0) + 10);
           }
+          if (_0x123da4 === '古代鬥士臂甲') {
+            for (const _ek of ['resFire', 'resWater', 'resWind', 'resEarth']) _0x31f33c.res[_ek] = (_0x31f33c.res[_ek] || 0) + 5;
+          }
           _0x3f2a76[_0x123da4] && (_0x31f33c.neutRed += _0x3f2a76[_0x123da4]);
+        }
+        if (_bpItems.every(_bn => _eqNames.has(_bn))) {
+          _0x31f33c.ac -= 3;
+          _0x31f33c.maxHp += 30;
         }
       }
       if ((_0x31f33c.buffs.sk_屬性防禦 || 0) > _0x99b6df()) for (const _0x388621 in _0x31f33c.res) {
@@ -16727,7 +17103,7 @@
         'clsName': _0x818067[_0x218ffb.cls].n,
         'portrait': _0x4cc230(_0x218ffb),
         'prideUnsealed': 20,
-        'prideMaxTier': _0x25221e(0) ? 31 : 0,
+        'prideMaxTier': _0x25221e(0) ? 41 : 0,
         'dollId': (_0xe40c6e(_0x218ffb) || {}).id || '',
         'canRefine': _0x218ffb.cls === 'dark' && _0x218ffb.skills.includes("sk_提煉魔石"),
         'acLoose': _0x2a1943(_0x218ffb.cls),
@@ -16783,7 +17159,7 @@
           'n': (_0x218ffb.stunKind || '昏迷') + "（無法行動，剩 " + Math.ceil((_0x218ffb.stunUntil - _0x99b6df()) / 1000) + " 秒）",
           'icon': _0x52ffca("衝擊之暈")
         }] : []).concat((_0x218ffb.tgz || 0) > _0x99b6df() ? [{
-          'n': '天公仔（近距離爆擊率\x20+' + (_0x218ffb.tgzC || 20) + "、近距離傷害 +" + (_0x218ffb.tgzD || 20) + '）',
+          'n': '寒霜（近距離爆擊率\x20+' + (_0x218ffb.tgzC || 20) + "、近距離傷害 +" + (_0x218ffb.tgzD || 20) + '）',
           'icon': _0x56593b('雷雨之劍')
         }] : []).concat(_0x5df5ad(_0x218ffb)),
         'str': _0x2fa09f.str,
@@ -16796,7 +17172,7 @@
         'bonusInit': _0x218ffb.bonusInit || 0,
         'bonus': _0x218ffb.bonus || 0,
         'panaceaUsed': Object.values(_0x218ffb.pana || {}).reduce((_0x310b8f, _0x600e2a) => _0x310b8f + _0x600e2a, 0),
-        'panaceaCap': '無上限',
+        'panaceaCap': 20 + (((_0x218ffb.mastery || {}).m_panacea || {}).lv || 0),
         'elfEle': _0x218ffb.elfEle || null,
         'extraDmg': _0x218ffb.extraDmg,
         'extraHit': _0x218ffb.extraHit,
@@ -16903,7 +17279,7 @@
           'anc': _0x301340.an || '',
           'attr': _0x301340.at || '',
           'cat': _0x19cb68.type === '武器' ? "wpn" : _0x19cb68.type === '防具' ? "arm" : _0x19cb68.type === '飾品' ? "equip" : "item",
-          'usable': _0x2665cc(_0x301340.n) > 0 || !!_0x5addde[_0x301340.n] || /^(candle|panacea_)/.test(_0x247856(_0x301340.n)) || _0x301340.n === '變形卷軸' || _0x301340.n === '哨子' || _0x301340.n === '月卡' || _0x301340.n === "月卡禮包" || _0x301340.n === "安特的樹枝" || !!_0xf8a0e9[_0x301340.n],
+          'usable': _0x2665cc(_0x301340.n) > 0 || !!_0x5addde[_0x301340.n] || /^(candle|panacea_)/.test(_0x247856(_0x301340.n)) || _0x301340.n === '變形卷軸' || _0x301340.n === '哨子' || _0x301340.n === '月卡' || _0x301340.n === "月卡禮包" || _0x301340.n === "安特的樹枝" || _0x301340.n === '海賊寶箱' || !!_0xf8a0e9[_0x301340.n],
           'equippable': !!_0x27fd7a,
           'enhanceable': !!_0x27fd7a && _0x65c798(_0x301340.n),
           'safe': +_0x19cb68.safe || 0,
@@ -17528,7 +17904,7 @@
         'idx': _0x3e6e95 - 1,
         'dmg': 0,
         'miss': true,
-        'evade': "⚡天公仔!",
+        'evade': "⚡寒霜!",
         'src': "dodge",
         'icon': _0x56593b("雷雨之劍")
       }), _0x5bfd98("燃燒特效", null)), _0x3e6e95 = 0);
@@ -17744,8 +18120,9 @@
         }, _0x4b65e8(_0x413403));
       if (_0x413403.lock) return _0x2cd23c('「' + _0x52136d(_0x413403) + "」已上鎖，請先解鎖再強化");
       if (!_0x65c798(_0x44bf99.n)) return _0x2cd23c('這件裝備無法強化');
-      if (!_0x2df0b5(_0x44bf99.n, _0x44bf99.en, _0x41fa29)) return _0x2cd23c("已達強化上限 +" + (_0x1e7c27(_0x44bf99.n) ? 4 : 100));
-      const _0x3a4130 = _0x3df21a(_0x9cc1a1.type, _0x41fa29);
+      if (_0x41fa29 && _0x5a3c71(_0x44bf99.n)) return _0x2cd23c("古代臂甲只能用「臂甲強化卷軸」強化");
+      if (!_0x2df0b5(_0x44bf99.n, _0x44bf99.en, _0x41fa29)) return _0x2cd23c("已達強化上限 +" + (_0x5a3c71(_0x44bf99.n) ? 9 : _0x1e7c27(_0x44bf99.n) ? 4 : 100));
+      const _0x3a4130 = _0x3df21a(_0x9cc1a1.type, _0x41fa29, _0x44bf99.n);
       if (!_0x1a5940(_0x3a4130)) return _0x2cd23c("需要「" + _0x3a4130 + '」');
       function _0x442f5e(_0xfe9baf, _0x22e098) {
         return _0x429043(_0x22e098 - -282, _0xfe9baf);
@@ -18033,7 +18410,7 @@
           const _0x3e24a5 = _0x3d5498 >= 9 ? [6, 15, 15] : _0x3d5498 >= 8 ? [4, 10, 10] : [2, 5, 5];
           _0x493b5c.tgzC = _0x3e24a5[0], _0x493b5c.tgzD = _0x3e24a5[1], _0x493b5c.tgzS = _0x3e24a5[2], _0x493b5c.tgz = _0x99b6df() + _0x3e24a5[2] * 1000, _0x493b5c.cdTgz = _0x99b6df() + 30000;
         }
-        _0x3a5c90(_0x493b5c), _0x3e6e95 = Math.max(0, _0x412d79.indexOf(_0x24231f)) + 1, !_0x39ac12 && _0xbe0b42("⚡ 天公仔發動！近距離爆擊率 +" + _0x493b5c.tgzC + "、近距離傷害 +" + _0x493b5c.tgzD + '（' + _0x493b5c.tgzS + " 秒）");
+        _0x3a5c90(_0x493b5c), _0x3e6e95 = Math.max(0, _0x412d79.indexOf(_0x24231f)) + 1, !_0x39ac12 && _0xbe0b42("⚡ 寒霜發動！近距離爆擊率 +" + _0x493b5c.tgzC + "、近距離傷害 +" + _0x493b5c.tgzD + '（' + _0x493b5c.tgzS + " 秒）");
       }
       let _0x1b4fd4 = _0x36f1c7 + (_0x59bb8b[0] ? _0x59bb8b[0].dmg : 0);
       _0x1e0ecd.dbl && Math.random() < (_0x44bba2 === "惡魔王雙刀" ? [0.15, 0.17, 0.19, 0.21, 0.23][Math.max(0, Math.min(4, _0x3d5498 - 6))] : 0.15) && ((_0x5dee91, _0x49db31) => {
@@ -18405,7 +18782,7 @@
       function _0x13370d(_0x452f23, _0x23c9e8) {
         return _0x56e5ca(_0x23c9e8 - -954, _0x452f23);
       }
-      _0x537b9c && _0x537b9c.text && (_0x558315.push(_0x537b9c), _0x558315.length > 80 && _0x558315.shift(), _0x954f70 && _0x954f70.fire("chat", _0x537b9c));
+      _0x537b9c && (_0x537b9c.text || _0x537b9c.eq) && (_0x558315.push(_0x537b9c), _0x558315.length > 80 && _0x558315.shift(), _0x954f70 && _0x954f70.fire("chat", _0x537b9c));
     }
     window.__mockChat = _0x1ed3c4, window.__mockChatHistory = _0x4fefbe => {
       function _0x59f1f1(_0x71febf, _0x244bba) {
@@ -18477,7 +18854,13 @@
       '殘暴的骷髏斧兵': 2.25,
       '殘暴的食屍鬼': 2.25,
       '殘暴的史巴托': 2.25,
-      '死亡的殭屍王': 2.25
+      '死亡的殭屍王': 2.25,
+      '幼龍': 1.8,
+      '火焰之靈魂(紅)': 1.8,
+      '火焰之靈魂(藍)': 1.8,
+      '恐怖的鋼鐵高崙': 1.8,
+      '火焰之魔法師': 1.8,
+      '骨龍': 1.8
     });
     const _0x430194 = () => Object.assign({}, _0x31f257, _0x5994c9.monAtkMap && typeof _0x5994c9.monAtkMap == "object" ? _0x5994c9.monAtkMap : {}),
       _0x5741b3 = _0x515c1d => {
@@ -18863,6 +19246,39 @@
       _0x4ac22b[_0x14b7ee] && (_0x4ac22b[_0x14b7ee].exp = _0x153f50);
     }
     _0x352846("恐怖夢魘", "魔法書(靈魂昇華)", 0.001);
+    {
+      const _newMobDrops = {
+        '殘暴的骷髏神射手': [['對武器施法的卷軸', 0.8], ['魔法書(迷魅術)', 0.5], ['精靈水晶(暴風神射)', 0.1], ['古代神射臂甲', 0.005]],
+        '殘暴的骷髏鬥士': [['對武器施法的卷軸', 0.8], ['黑暗精靈水晶(雙重破壞)', 0.01], ['古代鬥士臂甲', 0.005]],
+        '小惡魔': [['對武器施法的卷軸', 0.5], ['對盔甲施法的卷軸', 0.5], ['黑色血痕', 0.02], ['惡魔之氣息', 0.07], ['武士刀', 0.8], ['雙手劍', 0.8], ['惡魔盔甲', 0.3], ['抗魔法鏈甲', 0.5], ['火靈戒指', 0.02], ['炎魔之心', 0.5]],
+        '恐怖的地獄犬': [['對武器施法的卷軸', 0.5], ['對盔甲施法的卷軸', 0.5], ['黑色血痕', 0.005], ['炎魔之爪', 0.5]],
+        '恐怖的伊弗利特': [['對武器施法的卷軸', 0.5], ['對盔甲施法的卷軸', 0.5], ['魔法書(流星雨)', 0.001], ['黑色血痕', 0.01], ['對飾品施法的卷軸', 0.1], ['炎魔之劍', 0.5]],
+        '狂野之毒': [['紅寶石', 1], ['皮革', 10], ['海賊藏寶圖碎片', 1.5]],
+        '狂野毒牙': [['綠寶石', 1], ['皮革', 10], ['海賊藏寶圖碎片', 1.5]],
+        '狂野之魔': [['鑽石', 1], ['皮革', 10], ['海賊藏寶圖碎片', 1.6]],
+        '狂暴蜥蜴人': [['綠寶石', 1], ['海賊藏寶圖碎片', 1.8]],
+        '藍尾蜥蜴': [['藍寶石', 1], ['海賊藏寶圖碎片', 1.8]],
+        '高等蜥蜴人': [['藍寶石', 1], ['品質藍寶石', 0.15], ['海賊藏寶圖碎片', 2]],
+        '奇異鸚鵡': [['綠寶石', 1], ['品質綠寶石', 0.15], ['海賊藏寶圖碎片', 2.2]],
+        '海賊狂暴蜥蜴人': [['綠寶石', 1], ['海賊藏寶圖碎片', 2.2]],
+        '海賊高等蜥蜴人': [['藍寶石', 1], ['品質藍寶石', 0.15], ['海賊藏寶圖碎片', 2.5]],
+        '重裝蜥蜴人': [['鑽石', 1], ['品質鑽石', 0.15], ['海賊藏寶圖碎片', 2.6]],
+        '海賊骷髏': [['綠寶石', 1], ['品質綠寶石', 0.2], ['海賊藏寶圖碎片', 2.8]],
+        '海賊骷髏士兵': [['藍寶石', 1], ['品質藍寶石', 0.1], ['海賊藏寶圖碎片', 3]],
+        '海賊骷髏刀手': [['綠寶石', 1], ['品質綠寶石', 0.15], ['對武器施法的卷軸', 0.25], ['海賊藏寶圖碎片', 3]],
+        '海賊骷髏首領': [['鑽石', 1], ['品質鑽石', 0.1], ['對盔甲施法的卷軸', 0.25], ['海賊藏寶圖碎片', 3.2]],
+        '德雷克': [['鑽石', 5], ['紅寶石', 5], ['綠寶石', 5], ['藍寶石', 5], ['品質鑽石', 1], ['品質紅寶石', 2], ['品質藍寶石', 1], ['品質綠寶石', 1], ['高品質鑽石', 1], ['高品質紅寶石', 2], ['高品質藍寶石', 1], ['高品質綠寶石', 1], ['★魔法書(魔法屏障)', 1], ['★魔法書(靈魂昇華)', 1], ['★精靈水晶(屬性之火)', 1], ['海賊藏寶圖碎片', 15], ['德雷克的戒指', 0.02]],
+        '幼龍': [['鑽石', 5], ['紅寶石', 5], ['藍寶石', 5], ['綠寶石', 5], ['品質鑽石', 0.5], ['品質紅寶石', 0.5], ['品質藍寶石', 0.3], ['品質綠寶石', 0.5], ['高品質鑽石', 0.3], ['高品質紅寶石', 0.5], ['高品質藍寶石', 0.5], ['高品質綠寶石', 0.5], ['對盔甲施法的卷軸', 1], ['古代法師臂甲', 0.005]],
+        '火焰之靈魂(紅)': [['對盔甲施法的卷軸', 0.5]],
+        '火焰之靈魂(藍)': [],
+        '恐怖的鋼鐵高崙': [['對飾品施法的卷軸', 0.001], ['力量手套', 0.005], ['金屬塊', 100], ['粗糙的米索莉塊', 20], ['黑暗精靈水晶(暗影之牙)', 0.1]],
+        '火焰之魔法師': [['力量項鍊', 0.01], ['長者戒指', 0.01], ['長老項鍊', 0.01], ['變形控制戒指', 0.01], ['★召喚控制戒指', 0.01], ['對武器施法的卷軸', 0.4], ['對盔甲施法的卷軸', 1], ['黑暗精靈水晶(會心一擊)', 0.5], ['炎魔之心', 0.5], ['炎魔之劍', 0.5], ['炎魔之爪', 0.5]],
+        '骨龍': [['對飾品施法的卷軸', 0.001], ['★召喚控制戒指', 0.01], ['鑽石', 5], ['紅寶石', 5], ['藍寶石', 5], ['綠寶石', 5], ['品質鑽石', 0.8], ['品質紅寶石', 1], ['品質藍寶石', 0.5], ['品質綠寶石', 0.5], ['高品質鑽石', 0.5], ['高品質紅寶石', 0.6], ['高品質藍寶石', 0.8], ['高品質綠寶石', 0.8], ['黑暗精靈水晶(會心一擊)', 0.5], ['對武器施法的卷軸', 0.5], ['對盔甲施法的卷軸', 1], ['古代守護臂甲', 0.005]]
+      };
+      for (const [_mn, _rows] of Object.entries(_newMobDrops)) {
+        for (const [_in, _pct] of _rows) _0x352846(_mn, _in, _pct);
+      }
+    }
     const _0x46e609 = _0xd65454 => _0x5f5b9c[_0xd65454] ||= (() => {
       const _0x73de9b = new Set((_0x44ea26[_0xd65454] || []).map(_0x1e040e => _0x1e040e[0].replace(/^★/, '')));
       function _0x50b752(_0x468b4f, _0x1a4288) {
@@ -20083,8 +20499,9 @@
       }
       const _0x547ee4 = _0x13bcbc(_0x5d2eb1),
         _0x5b8345 = _0x5d2eb1.eff.cha,
-        _0x1fbb7c = 0.6 + (_0x5d2eb1.level - _0x3c8c06.lv) * 0.02 + _0x5b8345 * 0.01 + _0x547ee4.sumHit * 0.01;
-      return _0x38da6e || !_0x3c8c06.pvp && Math.random() > Math.max(0.3, Math.min(0.95, _0x1fbb7c)) ? 0 : Math.max(1, _0x48984f(_0x1f3856.lv) + Math.floor(_0x1f3856.lv / 2) + Math.floor(_0x5b8345 * _0x5d2eb1.level / 60) + _0x547ee4.sumDmg - Math.floor(Math.max(0, -_0x3c8c06.ac) / 4));
+        _0xdrakeBonus = _0x5d2eb1 && _0x5d2eb1.eq && Object.values(_0x5d2eb1.eq).some(_eq => _eq && _0x5671d6(_eq.n) === '德雷克的戒指') ? 1 : 0,
+        _0x1fbb7c = 0.6 + (_0x5d2eb1.level - _0x3c8c06.lv) * 0.02 + _0x5b8345 * 0.01 + (_0x547ee4.sumHit + _0xdrakeBonus) * 0.01;
+      return _0x38da6e || !_0x3c8c06.pvp && Math.random() > Math.max(0.3, Math.min(0.95, _0x1fbb7c)) ? 0 : Math.max(1, _0x48984f(_0x1f3856.lv) + Math.floor(_0x1f3856.lv / 2) + Math.floor(_0x5b8345 * _0x5d2eb1.level / 60) + _0x547ee4.sumDmg + _0xdrakeBonus * 5 - Math.floor(Math.max(0, -_0x3c8c06.ac) / 4));
     }
     const _0x5e4a85 = 43200;
     function _0x3415c6(_0x347da5, _0x117347) {
@@ -21414,29 +21831,59 @@
           'type': "shop",
           'd': "販賣各種日常消耗品與強化卷軸。"
         }, {
-          'id': 'npc_pet',
-          'n': '寵物商人',
-          'title': "寵物商人",
-          'type': "shop",
-          'd': "販賣犬類項圈（每個 5000 金幣）與哨子。背包有項圈就能帶那隻狗，吹哨子叫出或收起。"
-        }, {
           'id': "npc_pandora",
           'n': "潘朵拉",
           'title': '黑市',
           'type': "exchange",
           'd': "可能隨機抽到任何物品。"
         }, {
-          'id': "npc_books",
-          'n': "魔法技能書商人",
-          'title': "技能書商人",
-          'type': "shop",
-          'd': '販賣精靈水晶(魂體轉換)，每本\x20200\x20萬金幣。'
+          'id': "npc_radar",
+          'n': '拉達爾',
+          'title': '製作',
+          'type': "craft",
+          'd': "製作皮革裝備。"
+        }, {
+          'id': "npc_falin",
+          'n': '法林',
+          'title': '製作',
+          'type': "craft",
+          'd': "製作銀釘皮裝備。"
+        }, {
+          'id': "npc_ryan",
+          'n': '萊恩',
+          'title': '製作',
+          'type': "craft",
+          'd': "提供物品製作服務。"
+        }, {
+          'id': "npc_james",
+          'n': '詹姆',
+          'title': '試煉',
+          'type': 'quest',
+          'd': "法師的試煉：收集祭品可換取魔法能量之書。"
+        }, {
+          'id': "npc_gunter",
+          'n': '甘特',
+          'title': '試煉',
+          'type': "quest",
+          'd': '騎士的試煉：收集特定材料可換取專屬裝備。'
         }, {
           'id': "npc_wh",
           'n': "倉庫保管員",
           'title': '倉庫',
           'type': "warehouse",
           'd': "帳號共用倉庫，50 格。"
+        }, {
+          'id': 'npc_pet',
+          'n': '寵物商人',
+          'title': "寵物商人",
+          'type': "shop",
+          'd': "販賣犬類項圈（每個 5000 金幣）與哨子。背包有項圈就能帶那隻狗，吹哨子叫出或收起。"
+        }, {
+          'id': "npc_books",
+          'n': "魔法技能書商人",
+          'title': "技能書商人",
+          'type': "shop",
+          'd': '販賣精靈水晶(魂體轉換)，每本\x20200\x20萬金幣。'
         }, {
           'id': "npc_duel",
           'n': "決鬥管理員",
@@ -21450,23 +21897,11 @@
           'type': 'shop',
           'd': "販賣解除詛咒的卷軸，每張 2000 萬金幣。"
         }, {
-          'id': "npc_james",
-          'n': '詹姆',
-          'title': '試煉',
-          'type': 'quest',
-          'd': "法師的試煉：收集祭品可換取魔法能量之書。"
-        }, {
           'id': 'npc_armguard',
           'n': "臂甲大盤商",
           'title': '製作',
           'type': 'craft',
           'd': "以 5 顆 BOSS結晶加 2000 萬金幣，換取體力臂甲。"
-        }, {
-          'id': "npc_gunter",
-          'n': '甘特',
-          'title': '試煉',
-          'type': "quest",
-          'd': '騎士的試煉：收集特定材料可換取專屬裝備。'
         }, {
           'id': "npc_esti",
           'n': '依詩蒂',
@@ -21475,6 +21910,12 @@
           'd': "依詩蒂低聲訴說著血盟的古老誓言，為你尋找以血為盟的夥伴。"
         }],
         'town_elf': [{
+          'id': "npc_elpin",
+          'n': '埃爾頻',
+          'title': "雜貨商人",
+          'type': "shop",
+          'd': "販售各種日常消耗品。"
+        }, {
           'id': "npc_linda",
           'n': '琳達',
           'title': "妖精魔法傳授者",
@@ -21542,11 +21983,29 @@
           'd': '妖精的\x2030\x20級試煉：帶回受詛咒的精靈書，換取精靈水晶或精靈T恤。'
         }],
         'town_silver_knight': [{
+          'id': "npc_glin",
+          'n': '格林',
+          'title': "雜貨商人",
+          'type': "shop",
+          'd': "販售各種日常消耗品。"
+        }, {
           'id': "npc_molly",
           'n': '茉莉',
           'title': '製作',
           'type': "craft",
           'd': "皮革工匠，製作皮革系列的防具與配件。"
+        }, {
+          'id': "npc_fin",
+          'n': '芬',
+          'title': '製作',
+          'type': "craft",
+          'd': "提供物品製作服務。"
+        }, {
+          'id': "npc_joel",
+          'n': '喬爾',
+          'title': '製作',
+          'type': "craft",
+          'd': "提供物品製作服務。"
         }, {
           'id': 'npc_ricky',
           'n': '瑞奇',
@@ -21561,6 +22020,12 @@
           'd': "特羅斯握劍而立，為你尋找以血為盟的夥伴。"
         }],
         'town_giran': [{
+          'id': 'npc_meyer',
+          'n': '邁爾',
+          'title': "雜貨商人",
+          'type': "shop",
+          'd': "販售各種日常消耗品。"
+        }, {
           'id': 'npc_wono',
           'n': '溫諾',
           'title': "武器商人",
@@ -21578,6 +22043,12 @@
           'title': "布料商人",
           'type': 'shop',
           'd': '販售製作高級服飾所需的進口布料。'
+        }, {
+          'id': "npc_moria",
+          'n': "莫麗雅",
+          'title': '製作',
+          'type': "craft",
+          'd': "只有法師職業來此，可以製作法師專用的道具。"
         }, {
           'id': "npc_hector",
           'n': "海克特",
@@ -21598,6 +22069,12 @@
           'd': "依詩蒂低聲訴說著血盟的古老誓言，為你尋找以血為盟的夥伴。"
         }],
         'town_oren': [{
+          'id': "npc_piwood",
+          'n': "畢伍德",
+          'title': "雜貨商人",
+          'type': "shop",
+          'd': "販售各種日常消耗品。"
+        }, {
           'id': "npc_ibelbin",
           'n': "伊貝爾賓",
           'title': '製作',
@@ -21655,22 +22132,10 @@
           'd': "妖精與騎士的試煉"
         }, {
           'id': 'npc_refine',
-          'n': '天公仔看臉試驗',
+          'n': '阿肥大師',
           'title': "卷軸提煉",
           'type': "refine",
-          'd': "用 對武器施法的卷軸×10 + 對盔甲施法的卷軸×10 提煉，有機會煉成祝福卷軸。"
-        }, {
-          'id': "npc_refine_blood",
-          'n': '天公仔看臉試驗(黑色血痕)',
-          'title': "卷軸提煉",
-          'type': "refine",
-          'd': "用 對武器施法的卷軸×10 + 對盔甲施法的卷軸×10 提煉，5% 機率獲得黑色血痕 1 個。"
-        }, {
-          'id': "npc_refine_breath",
-          'n': "天公仔看臉試驗(氣息)",
-          'title': '卷軸提煉',
-          'type': "refine",
-          'd': "用 對武器施法的卷軸×10 + 對盔甲施法的卷軸×10 提煉，10% 機率隨機獲得氣息 1 個。"
+          'd': "用 對武器施法的卷軸×10 + 對盔甲施法的卷軸×10 提煉祝福卷軸；也可用 對盔甲施法的卷軸×10 提煉「臂甲強化卷軸」。"
         }, {
           'id': 'npc_akeya',
           'n': "阿克婭",
@@ -21678,13 +22143,43 @@
           'type': "pray",
           'd': "為美好的世界獻上祝福！"
         }, {
+          'id': "npc_ringwiz",
+          'n': "猥瑣的流浪者",
+          'title': "煉戒術士",
+          'type': "exchange",
+          'd': "自以為牛逼獨自前往龍之古地監四樓被打成狗的流浪漢"
+        }, {
           'id': 'npc_bamut',
           'n': '巴姆特',
           'title': '製作',
           'type': "craft",
           'd': "以奇美拉之皮製作詛咒的皮革，並打造四屬性斗篷。"
+        }, {
+          'id': "npc_refine_blood",
+          'n': '阿肥大師(黑色血痕)',
+          'title': "卷軸提煉",
+          'type': "refine",
+          'd': "用 對武器施法的卷軸×10 + 對盔甲施法的卷軸×10 提煉，5% 機率獲得黑色血痕 1 個。"
+        }, {
+          'id': "npc_refine_breath",
+          'n': "阿肥大師(氣息)",
+          'title': '卷軸提煉',
+          'type': "refine",
+          'd': "用 對武器施法的卷軸×10 + 對盔甲施法的卷軸×10 提煉，10% 機率隨機獲得氣息 1 個。"
         }],
         'town_gludio': [{
+          'id': "npc_os",
+          'n': '歐斯',
+          'title': '試煉',
+          'type': "quest",
+          'd': "妖精的試煉：收集四大妖魔魔法書可換取專屬頭盔。"
+        }, {
+          'id': "npc_digallatin",
+          'n': '迪嘉勒廷',
+          'title': '50級試煉',
+          'type': "quest",
+          'd': "以炎魔材料兌換職業專屬的 50 級試煉裝備（黑燄之劍／赤焰之弓／赤焰之劍／瑪那水晶球，需等級 50）。"
+        }, {
           'id': 'npc_hammer',
           'n': "神之右手・鐵鎚哥",
           'title': '製作',
@@ -21702,14 +22197,14 @@
           'title': "武器商店",
           'type': "shop",
           'd': '神域鐵匠兄弟的武器庫：所有職業的武器每把\x20100\x20金幣，直接是\x20+10（古代武器等無法強化的為\x20+0）。'
-        }, {
-          'id': "npc_os",
-          'n': '歐斯',
-          'title': '試煉',
-          'type': "quest",
-          'd': "妖精的試煉：收集四大妖魔魔法書可換取專屬頭盔。"
         }],
         'town_heine': [{
+          'id': "npc_bit",
+          'n': '比特',
+          'title': "雜貨商人",
+          'type': "shop",
+          'd': "販售各種日常消耗品。"
+        }, {
           'id': 'npc_lumiel',
           'n': "琉米埃爾",
           'title': '製作',
@@ -21721,8 +22216,38 @@
           'title': '血盟',
           'type': 'pledge',
           'd': "尋找以血為盟的夥伴。"
+        }, {
+          'id': "npc_ispa",
+          'n': '依斯巴',
+          'title': "海音港口",
+          'type': "legend",
+          'd': "亞丁大陸上流傳著一個古老傳說的孤島（遺忘之島／海賊島）。"
+        }, {
+          'id': 'npc_kude',
+          'n': '庫得',
+          'title': "海賊寶藏",
+          'type': "craft",
+          'd': "從海賊島逃回來的老水手，收集海賊藏寶圖碎片。集滿 20 張再付 30 萬金幣，換一個海賊寶箱。"
         }],
         'town_ivory_tower': [{
+          'id': "npc_paro",
+          'n': '帕羅',
+          'title': "雜貨商人",
+          'type': "shop",
+          'd': "販售各種日常消耗品。"
+        }, {
+          'id': 'npc_taras',
+          'n': "塔拉斯",
+          'title': '試煉',
+          'type': "quest",
+          'd': "法師的 30、45 級試煉：收集不死族遺物，換取法師專屬裝備。"
+        }, {
+          'id': "npc_tas",
+          'n': '塔斯',
+          'title': '製作',
+          'type': "craft",
+          'd': "以 3 個純白的萬能藥，製作任一屬性的萬能藥。"
+        }, {
           'id': "npc_bayes",
           'n': "巴耶斯",
           'title': "魔法商人",
@@ -21741,23 +22266,11 @@
           'type': 'bless',
           'd': '用賦予祝福卷軸為身上裝備附加詞綴。'
         }, {
-          'id': "npc_tas",
-          'n': '塔斯',
-          'title': '製作',
-          'type': "craft",
-          'd': "以 3 個純白的萬能藥，製作任一屬性的萬能藥。"
-        }, {
           'id': 'npc_dytite',
           'n': "迪泰特",
           'title': '解除封印',
           'type': "craft",
           'd': '以古代的卷軸解除被遺忘裝備的封印，還原成古老的武器與防具。'
-        }, {
-          'id': 'npc_taras',
-          'n': "塔拉斯",
-          'title': '試煉',
-          'type': "quest",
-          'd': "法師的 30、45 級試煉：收集不死族遺物，換取法師專屬裝備。"
         }]
       },
       _0x5487f3 = ["魔法防禦", '心靈轉換', "世界樹的呼喚", '淨化精神', "火焰武器", "風之神射", '大地防護', "屬性防禦", "單屬性防禦"],
@@ -21794,9 +22307,37 @@
         'npc_pan': [["米索莉金屬板", [["純粹的米索莉塊", 50], ["芮克妮的蛻皮", 1]]], ["奧里哈魯根金屬板", [["奧里哈魯根", 30], ["芮克妮的蛻皮", 1]]], ["潘的角", [['魔法笛子', 1]]]],
         'npc_rekne': [['線', [["潘的鬃毛", 1]]], ["米索莉線", [['線', 1], ["純粹的米索莉塊", 5]]], ["芮克妮的網", [['安特的樹枝', 2]]], ["芮克妮的蛻皮", [["安特的樹皮", 3]]]],
         'npc_molly': [["皮帽子", [["金屬塊", 1], ['皮革', 5]]], ["皮盾牌", [['皮革', 7]]], ["皮涼鞋", [['金屬塊', 2], ['皮革', 6]]], ['皮背心', [['皮革', 10]]], ["高級皮革", [['皮革', 20]]], ["皮頭盔", [["皮帽子", 1], ['頭盔', 1], ["高級皮革", 5], ["金屬塊", 5]]], ['硬皮背心', [["銀釘皮背心", 1], ["高級皮革", 15], ["金屬塊", 15]]], ['皮帶', [["高級皮革", 5], ["金屬塊", 2]]], ["皮盔甲", [["皮背心", 1], ['皮帶', 1]]], ["皮長靴", [["銀釘皮涼鞋", 1], ["高級皮革", 10], ["金屬塊", 10], [_0x378a2a, 300]]]],
-        'npc_brabo': [["覆上米索莉的角", [['潘的角', 2], ['純粹的米索莉塊', 80]]], ["覆上奧里哈魯根的角", [['潘的角', 4], ["奧里哈魯根", 80], ["紅寶石", 3]]], ['短劍的劍身', [['精靈羽翼', 1], ["純粹的米索莉塊", 50]]], ['長劍的劍身', [["精靈羽翼", 3], ["純粹的米索莉塊", 150]]], ['奧里哈魯根的劍身', [['精靈羽翼', 3], ["紅寶石", 3], ["奧里哈魯根", 150]]]]
+        'npc_brabo': [["覆上米索莉的角", [['潘的角', 2], ['純粹的米索莉塊', 80]]], ["覆上奧里哈魯根的角", [['潘的角', 4], ["奧里哈魯根", 80], ["紅寶石", 3]]], ['短劍的劍身', [['精靈羽翼', 1], ["純粹的米索莉塊", 50]]], ['長劍的劍身', [["精靈羽翼", 3], ["純粹的米索莉塊", 150]]], ['奧里哈魯根的劍身', [['精靈羽翼', 3], ["紅寶石", 3], ["奧里哈魯根", 150]]]],
+        'npc_kude': [["海賊寶箱", [['海賊藏寶圖碎片', 20], [_0x378a2a, 300000]]]],
+        'npc_fin': [["銀釘皮帽", [['皮帽子', 1], ['高級皮革', 2], ['金屬塊', 10]]], ["銀釘皮盾", [['皮盾牌', 1], ['高級皮革', 5], ['金屬塊', 20]]], ["銀釘皮涼鞋", [['皮涼鞋', 1], ['高級皮革', 3], ['金屬塊', 12]]], ["銀釘皮背心", [['皮背心', 1], ['高級皮革', 2], ['金屬塊', 10]]]],
+        'npc_falin': [["銀釘皮帽", [['皮帽子', 1], ['高級皮革', 2], ['金屬塊', 10]]], ["銀釘皮盾", [['皮盾牌', 1], ['高級皮革', 5], ['金屬塊', 20]]], ["銀釘皮涼鞋", [['皮涼鞋', 1], ['高級皮革', 3], ['金屬塊', 12]]], ["銀釘皮背心", [['皮背心', 1], ['高級皮革', 2], ['金屬塊', 10]]]],
+        'npc_joel': [["骷髏盾牌", [['銀釘皮盾', 1], ['骨頭碎片', 15], [_0x378a2a, 800]]], ["骷髏盔甲", [['硬皮背心', 1], ['骨頭碎片', 20], [_0x378a2a, 500]]], ["骷髏頭盔", [['皮頭盔', 1], ['骨頭碎片', 10], [_0x378a2a, 800]]]],
+        'npc_ryan': [["骷髏盾牌", [['銀釘皮盾', 1], ['骨頭碎片', 15], [_0x378a2a, 800]]], ["骷髏盔甲", [['硬皮背心', 1], ['骨頭碎片', 20], [_0x378a2a, 500]]], ["骷髏頭盔", [['皮頭盔', 1], ['骨頭碎片', 10], [_0x378a2a, 800]]]],
+        'npc_radar': [["皮帽子", [["金屬塊", 1], ['皮革', 5]]], ["皮盾牌", [['皮革', 7]]], ["皮涼鞋", [['金屬塊', 2], ['皮革', 6]]], ['皮背心', [['皮革', 10]]], ["高級皮革", [['皮革', 20]]], ["皮頭盔", [["皮帽子", 1], ['頭盔', 1], ["高級皮革", 5], ["金屬塊", 5]]], ['硬皮背心', [["銀釘皮背心", 1], ["高級皮革", 15], ["金屬塊", 15]]], ['皮帶', [["高級皮革", 5], ["金屬塊", 2]]], ["皮盔甲", [["皮背心", 1], ['皮帶', 1]]], ["皮長靴", [["銀釘皮涼鞋", 1], ["高級皮革", 10], ["金屬塊", 10], [_0x378a2a, 300]]]],
+        'npc_moria': [["法師之帽", [['白色布料', 1], ['紅色布料', 1], ['藍色布料', 1], ['魔法寶石', 20], ['品質綠寶石', 2]]], ["法師長袍", [['白色布料', 2], ['高品質藍寶石', 1], ['藍色布料', 4], ['魔法寶石', 25]]]]
       },
       _0x35eb87 = {
+        'npc_digallatin': [{
+          'cls': 'knight',
+          'lv': 50,
+          'req': [['炎魔之心', 1], ['炎魔之劍', 1]],
+          'rw': ['黑燄之劍']
+        }, {
+          'cls': 'elf',
+          'lv': 50,
+          'req': [['炎魔之心', 1], ['炎魔之爪', 1]],
+          'rw': ['赤焰之弓', '赤焰之劍']
+        }, {
+          'cls': 'mage',
+          'lv': 50,
+          'req': [['炎魔之心', 1], ['炎魔之爪', 1]],
+          'rw': ['瑪那水晶球']
+        }, {
+          'cls': 'dark',
+          'lv': 50,
+          'req': [['炎魔之心', 1], ['炎魔之劍', 1], ['炎魔之爪', 1]],
+          'rw': ['黑燄之劍', '赤焰之劍']
+        }],
         'npc_ricky': [{
           'cls': 'knight',
           'lv': 15,
@@ -22571,13 +23112,11 @@
         return _0x56e5ca(_0x4fbc27 - -706, _0xfb0c72);
       }
       const _0x106794 = _0x552229 && _0x552229.eq && _0x552229.eq.pet,
-        _0x4d6851 = _0x106794 ? _0x213e7d(_0x106794.n) : null;
-      return _0x4d6851 ? {
-        'h': _0x4d6851.petHit || 0,
-        'd': _0x4d6851.petDmg || 0
-      } : {
-        'h': 0,
-        'd': 0
+        _0x4d6851 = _0x106794 ? _0x213e7d(_0x106794.n) : null,
+        _0xdrkPet = _0x552229 && _0x552229.eq && Object.values(_0x552229.eq).some(_eq => _eq && _0x5671d6(_eq.n) === '德雷克的戒指') ? 1 : 0;
+      return {
+        'h': (_0x4d6851 ? (_0x4d6851.petHit || 0) : 0) + _0xdrkPet,
+        'd': (_0x4d6851 ? (_0x4d6851.petDmg || 0) : 0) + _0xdrkPet * 5
       };
     };
     function _0x59b807(_0x9cd6ab, _0x5efaa4, _0x14ca6f) {
@@ -22686,6 +23225,12 @@
                           'icon': _0x56593b(_0x5eac25),
                           'price': _0x151d8e[_0x5eac25].buy || 220,
                           'pack': 1
+                        }));else if (['npc_glin', 'npc_elpin', 'npc_meyer', 'npc_bit', 'npc_piwood', 'npc_paro'].includes(_0x49a564)) return ['紅色藥水', '橙色藥水', '白色藥水', '藍色藥水', '自我加速藥水', '勇敢藥水', '精靈餅乾', '慎重藥水', '變形卷軸', '復活卷軸', '魔法卷軸(魔法屏障)', '哨子', '肉', '米索莉箭'].filter(_x => _0x151d8e[_x]).map(_x => ({
+                          'id': 'buy:' + _x,
+                          'n': _x,
+                          'icon': _0x56593b(_x),
+                          'price': _x === '米索莉箭' ? 100 : (_0x151d8e[_x].buy || Math.max(1, (_0x151d8e[_x].sell || 1) * 2)),
+                          'pack': _x === '米索莉箭' ? 100 : 1
                         }));else return _0x49a564 === "npc_basin" ? _0x48e205.shop_basin.concat(["回憶蠟燭", '箭', '銀箭']).map(_0x38b900 => ({
                           'id': "buy:" + _0x38b900,
                           'n': _0x38b900,
@@ -22761,11 +23306,12 @@
       } : {}), _0xbe0b42("裝備了 " + _0x52136d(_0x5e969c.eq[_0xc0c3ea])), true);
     }
     function _0x5ded31(_0x5c71af, _0xed19de, _0x23c481, _0xf9a69d) {
-      const _0x1a7144 = _0x213e7d(_0xed19de.n),
-        _0x1567e7 = _0x3df21a(_0x1a7144.type, _0xf9a69d);
+      const _0x1a7144 = _0x213e7d(_0xed19de.n);
       if (!_0x65c798(_0xed19de.n)) return _0x2cd23c('這件裝備無法強化');
-      const _0x124ecd = _0x2df0b5(_0xed19de.n, _0xed19de.en || 0, _0xf9a69d);
-      if (!_0x124ecd) return _0x2cd23c("已達強化上限 +" + (_0x1e7c27(_0xed19de.n) ? 4 : 100));
+      if (_0xf9a69d && _0x5a3c71(_0xed19de.n)) return _0x2cd23c("古代臂甲只能用「臂甲強化卷軸」強化");
+      const _0x1567e7 = _0x3df21a(_0x1a7144.type, _0xf9a69d, _0xed19de.n),
+        _0x124ecd = _0x2df0b5(_0xed19de.n, _0xed19de.en || 0, _0xf9a69d);
+      if (!_0x124ecd) return _0x2cd23c("已達強化上限 +" + (_0x5a3c71(_0xed19de.n) ? 9 : _0x1e7c27(_0xed19de.n) ? 4 : 100));
       const _0x23b48e = _0x1a5940(_0x1567e7);
       function _0x288ed9(_0x38a520, _0x47256b) {
         return _0x56e5ca(_0x47256b - -1311, _0x38a520);
@@ -22786,14 +23332,8 @@
           'ok': _0x1e44c6,
           'how': _0x12e8f0 || ''
         });
-      if (_0x26fc7c >= _0x124ecd[0] && _0x26fc7c < _0x124ecd[0] + _0x124ecd[1]) return _0x12d6f4("enhance_result", {
-        'item': _0x491780,
-        'from': _0xed19de.en || 0,
-        'r': "keep",
-        'bless': _0xf9a69d ? 1 : 0
-      }, _0x5c71af), _0xbe0b42(_0x52136d(_0xed19de) + " 發出光芒，但沒有任何變化"), _0x2cd23c("強化失敗，" + _0x52136d(_0xed19de) + " 維持原狀"), _0x5a1cf(false, "失敗了，裝備沒有變化"), 'keep';
       if (_0x26fc7c < _0x124ecd[0]) {
-        const _0x32d045 = _0xf9a69d ? Math.min(_0x4c8cb2(_0x1a7144.type, _0xed19de.en || 0), (_0xed19de.en || 0) < 12 ? 12 - (_0xed19de.en || 0) : 1, (_0x1e7c27(_0xed19de.n) ? 4 : 100) - (_0xed19de.en || 0)) : 1;
+        const _0x32d045 = _0xf9a69d ? Math.min(_0x4c8cb2(_0x1a7144.type, _0xed19de.en || 0), (_0xed19de.en || 0) < 12 ? 12 - (_0xed19de.en || 0) : 1, (_0x5a3c71(_0xed19de.n) ? 9 : _0x1e7c27(_0xed19de.n) ? 4 : 100) - (_0xed19de.en || 0)) : 1;
         return _0x12d6f4("enhance_result", {
           'item': _0x491780,
           'from': _0xed19de.en || 0,
@@ -22802,6 +23342,31 @@
           'bless': _0xf9a69d ? 1 : 0
         }, _0x5c71af), _0xed19de.en = (_0xed19de.en || 0) + _0x32d045, _0xbe0b42(_0xed19de.n + " 發出" + (_0x32d045 > 1 ? "耀眼的" : "藍色的") + "光芒，強化為 +" + _0xed19de.en + (_0x32d045 > 1 ? "（一次 +" + _0x32d045 + '）' : '')), _0x2cd23c("強化成功：+" + _0xed19de.en + '\x20' + _0xed19de.n), _0x5a1cf(true), true;
       }
+      if (_0x5a3c71(_0xed19de.n)) {
+        const _0xprevEn = _0xed19de.en || 0;
+        if (_0xprevEn <= 3) {
+          _0xed19de.en = Math.max(0, _0xprevEn - 1);
+          return _0x12d6f4("enhance_result", {
+            'item': _0x491780,
+            'from': _0xprevEn,
+            'to': _0xed19de.en,
+            'r': 'keep',
+            'bless': 0
+          }, _0x5c71af), _0xbe0b42(_0xprevEn > 0 ? _0x491780 + " 強化失敗，退階為 +" + _0xed19de.en + '\x20' + _0xed19de.n : _0x491780 + " 強化失敗，維持 +0 不變"), _0x2cd23c(_0xprevEn > 0 ? "強化失敗，退階至 +" + _0xed19de.en : "強化失敗，維持 +0 不變"), _0x5a1cf(false, '失敗，臂甲退階'), 'keep';
+        }
+        return _0x23c481(), _0x12d6f4("enhance_result", {
+          'item': _0x491780,
+          'from': _0xprevEn,
+          'r': 'break',
+          'bless': 0
+        }, _0x5c71af), _0xbe0b42(_0x491780 + " 強化失敗，在閃光中碎裂消失了"), _0x2cd23c("強化失敗，" + _0x491780 + " 碎裂消失了"), _0x5a1cf(false, '失敗，裝備碎裂消失'), false;
+      }
+      if (_0x26fc7c >= _0x124ecd[0] && _0x26fc7c < _0x124ecd[0] + _0x124ecd[1]) return _0x12d6f4("enhance_result", {
+        'item': _0x491780,
+        'from': _0xed19de.en || 0,
+        'r': "keep",
+        'bless': _0xf9a69d ? 1 : 0
+      }, _0x5c71af), _0xbe0b42(_0x52136d(_0xed19de) + " 發出光芒，但沒有任何變化"), _0x2cd23c("強化失敗，" + _0x52136d(_0xed19de) + " 維持原狀"), _0x5a1cf(false, "失敗了，裝備沒有變化"), 'keep';
       return _0x12d6f4("enhance_result", {
         'item': _0x491780,
         'from': _0xed19de.en || 0,
@@ -22811,8 +23376,10 @@
     }
     function _0x1c5301() {
       const _0x463cda = document.getElementById("panel-scroll"),
-        _0x447a7b = typeof lastState != "undefined" && lastState && lastState.mastery || [];
-      if (!_0x463cda || !_0x447a7b.length || !_0x447a7b[0].v28) return;
+        _0xrawMast = typeof lastState != "undefined" && lastState && lastState.mastery || [],
+        _0xpm = _0xrawMast.find(_m => _m && _m.kind === 'potion'),
+        _0x447a7b = _0xrawMast.filter(_m => _m && _m.v28);
+      if (!_0x463cda || !_0x447a7b.length) return;
       function _0x4f5f74(_0x57bb96, _0x528631) {
         return _0x56e5ca(_0x57bb96 - 226, _0x528631);
       }
@@ -22823,7 +23390,7 @@
       const _0x5c08f8 = _0x463cda.querySelector(".mk28");
       if (!_0x5c08f8 && !_0x463cda.querySelector('.mst-line')) return;
       const _0x4794ed = (lastState.char || {}).gold || 0,
-        _0x2cac4c = JSON.stringify(_0x447a7b.map(_0x1d6cce => [_0x1d6cce.key, _0x1d6cce.v28])) + '|' + _0x4794ed;
+        _0x2cac4c = JSON.stringify(_0x447a7b.map(_0x1d6cce => [_0x1d6cce.key, _0x1d6cce.v28])) + '|' + JSON.stringify(_0xpm || null) + '|' + _0x4794ed;
       if (_0x5c08f8 && _0x463cda.dataset.mk28 === _0x2cac4c) return;
       _0x463cda.dataset.mk28 = _0x2cac4c;
       const _0xe3bca = _0x26a485 => String(_0x26a485 == null ? '' : _0x26a485).replace(/[&<>"]/g, _0x1cf29e => ({
@@ -22832,8 +23399,16 @@
           '>': '&gt;',
           '\x22': "&quot;"
         })[_0x1cf29e]),
-        _0x5c7b9d = (_0x3818f3, _0x34acfd, _0x5c6f96, _0x397b67, _0x3d90f4) => "<button class=\"mst-btn\" data-mk=\"" + _0x3818f3 + '\x22\x20data-act28=\x22' + _0x34acfd + '\x22' + (_0x397b67 ? '' : " disabled style=\"opacity:.45\"") + (_0x3d90f4 || '') + '>' + _0x5c6f96 + '</button>';
-      _0x463cda.innerHTML = "<div class=\"mk28\"><div class=\"dim\" style=\"font-size:12px;line-height:1.6;margin:2px 0 10px\">精通從 Lv0 開始：先累積（投入材料或到指定區域打怪），滿了再花金幣突破。突破後按「開啟」才生效，開關不用錢。</div>" + _0x447a7b.map(_0x2a7ee9 => {
+        _0x5c7b9d = (_0x3818f3, _0x34acfd, _0x5c6f96, _0x397b67, _0x3d90f4) => "<button class=\"mst-btn\" data-mk=\"" + _0x3818f3 + '\x22\x20data-act28=\x22' + _0x34acfd + '\x22' + (_0x397b67 ? '' : " disabled style=\"opacity:.45\"") + (_0x3d90f4 || '') + '>' + _0x5c6f96 + '</button>',
+        _0xpmHtml = !_0xpm ? '' : (() => {
+          const _pmSub = _0xpm.atCap
+            ? "已達滿級 Lv5・萬能藥可使用上限 <span style=\"color:#f5c451\">" + _0xpm.capNow + "</span> 瓶"
+            : "提煉需求：<span style=\"color:" + (_0xpm.charLvOk ? "#86efac" : "#6b7280") + "\">角色 Lv" + _0xpm.charLvNeed + "</span>、<span style=\"color:" + (_0xpm.matHave >= _0xpm.matNeed ? "#86efac" : "#6b7280") + "\">" + _0xe3bca(_0xpm.matName) + "×" + _0xpm.matNeed + "（" + _0xpm.matHave + "，上鎖不計）</span>、<span style=\"color:" + (_0x4794ed >= _0xpm.goldNeed ? "#86efac" : "#6b7280") + "\">" + (_0xpm.goldNeed / 10000) + " 萬金幣</span>　成功率 <span style=\"color:#fbbf24\">" + _0xpm.ratePct + "%</span>",
+            _pmBtn = _0xpm.atCap ? '' : "<button class=\"mst-btn\" data-mk=\"m_panacea\" data-act28=\"bk\" data-cost=\"" + _0xpm.goldNeed + "\" data-n=\"" + _0xe3bca(_0xpm.n) + "\"" + (_0xpm.canBk ? '' : " disabled style=\"opacity:.45\"") + ">提煉</button>",
+            _pmHint = _0xpm.atCap ? '' : "<div class=\"mst-aura-hint\">萬能藥可使用上限：<span style=\"color:#86efac\">" + _0xpm.capNow + " 瓶</span>（基礎 20＋精通每級 +1，Lv5=25；單一能力自然值上限 60 不變）</div>";
+          return "<div id=\"mk-potion-card\"><div class=\"mst-line\"><img src=\"" + _0xe3bca(_0xpm.icon) + "\" onerror=\"this.style.visibility='hidden'\" class=\"mst-ic\"><div class=\"mst-body\"><div class=\"mst-n\">" + _0xe3bca(_0xpm.n) + "　<span class=\"mst-lv\">Lv" + _0xpm.lv + "/5</span></div><div class=\"mst-sub\">" + _pmSub + "</div></div>" + _pmBtn + "</div>" + _pmHint + "</div>";
+        })();
+      _0x463cda.innerHTML = "<div class=\"mk28\"><div class=\"dim\" style=\"font-size:12px;line-height:1.6;margin:2px 0 10px\">精通從 Lv0 開始：先累積（投入材料或到指定區域打怪），滿了再花金幣突破。突破後按「開啟」才生效，開關不用錢。</div>" + _0xpmHtml + _0x447a7b.map(_0x2a7ee9 => {
         const _0x2f0e71 = _0x2a7ee9.v28;
         function _0x36c8e7(_0x4b753a, _0x3be261) {
           return _0x4f5f74(_0x3be261 - -1478, _0x4b753a);
@@ -24935,7 +25510,8 @@
             }
             if (_0x976574) {
               if (_0x193cab(_0x14a3c9)) {
-                if (_0x3e3aba >= 31 && _0x29e19e && _0x29e19e.level < 60) return msgBox("傲慢之塔 31F 以上需要 Lv.60。");
+                if (_0x3e3aba >= 41 && _0x29e19e && _0x29e19e.level < 58) return msgBox("傲慢之塔 41F 以上需要 Lv.58。");
+                if (_0x3e3aba >= 31 && _0x3e3aba <= 40 && _0x29e19e && _0x29e19e.level < 60) return msgBox("傲慢之塔 31~40F 需要 Lv.60。");
                 if (_0x3e3aba >= 11 && _0x29e19e && _0x29e19e.level < _0x188e31()) return msgBox('傲慢之塔\x2011F\x20以上需要\x20Lv.' + _0x188e31() + '。');else {
                   if (_0x3e3aba >= 21 && _0x29e19e && _0x29e19e.level < _0x56a406()) return msgBox("傲慢之塔 21F 以上需要 Lv." + _0x56a406() + '。');else {
                     if (lastState && lastState.zoneId === _0x14a3c9 && /zone|combat/.test(lastState.mode)) return msgBox("你已在傲慢之塔 " + _0x3e3aba + "F 之中。");else {
@@ -24981,7 +25557,7 @@
                 function _0x3464b2(_0x500fa9, _0xa364ff) {
                   return _0x17f471(_0xa364ff - 212, _0x500fa9);
                 }
-                if (_0x1055e5 !== 10 && _0x1055e5 !== 20 && (!(_0x1055e5 >= 21) || !(_0x1055e5 <= 40))) return _0x2709d5.apply(this, arguments);
+                if (_0x1055e5 !== 10 && _0x1055e5 !== 20 && (!(_0x1055e5 >= 21) || !(_0x1055e5 <= 49))) return _0x2709d5.apply(this, arguments);
                 const _0x4c20cc = (lastState && lastState.zones || []).find(_0x4ec4ad => _0x4ec4ad.id === "pride_f" + _0x1055e5),
                   _0x45c84c = _0x4c20cc && _0x4c20cc.players > 0 ? '(當前' + _0x4c20cc.players + '人)' : '';
                 return "<div class=\"zone-item\" data-pride=\"" + _0x1055e5 + "\"><span>🗼 傲慢之塔 " + _0x1055e5 + 'F' + (_0x193cab("pride_f" + _0x1055e5) ? '' : _0x1055e5 === 20 || _0x1055e5 === 30 ? "（修改中）" : "（即將開放）") + "<span class=\"zpc\" data-zone=\"pride_f" + _0x1055e5 + '\x22\x20style=\x22color:#7bd14a\x22>' + _0x45c84c + '</span></span><span\x20class=\x22dim\x22>' + (_0x193cab("pride_f" + _0x1055e5) ? "測試版免費" : _0x1055e5 === 20 ? "修改中" : '即將開放') + "</span></div>";
@@ -25008,7 +25584,36 @@
           if (typeof $i != "undefined") for (const _0x42155b in _0x520431) {
             $i[_0x42155b] ||= _0x520431[_0x42155b];
           }
-          typeof _0x457c01 == "function" && !_0x457c01.mock && /oblivion_island/.test(String(_0x457c01)) && typeof vp == "function" && (_0x457c01 = () => vp("oblivion_island"), _0x457c01.mock = 1), typeof ud == 'function' && !ud.mock && typeof vp == 'function' && (ud = () => vp("oblivion_island"), ud.mock = 1), typeof $i != "undefined" && !$i.流星雨二 && ($i.流星雨二 = {
+          const _0xShowHarbor = () => {
+            if (!lastState || !lastState.char) return;
+            const _lv = lastState.char.level || 0;
+            let _pop = document.getElementById('qoo-harbor-popup');
+            if (!_pop) {
+              _pop = document.createElement('div');
+              _pop.id = 'qoo-harbor-popup';
+              _pop.style.cssText = 'position:fixed;inset:0;z-index:85;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.62);padding:14px';
+              _pop.innerHTML = '<div class="shop-box" style="max-width:360px"><div class="shop-hd"><span>依斯巴（海音港口）</span></div><div style="font-size:13.5px;line-height:1.7;color:#e8dcc0;margin:6px 2px 14px">海音港口的老船長依斯巴注視著遠方海域：選擇你要前往的傳說孤島。</div><button class="btn-gold" id="qoo-hb-ob" style="width:100%;padding:11px;margin-bottom:8px">⛵ 前往 遺忘之島（建議 Lv.41+）</button><button class="btn-gold" id="qoo-hb-pir" style="width:100%;padding:11px;margin-bottom:10px">🏴‍☠️ 前往 海賊島（需 Lv.45+）</button><button class="btn-dark" id="qoo-hb-close" style="width:100%;padding:9px">關　閉</button></div>';
+              document.body.appendChild(_pop);
+              _pop.onclick = _e => { if (_e.target === _pop) _pop.style.display = 'none'; };
+              document.getElementById('qoo-hb-close').onclick = () => { _pop.style.display = 'none'; };
+              document.getElementById('qoo-hb-ob').onclick = () => {
+                _pop.style.display = 'none';
+                typeof vp == 'function' ? vp('oblivion_island') : socket.emit('setZone', 'oblivion_island');
+              };
+              document.getElementById('qoo-hb-pir').onclick = () => {
+                const _curLv = (lastState && lastState.char && lastState.char.level) || 0;
+                if (_curLv < 45) return msgBox('依斯巴（海音港口）\n\n前往「海賊島」需要角色達 Lv.45 以上。（目前 Lv.' + _curLv + '）');
+                _pop.style.display = 'none';
+                typeof vp == 'function' ? vp('pirate_island') : socket.emit('setZone', 'pirate_island');
+              };
+            }
+            const _pb = document.getElementById('qoo-hb-pir');
+            if (_pb) {
+              _pb.textContent = _lv < 45 ? '🏴‍☠️ 前往 海賊島（需 Lv.45+｜未達標）' : '🏴‍☠️ 前往 海賊島（建議 Lv.45+）';
+            }
+            _pop.style.display = 'flex';
+          };
+          typeof _0x457c01 == "function" && !_0x457c01.mock && /oblivion_island/.test(String(_0x457c01)) && (_0x457c01 = _0xShowHarbor, _0x457c01.mock = 1), typeof ud == 'function' && (ud = _0xShowHarbor, ud.mock = 1), typeof $i != "undefined" && !$i.流星雨二 && ($i.流星雨二 = {
             'p': "762-0",
             'n': 20,
             'fps': 16,
@@ -25329,7 +25934,7 @@
         'd': "+9 武官雙手劍，會用衝擊之暈把你打暈。"
       }, {
         'id': 'b6',
-        'name': "傳說天公仔",
+        'name': "傳說阿肥",
         'raw': "f_dark",
         'cls': 'dark',
         'lv': 68,
@@ -29031,6 +29636,17 @@
           'gold': 1000000,
           'req': [["★祝福的 對武器施法的卷軸", 1], ['★祝福的\x20對盔甲施法的卷軸', 1]],
           'out': '解除詛咒的卷軸'
+        }],
+        'npc_ringwiz': [{
+          'name': '女皇很森七七',
+          'gold': 10000000,
+          'req': [['被偷的戒指', 3]],
+          'out': '傳送控制戒指'
+        }, {
+          'name': '女皇再線憤怒',
+          'gold': 10000000,
+          'req': [['思克巴女皇的神祕魔杖', 1], ['被偷的戒指', 3], ['傳送控制戒指', 1]],
+          'out': '變形控制戒指'
         }]
       },
       _0x58ce12 = 100000,
@@ -30540,14 +31156,15 @@
           const _0x2e7e39 = /^flat:/.test(_0x481935),
             _0x114eb5 = String(_0x481935).replace(/^(buy|flat):/, ''),
             _0x27aa8c = _0x151d8e[_0x114eb5],
-            _0xe22e9 = _0x27aa8c && (_0x2e7e39 ? ['測試禮盒(黑暗妖精)', '測試禮盒(法師)', '測試禮盒(騎士)', '測試禮盒(妖精)', '中秋勳章', '錄影推廣勳章', '月卡禮包'].includes(_0x114eb5) ? 1 : 100 : _0x27aa8c.buy || _0x27aa8c.sell * 2);
+            _0xIsMithArrow = !_0x2e7e39 && _0x114eb5 === '米索莉箭',
+            _0xe22e9 = _0x27aa8c && (_0xIsMithArrow ? 100 : _0x2e7e39 ? ['測試禮盒(黑暗妖精)', '測試禮盒(法師)', '測試禮盒(騎士)', '測試禮盒(妖精)', '中秋勳章', '錄影推廣勳章', '月卡禮包'].includes(_0x114eb5) ? 1 : 100 : _0x27aa8c.buy || _0x27aa8c.sell * 2);
           if (!_0xe22e9) return;
           function _0x26f4b8(_0x55fc43, _0x1a7ca3) {
             return _0x429043(_0x55fc43 - -302, _0x1a7ca3);
           }
           _0x2955f4 = Math.max(1, Math.min(999, _0x2955f4 | 0 || 1));
           if (_0x3a3690.gold < _0xe22e9 * _0x2955f4) return _0x2cd23c("金幣不足");
-          const _0x58721c = !_0x2e7e39 && _0x5eb9a3.includes(_0x114eb5) ? 1000 : 1;
+          const _0x58721c = _0xIsMithArrow ? 100 : !_0x2e7e39 && _0x5eb9a3.includes(_0x114eb5) ? 1000 : 1;
           _0x3a3690.gold -= _0xe22e9 * _0x2955f4, _0xb6040(_0x114eb5, _0x2955f4 * _0x58721c), _0xbe0b42("購買 " + _0x114eb5 + '\x20×' + _0x2955f4 * _0x58721c), _0x954f70.fire("bought", {}), _0x27779d();
         },
         'useItem'(_0x1af92b, _0x14f196) {
@@ -30621,6 +31238,31 @@
             }
             _0x2cd23c("回憶蠟燭：請到「能力」分頁重新分配點數（初始 " + _0x4e896c.bonusInit + '\x20點' + (_0x4e896c.bonus ? "、升級 " + _0x4e896c.bonus + '\x20點' : '') + '）'), _0x27779d();
           }(_0x29e19e, _0x3fe69b);
+          if (_0x3fe69b.n === '海賊寶箱') {
+            _0x53c5ff(_0x3fe69b);
+            const _boxTable = [
+              ['藍海賊頭巾', 1, 12], ['藍海賊皮盔甲', 1, 12], ['藍海賊手套', 1, 12], ['藍海賊長靴', 1, 12], ['藍海賊斗篷', 1, 12],
+              ['曼波帽子', 1, 5], ['曼波外套', 1, 5],
+              ['鑽石', 3, 3.5], ['綠寶石', 3, 3.5], ['紅寶石', 3, 3.5], ['藍寶石', 3, 3.5],
+              ['品質鑽石', 1, 1.75], ['品質綠寶石', 1, 1.75], ['品質紅寶石', 1, 1.75], ['品質藍寶石', 1, 1.75],
+              ['高品質鑽石', 1, 0.75], ['高品質綠寶石', 1, 0.75], ['高品質紅寶石', 1, 0.75], ['高品質藍寶石', 1, 0.75],
+              ['臂甲強化卷軸', 1, 3],
+              ['水龍鱗', 1, 0.5], ['地龍鱗', 1, 0.5], ['火龍鱗', 1, 0.5], ['風龍鱗', 1, 0.5],
+              ['BOSS結晶', 1, 1], ['德雷克的戒指', 1, 0.0001]
+            ];
+            let _r = Math.random() * 100.0001, _pick = _boxTable[0];
+            for (const _row of _boxTable) {
+              if ((_r -= _row[2]) <= 0) { _pick = _row; break; }
+            }
+            const [_pn, _pc] = _pick;
+            _0x1d3999(_pn, _pc);
+            if (_pn === '德雷克的戒指' || /龍鱗$|BOSS結晶|曼波/.test(_pn)) _0x210938('drop', { 'who': _0x29e19e.name, 'mon': '海賊寶箱', 'item': _pn });
+            _0xbe0b42('🏴‍☠️ 打開 海賊寶箱：獲得 ' + _pn + (_pc > 1 ? ' ×' + _pc : ''));
+            _0x2cd23c('獲得 ' + _pn + (_pc > 1 ? ' ×' + _pc : ''));
+            _0x27779d();
+            _0x2060cc();
+            return;
+          }
           if (_0x4c852a.startsWith("panacea_")) return function (_0xdb5f38, _0x551302, _0x51a87a) {
             function _0xd00e8e(_0xfce1dc, _0x967897) {
               return _0x4ff07f(_0xfce1dc, _0x967897 - -288);
@@ -30629,7 +31271,11 @@
             function _0x42eced(_0x5b138a, _0x15fff2) {
               return _0x4ff07f(_0x5b138a, _0x15fff2 - -184);
             }
-            _0xdb5f38.pana[_0x51a87a] = (_0xdb5f38.pana[_0x51a87a] || 0) + 1, _0x53c5ff(_0x551302), _0xbe0b42("使用 " + _0x551302.n + '，' + _0x319a96[_0x51a87a] + "永久 +1"), _0x27779d();
+            const _0xCap = 20 + (((_0xdb5f38.mastery || {}).m_panacea || {}).lv || 0),
+              _0xUsed = Object.values(_0xdb5f38.pana || {}).reduce((_a, _b) => _a + _b, 0);
+            if (_0xUsed >= _0xCap) return _0x2cd23c("萬能藥已達使用上限 " + _0xCap + " 瓶" + (_0xCap < 25 ? "（可在精通系統提煉「萬能藥精通」提高上限）" : ""));
+            if (((_0xdb5f38.attr[_0x51a87a] || 0) + (_0xdb5f38.pana[_0x51a87a] || 0)) >= 60) return _0x2cd23c("單一能力自然值上限 60，無法再喝 " + _0x319a96[_0x51a87a]);
+            _0xdb5f38.pana[_0x51a87a] = (_0xdb5f38.pana[_0x51a87a] || 0) + 1, _0x53c5ff(_0x551302), _0xbe0b42("使用 " + _0x551302.n + '，' + _0x319a96[_0x51a87a] + "永久 +1（" + (_0xUsed + 1) + "/" + _0xCap + "）"), _0x3a5c90(_0xdb5f38), _0x27779d();
             return;
           }(_0x29e19e, _0x3fe69b, _0x4c852a.slice(8));
           if (_0x3fe69b.n === "變形卷軸") return function (_0x2d4aac, _0x4c8f38) {
@@ -30800,6 +31446,28 @@
           })(_0x29e19e, _0x2b66de);
         },
         'masteryBreakthrough'(_0x12a986) {
+          const _0xcleanMk = String(_0x12a986 || '').replace(/!ok$/, '');
+          if (_0xcleanMk === 'potion' || _0xcleanMk === 'm_panacea') {
+            const _0xch = _0x29e19e;
+            if (!_0xch) return;
+            if (_0xch.level < 45) return _0x2cd23c("需要角色達 Lv.45 才能提煉萬能藥精通");
+            _0xch.mastVer !== 28 && (_0xch.mastery = {}, _0xch.mastVer = 28);
+            _0xch.mastery = _0xch.mastery || {};
+            const _0xst = _0xch.mastery.m_panacea ||= { 'lv': 0, 'exp': 0, 'got': {}, 'on': true, 'ab': 'bal' };
+            if (_0xst.lv >= 5) return _0x2cd23c("萬能藥精通已達滿級 Lv.5");
+            if (_0x44838d("純白的萬能藥") < 1) return _0x2cd23c("需要「純白的萬能藥」×1（上鎖不計）");
+            if (_0xch.gold < 1000000) return _0x2cd23c("金幣不足，提煉需要 100 萬金幣");
+            _0x1902da("純白的萬能藥", 1);
+            _0xch.gold -= 1000000;
+            _0xst.lv++;
+            _0xst.on = true;
+            _0xbe0b42("🧪 萬能藥精通提煉成功！目前 Lv." + _0xst.lv + "（萬能藥上限 " + (20 + _0xst.lv) + " 瓶）");
+            _0x2cd23c("萬能藥精通 Lv." + _0xst.lv + "（上限 " + (20 + _0xst.lv) + " 瓶）");
+            _0x3a5c90(_0xch);
+            _0x2060cc();
+            _0x27779d();
+            return;
+          }
           (function (_0x42ce9d, _0x550420) {
             const _0x504e0e = _0x10d6d6.find(_0x1d466c => _0x1d466c.key === _0x550420 && _0x1d466c.cls === _0x42ce9d.cls);
             if (!_0x504e0e) return;
@@ -31004,6 +31672,10 @@
           _0x53c5ff(_0x100791), delete _0x5aca1c.bl, _0xbe0b42("解除了 " + _0x3cd843[_0x159695] + " 的詛咒"), _0x2cd23c("詛咒解除了"), _0x27779d();
         },
         'openCraft'(_0x4a5d04) {
+          if (_0x4a5d04 === 'npc_moria' && _0x29e19e && _0x29e19e.cls !== 'mage') {
+            _0x2cd23c("只有法師職業可以找莫麗雅製作法師專用道具");
+            return _0x954f70.fire("craftItems", { 'npcId': _0x4a5d04, 'recipes': [] });
+          }
           if (_0xdf77c3[_0x4a5d04]) return _0x954f70.fire("craftItems", {
             'npcId': _0x4a5d04,
             'recipes': _0xdf77c3[_0x4a5d04].map(([_0x2a418f, _0x33ef0a, _0x4938d1], _0x276a4) => ({
@@ -31067,6 +31739,7 @@
           function _0x1d7fa6(_0x4157ca, _0x5a36d0) {
             return _0x429043(_0x5a36d0 - 528, _0x4157ca);
           }
+          if (_0x4206aa === 'npc_moria' && _0x29e19e && _0x29e19e.cls !== 'mage') return _0x2cd23c("只有法師職業可以找莫麗雅製作");
           function _0x2e1064(_0x599781, _0x2fbb79) {
             return _0x429043(_0x2fbb79 - -1132, _0x599781);
           }
@@ -31108,24 +31781,29 @@
           }), _0x27779d();
         },
         'scrollRefine'(_0x52199c, _0x5d27d3) {
-          _0x5d27d3 = _0x5d27d3 === "blood" || _0x5d27d3 === "breath" ? _0x5d27d3 : '';
+          _0x5d27d3 = _0x5d27d3 === "blood" || _0x5d27d3 === "breath" || _0x5d27d3 === "armguard" ? _0x5d27d3 : '';
           const _0x1d2500 = _0x29e19e;
           _0x52199c = [1, 5, 10].includes(+_0x52199c) ? +_0x52199c : 1;
           const _0xb6d1ba = "對武器施法的卷軸",
             _0x15764e = "對盔甲施法的卷軸";
-          if (_0xae5b10(_0xb6d1ba) < _0x52199c * 10 || _0xae5b10(_0x15764e) < _0x52199c * 10) return _0x2cd23c("卷軸不足");
-          _0xd5341d(_0xb6d1ba, _0x52199c * 10), _0xd5341d(_0x15764e, _0x52199c * 10);
+          if (_0x5d27d3 === "armguard") {
+            if (_0xae5b10(_0x15764e) < _0x52199c * 10) return _0x2cd23c("對盔甲施法的卷軸不足");
+            _0xd5341d(_0x15764e, _0x52199c * 10);
+          } else {
+            if (_0xae5b10(_0xb6d1ba) < _0x52199c * 10 || _0xae5b10(_0x15764e) < _0x52199c * 10) return _0x2cd23c("卷軸不足");
+            _0xd5341d(_0xb6d1ba, _0x52199c * 10), _0xd5341d(_0x15764e, _0x52199c * 10);
+          }
           const _0x1618a6 = [];
           for (let _0x33eaf1 = 0; _0x33eaf1 < _0x52199c; _0x33eaf1++) {
-            const _0x450adf = _0x5d27d3 === "blood" ? 0.05 : _0x5d27d3 === "breath" ? 0.1 : 0.01,
+            const _0x450adf = _0x5d27d3 === "armguard" ? 0.05 : _0x5d27d3 === "blood" ? 0.05 : _0x5d27d3 === "breath" ? 0.1 : 0.01,
               _0x59b81d = Math.random() < _0x450adf,
-              _0x5a16e9 = _0x59b81d ? _0x5d27d3 === "blood" ? "黑色血痕" : _0x5d27d3 === "breath" ? ["火之氣息", "水之氣息", "風之氣息", "地之氣息"][Math.floor(Math.random() * 4)] : Math.random() < 0.5 ? "祝福的 對武器施法的卷軸" : "祝福的 對盔甲施法的卷軸" : _0x3b469b[Math.floor(Math.random() * _0x3b469b.length)];
+              _0x5a16e9 = _0x59b81d ? _0x5d27d3 === "armguard" ? "臂甲強化卷軸" : _0x5d27d3 === "blood" ? "黑色血痕" : _0x5d27d3 === "breath" ? ["火之氣息", "水之氣息", "風之氣息", "地之氣息"][Math.floor(Math.random() * 4)] : Math.random() < 0.5 ? "祝福的 對武器施法的卷軸" : "祝福的 對盔甲施法的卷軸" : _0x3b469b[Math.floor(Math.random() * _0x3b469b.length)];
             _0x1d3999(_0x5a16e9), _0x1618a6.push({
               'n': _0x5a16e9,
               'win': _0x59b81d
             }), _0x59b81d && _0x210938("drop", {
               'who': _0x1d2500.name,
-              'mon': _0x5d27d3 === "blood" ? "天公仔看臉試驗(黑色血痕)" : _0x5d27d3 === "breath" ? "天公仔看臉試驗(氣息)" : '天公仔看臉試驗',
+              'mon': _0x5d27d3 === "armguard" ? "阿肥大師(臂甲強化卷軸)" : _0x5d27d3 === "blood" ? "阿肥大師(黑色血痕)" : _0x5d27d3 === "breath" ? "阿肥大師(氣息)" : '阿肥大師',
               'item': _0x5a16e9
             });
           }
@@ -32238,7 +32916,10 @@
           function _0x2ee97e(_0x19e30d, _0x19a954) {
             return _0x429043(_0x19a954 - -932, _0x19e30d);
           }
-          if (!(_0x186202 = String(_0x186202 == null ? '' : _0x186202).replace(/\s+/g, '\x20').trim().slice(0, 100))) return;
+          _0x186202 = String(_0x186202 == null ? '' : _0x186202).replace(/\s+/g, '\x20').trim().slice(0, 100);
+          const _0xeqRaw = _0x201ec8 && typeof _0x201ec8 === 'string' && _0x29e19e.eq ? _0x29e19e.eq[_0x201ec8] : null,
+            _0xeqShare = _0xeqRaw ? Object.assign(_0x386b20(_0xeqRaw), { 'icon': _0x56593b(_0xeqRaw.n) }) : null;
+          if (!_0x186202 && !_0xeqShare) return;
           if (_0x32f6bc && _0x32f6bc !== "all") return _0x2cd23c('目前只開放一般頻道');
           function _0x538acf(_0x2a4c43, _0x10c083) {
             return _0x429043(_0x10c083 - -398, _0x2a4c43);
@@ -32249,7 +32930,8 @@
             'chan': "all",
             'time': _0x4f8d51(),
             'user': _0x29e19e.name,
-            'text': _0x186202
+            'text': _0x186202,
+            ...(_0xeqShare ? { 'eq': _0xeqShare } : {})
           };
           _0x1ed3c4(_0x49d69d), _0x2134e9 && _0x2134e9.chat && _0x2134e9.chat(_0x49d69d);
         },
@@ -32423,6 +33105,7 @@
               const _0x23bee0 = _0x49c434.gold >= _0x315873.gold;
               return {
                 'idx': _0x13301e,
+                ...(_0x315873.name ? { 'name': _0x315873.name } : {}),
                 'gold': _0x315873.gold,
                 'goldOk': _0x23bee0,
                 'req': _0x58915f,
@@ -32465,7 +33148,8 @@
           for (const [_0x2cc42a, _0x1eca4e] of _0x11218d.req) {
             _0xc02585(_0x2cc42a, _0x1eca4e);
           }
-          _0xb6040(_0x11218d.out), _0xbe0b42("克里斯特：交換了 " + _0x11218d.out + "（花費 " + _0x11218d.gold.toLocaleString() + '\x20金幣\x20+\x20' + _0x11218d.req.map(([_0x16a750, _0x43f020]) => _0x16a750 + '×' + _0x43f020).join('、') + '）'), _0x954f70.fire("exchangeDone"), _0x27779d(), _0x2060cc(), _0xa03d01.openExchange(_0x4cf159);
+          const _0xExWho = _0x4cf159 === 'npc_ringwiz' ? '煉戒術士' : '克里斯特';
+          _0xb6040(_0x11218d.out), _0xbe0b42(_0xExWho + "：交換了 " + _0x11218d.out + "（花費 " + _0x11218d.gold.toLocaleString() + '\x20金幣\x20+\x20' + _0x11218d.req.map(([_0x16a750, _0x43f020]) => _0x16a750 + '×' + _0x43f020).join('、') + '）'), _0x954f70.fire("exchangeDone"), _0x27779d(), _0x2060cc(), _0xa03d01.openExchange(_0x4cf159);
         },
         'chooseElfEle'(_0x7db24b) {
           const _0x2bb297 = _0x29e19e;
@@ -32724,6 +33408,35 @@
       ["fire"](_0x4d679f, _0x3a4cec) {
         function _0x4a900c(_0x58cba5, _0x85c663) {
           return _0x429043(_0x58cba5 - -998, _0x85c663);
+        }
+        if (_0x4d679f === 'authOk') {
+          try {
+            const _bpSetIds = ['藍海賊頭巾', '藍海賊皮盔甲', '藍海賊手套', '藍海賊長靴', '藍海賊斗篷'].map(_x => ({ 'id': _0x247856(_x), 'n': _x }));
+            this.fire('setDefs', [{ 'id': 'set_bluepirate', 'n': '藍海賊套裝', 'need': 5, 'items': _bpSetIds, 'bonus': ['5件：AC -3、最大HP +30'] }]);
+          } catch (_e) {}
+        }
+        if (_0x4d679f === 'state' && _0x3a4cec && _0x29e19e && Array.isArray(_0x3a4cec.mastery) && !_0x3a4cec.mastery.some(_m => _m && _m.kind === 'potion')) {
+          try {
+            const _plv = ((_0x29e19e.mastery || {}).m_panacea || {}).lv || 0,
+              _matHave = _0x44838d('純白的萬能藥');
+            _0x3a4cec.mastery = _0x3a4cec.mastery.concat([{
+              'key': 'm_panacea',
+              'kind': 'potion',
+              'n': '萬能藥精通',
+              'icon': 'assets/icons/items/純白的萬能藥.png',
+              'lv': _plv,
+              'atCap': _plv >= 5,
+              'capNow': 20 + _plv,
+              'charLvNeed': 45,
+              'charLvOk': _0x29e19e.level >= 45,
+              'matName': '純白的萬能藥',
+              'matNeed': 1,
+              'matHave': _matHave,
+              'goldNeed': 1000000,
+              'ratePct': 100,
+              'canBk': _plv < 5 && _0x29e19e.level >= 45 && _matHave >= 1 && _0x29e19e.gold >= 1000000
+            }]);
+          } catch (_e) {}
         }
         const _0x34dfd2 = _0x4d679f === 'state' && _0x3a4cec ? _0x3a4cec.fx : undefined;
         (this.h[_0x4d679f] || []).forEach(_0xad02ac => {
@@ -33999,7 +34712,26 @@
               'a': 12,
               'h': 2,
               'd': 12
-            }
+            },
+            '狂野之毒': { 'i': 19, 'a': 7, 'h': 2, 'd': 18 },
+            '狂野毒牙': { 'i': 19, 'a': 7, 'h': 2, 'd': 18 },
+            '狂野之魔': { 'i': 19, 'a': 7, 'h': 2, 'd': 18 },
+            '狂暴蜥蜴人': { 'i': 22, 'a': 8, 'h': 2, 'd': 24 },
+            '藍尾蜥蜴': { 'i': 16, 'a': 10, 'h': 2, 'd': 30 },
+            '高等蜥蜴人': { 'i': 22, 'a': 8, 'h': 2, 'd': 23 },
+            '奇異鸚鵡': { 'i': 24, 'a': 15, 'h': 2, 'd': 30 },
+            '重裝蜥蜴人': { 'i': 22, 'a': 9, 'h': 2, 'd': 24 },
+            '海賊骷髏': { 'i': 18, 'a': 10, 'h': 2, 'd': 18 },
+            '海賊骷髏士兵': { 'i': 18, 'a': 10, 'h': 2, 'd': 18 },
+            '海賊骷髏刀手': { 'i': 18, 'a': 8, 'h': 2, 'd': 18 },
+            '海賊骷髏首領': { 'i': 18, 'a': 8, 'h': 2, 'd': 18 },
+            '德雷克': { 'i': 14, 'a': 14, 'h': 2, 'd': 24 },
+            '幼龍': { 'i': 14, 'a': 7, 'h': 2, 'd': 12 },
+            '火焰之靈魂(紅)': { 'i': 8, 'a': 8, 'h': 2, 'd': 8 },
+            '火焰之靈魂(藍)': { 'i': 8, 'a': 6, 'h': 2, 'd': 8 },
+            '恐怖的鋼鐵高崙': { 'i': 8, 'a': 7, 'h': 2, 'd': 13 },
+            '火焰之魔法師': { 'i': 3, 'a': 6, 'h': 0, 'd': 7 },
+            '骨龍': { 'i': 14, 'a': 10, 'h': 2, 'd': 12 }
           })) {
             MOB_ANIM[_0x53d736] = Object.assign({
               'i': 0,

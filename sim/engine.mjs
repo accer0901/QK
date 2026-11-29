@@ -16,6 +16,8 @@ import {
   addItemToInv,
   removeItemFromInv,
   simulateHourHunt,
+  expectedMonsterDPS,
+  getPanaceaCap,
   TRIAL_QUESTS,
   MASTERY_DEFS
 } from './core-rules.mjs';
@@ -98,9 +100,11 @@ function getGearMaxEnhance(gd, itemName, personality, safeOverride = null) {
 
 function isNpcShopBaseItem(gd, itemName) {
   const c = cleanItemName(itemName);
+  if (/^古代.+臂甲$/.test(c) || /^(臂甲強化卷軸|德雷克的戒指|火靈戒指|海賊寶箱|海賊藏寶圖碎片)$/.test(c)) return false;
   if (NPC_SHOP_EXACT_NAMES.has(c)) return true;
   const def = getItemDef(gd, c);
-  return !!(def && def.buy > 0 && (def.sell == null || def.sell < def.buy));
+  if (!def || def.rare) return false;
+  return !!(def.buy > 0 && (def.sell == null || def.sell < def.buy));
 }
 
 function isPanaceaItem(itemName) {
@@ -131,8 +135,20 @@ const CRAFT_OR_TRIAL_ITEMS = new Set([
   '死亡誓約', '夜之視野', '受詛咒的精靈書',
   '被遺忘的皮盔甲', '被遺忘的金屬盔甲', '被遺忘的長袍', '被遺忘的鱗甲',
   '受封印 被遺忘的劍', '受封印 被遺忘的巨劍', '受封印 被遺忘的弩槍',
-  '古代的卷軸', 'BOSS結晶', '月光碎片', '格利芬羽毛'
+  '古代的卷軸', 'BOSS結晶', '月光碎片', '格利芬羽毛',
+  '海賊藏寶圖碎片', '海賊寶箱'
 ]);
+
+const PIRATE_CHEST_TABLE = [
+  ['藍海賊頭巾', 1, 12], ['藍海賊皮盔甲', 1, 12], ['藍海賊手套', 1, 12], ['藍海賊長靴', 1, 12], ['藍海賊斗篷', 1, 12],
+  ['曼波帽子', 1, 5], ['曼波外套', 1, 5],
+  ['鑽石', 3, 3.5], ['綠寶石', 3, 3.5], ['紅寶石', 3, 3.5], ['藍寶石', 3, 3.5],
+  ['品質鑽石', 1, 1.75], ['品質綠寶石', 1, 1.75], ['品質紅寶石', 1, 1.75], ['品質藍寶石', 1, 1.75],
+  ['高品質鑽石', 1, 0.75], ['高品質綠寶石', 1, 0.75], ['高品質紅寶石', 1, 0.75], ['高品質藍寶石', 1, 0.75],
+  ['臂甲強化卷軸', 1, 3],
+  ['水龍鱗', 1, 0.5], ['地龍鱗', 1, 0.5], ['火龍鱗', 1, 0.5], ['風龍鱗', 1, 0.5],
+  ['BOSS結晶', 1, 1], ['德雷克的戒指', 1, 0.0001]
+];
 
 function isSellableMaterial(itemName) {
   return CRAFT_OR_TRIAL_ITEMS.has(cleanItemName(itemName));
@@ -148,7 +164,7 @@ function isUsefulConsumable(itemName) {
 
 function isEnhanceScroll(itemName) {
   const c = cleanItemName(itemName);
-  return /^(對武器施法的卷軸|對盔甲施法的卷軸|對飾品施法的卷軸|祝福的 對武器施法的卷軸|祝福的 對盔甲施法的卷軸)$/.test(c);
+  return /^(對武器施法的卷軸|對盔甲施法的卷軸|對飾品施法的卷軸|臂甲強化卷軸|祝福的 對武器施法的卷軸|祝福的 對盔甲施法的卷軸)$/.test(c);
 }
 
 function isBlessPrefixScroll(itemName) {
@@ -356,6 +372,18 @@ export class WorldSimulator {
       this.market = state.market || { seq: 0, list: [], log: [], totalTrades: 0, totalVolume: 0 };
       this.events = state.events || [];
       this.levelLogs = state.levelLogs || [];
+      this.bossState = state.bossState || { nextMidTick: Math.max(8, this.tick + 6), nextHighTick: Math.max(18, this.tick + 12), totalKills: 0 };
+      // Normalize any legacy open auction listings into buyout-only listings
+      for (const l of (this.market.list || [])) {
+        if (l && l.auc) {
+          l.price = l.buyout || l.price || 100;
+          l.auc = false;
+          l.buyout = null;
+          l.bid = 0;
+          l.bidderName = null;
+          l.bidders = [];
+        }
+      }
       // Re-derive transient computed stats & normalize home/huntZone for older snapshots
       for (const b of this.bots) {
         const ch = b.char;
@@ -379,6 +407,7 @@ export class WorldSimulator {
       this.market = { seq: 0, list: [], log: [], totalTrades: 0, totalVolume: 0 };
       this.events = [];
       this.levelLogs = [];
+      this.bossState = { nextMidTick: 8, nextHighTick: 18, totalKills: 0 };
       this._initBots();
     }
     this._unitPriceCache = new Map();
@@ -477,6 +506,8 @@ export class WorldSimulator {
     }
     recipeMap.set('三級黑魔石', { out: '三級黑魔石', gold: 6250, mats: {} });
     recipeMap.set('四級黑魔石', { out: '四級黑魔石', gold: 31250, mats: {} });
+    recipeMap.set('海賊寶箱', { out: '海賊寶箱', gold: 300000, mats: { '海賊藏寶圖碎片': 20 } });
+    recipeMap.set('臂甲強化卷軸', { out: '臂甲強化卷軸', gold: 0, mats: { '對盔甲施法的卷軸': 200 } });
     for (const t of TRIAL_QUESTS) {
       for (const rwItem of t.rw) {
         if (!recipeMap.has(rwItem)) {
@@ -501,6 +532,13 @@ export class WorldSimulator {
         const c = cleanItemName(itKey);
         if (!pandoraRef.has(c)) pandoraRef.set(c, pandoraEffort[ti]);
       }
+    }
+    const chestShardSrc = dropSources.get('海賊藏寶圖碎片');
+    const chestEffort = 300000 + 20 * (chestShardSrc ? chestShardSrc.effortGold : 35000);
+    for (const [cItem, cCnt, cWeight] of PIRATE_CHEST_TABLE) {
+      const cClean = cleanItemName(cItem);
+      const estChestVal = Math.round((chestEffort * Math.min(1, 15 / Math.max(0.01, cWeight))) / Math.max(1, cCnt));
+      if (!pandoraRef.has(cClean)) pandoraRef.set(cClean, Math.max(30000, Math.min(50000000, estChestVal)));
     }
 
     return { dropSources, recipeMap, pandoraRef };
@@ -623,7 +661,8 @@ export class WorldSimulator {
         log: (this.market.log || []).slice(0, 150)
       },
       events: (this.events || []).slice(0, 80),
-      levelLogs: (this.levelLogs || []).slice(0, 1500)
+      levelLogs: (this.levelLogs || []).slice(0, 1500),
+      bossState: this.bossState
     };
   }
 
@@ -764,6 +803,9 @@ export class WorldSimulator {
       this._botShopMarket(bot, rng, tickTrades, openByClean, openList);
     }
     this.market.list = this.market.list.filter(l => l.status === 'open');
+
+    // 3b. World Boss Collective Raid (every 6-12 ticks mid-tier, every 12-24 ticks high-tier; 8-15 raiders)
+    this._runWorldBossRaid(rng);
 
     // 4. Tiered Doll (2M) or Pandora 10-pull (3M) sink + Lv.80 Retirement / Rebirth
     const graduatedThisTick = new Set();
@@ -1052,8 +1094,9 @@ export class WorldSimulator {
     // Monotonic Enhancement Ladder (guaranteed strict price growth with +en, no flat cap)
     const en = itemObj.en || 0;
     if (en > 0 && def) {
-      const safe = def.type === '飾品' ? 0 : (+def.safe || 0);
-      const scrollName = def.type === '武器' ? '對武器施法的卷軸' : def.type === '飾品' ? '對飾品施法的卷軸' : '對盔甲施法的卷軸';
+      const isAncientArm = /^古代.+臂甲$/.test(clean);
+      const safe = (isAncientArm || def.type === '飾品') ? 0 : (+def.safe || 0);
+      const scrollName = isAncientArm ? '臂甲強化卷軸' : (def.type === '武器' ? '對武器施法的卷軸' : def.type === '飾品' ? '對飾品施法的卷軸' : '對盔甲施法的卷軸');
       const scrollCost = this._estimateBaseUnitPrice(scrollName);
       const enhMul = this.cfg.multipliers.enhance_mul ?? 1;
       for (let lv = 0; lv < en; lv++) {
@@ -1196,6 +1239,34 @@ export class WorldSimulator {
           if (rng() < p34) gained4++;
         }
         if (gained4 > 0) addItemToInv(this.gd, ch, '四級黑魔石', gained4);
+      }
+    }
+
+    // 2b. Pirate Chest exchange (庫得: 海賊藏寶圖碎片 ×20 + 30萬金幣 -> 海賊寶箱) & Armguard Scroll refine (阿肥大師: 5%)
+    if (invCountSafe('海賊藏寶圖碎片') >= 20 && (ch.gold || 0) >= 350000 && ch.personality !== 'merchant') {
+      consumeMat('海賊藏寶圖碎片', 20, false);
+      ch.gold -= 300000;
+      addItemToInv(this.gd, ch, '海賊寶箱', 1);
+    }
+    if ((ch.level || 1) >= 45 && ch.personality !== 'merchant') {
+      const hasAncientArm = /^古代.+臂甲$/.test(cleanItemName(ch.eq?.shield?.n || ''))
+        || ch.inv.some(x => /^古代.+臂甲$/.test(cleanItemName(x?.n || '')));
+      const armScrAvail = ch.inv.reduce((s, x) => cleanItemName(x?.n) === '對盔甲施法的卷軸' ? s + Math.max(0, (x.cnt || 1) - (x.sellCnt || 0)) : s, 0);
+      if (hasAncientArm && invCountAll('臂甲強化卷軸') < 3 && armScrAvail >= 15) {
+        let needArmScr = 10;
+        for (let ai = ch.inv.length - 1; ai >= 0 && needArmScr > 0; ai--) {
+          const ax = ch.inv[ai];
+          if (!ax || cleanItemName(ax.n) !== '對盔甲施法的卷軸') continue;
+          const u = Math.max(0, (ax.cnt || 1) - (ax.sellCnt || 0));
+          if (u <= 0) continue;
+          const tk = Math.min(needArmScr, u);
+          removeItemFromInv(ch, ai, tk, false);
+          needArmScr -= tk;
+        }
+        if (rng() < 0.05) {
+          addItemToInv(this.gd, ch, '臂甲強化卷軸', 1);
+          this._pushEvent(`【阿肥提煉】${ch.name} 耗費 10 張防卷成功提煉「臂甲強化卷軸」！`);
+        }
       }
     }
 
@@ -1396,7 +1467,8 @@ export class WorldSimulator {
     const skills = new Set(ch.skills || []);
     const needMap = new Map();
     for (const m of MASTERY_DEFS) {
-      if (m.cls !== ch.cls) continue;
+      if (m.cls !== ch.cls && m.cls !== 'all') continue;
+      if (m.minLv && (ch.level || 1) < m.minLv) continue;
       if (m.need) {
         const reqDef = MASTERY_DEFS.find(x => x.key === m.need);
         if (reqDef && (mstMap[m.need]?.lv || 0) < reqDef.cap) continue;
@@ -1438,7 +1510,8 @@ export class WorldSimulator {
     const skills = new Set(ch.skills || []);
     let needTotal = 0;
     for (const m of MASTERY_DEFS) {
-      if (m.cls !== ch.cls) continue;
+      if (m.cls !== ch.cls && m.cls !== 'all') continue;
+      if (m.minLv && (ch.level || 1) < m.minLv) continue;
       if (m.need) {
         const reqDef = MASTERY_DEFS.find(x => x.key === m.need);
         if (reqDef && (mstMap[m.need]?.lv || 0) < reqDef.cap) continue;
@@ -1522,7 +1595,8 @@ export class WorldSimulator {
     };
 
     for (const m of MASTERY_DEFS) {
-      if (m.cls !== ch.cls) continue;
+      if (m.cls !== ch.cls && m.cls !== 'all') continue;
+      if (m.minLv && (ch.level || 1) < m.minLv) continue;
       if (m.need) {
         const reqDef = MASTERY_DEFS.find(x => x.key === m.need);
         if (reqDef && (ch.mastery[m.need]?.lv || 0) < reqDef.cap) continue;
@@ -1533,7 +1607,7 @@ export class WorldSimulator {
         lv: 0,
         exp: 0,
         got: {},
-        on: false,
+        on: m.key === 'm_panacea',
         ab: pers === 'gambler' ? 'dmg' : pers === 'conservative' ? 'hit' : 'bal'
       });
       if (st.lv >= m.cap) continue;
@@ -1607,11 +1681,13 @@ export class WorldSimulator {
     // 0c2. Mastery contribution (materials/scrolls respecting 60% sell reserve) & Breakthrough
     this._tryProgressMastery(bot, rng);
 
-    // Craft 3 usable 純白的萬能藥 into a preferred 萬能藥 when below 20 total Panaceas
+    // Craft 3 usable 純白的萬能藥 into a preferred 萬能藥 when below Panacea cap (prioritize keeping 純白的萬能藥 for Lv.45+ 萬能藥精通 up to Lv.5)
     ch.pana = ch.pana || {};
+    const panaCap = getPanaceaCap(ch);
+    const panaMasteryNeed = (ch.level || 1) >= 45 ? Math.max(0, 5 - ((ch.mastery?.m_panacea?.lv) || 0)) : 0;
     let totalPanaUsed = Object.values(ch.pana).reduce((a, b) => a + b, 0);
-    if (totalPanaUsed < 20) {
-      const pureIdx = ch.inv.findIndex(x => cleanItemName(x.n) === '純白的萬能藥' && ((x.cnt || 1) - (x.sellCnt || 0)) >= 3);
+    if (totalPanaUsed < panaCap) {
+      const pureIdx = ch.inv.findIndex(x => cleanItemName(x.n) === '純白的萬能藥' && ((x.cnt || 1) - (x.sellCnt || 0)) >= panaMasteryNeed + 3);
       if (pureIdx >= 0) {
         const prefs = PANACEA_PREF[ch.cls] || ['str', 'con', 'dex'];
         const pickStat = prefs.find(s => ((ch.pana[s] || 0) + (ch.attr?.[s] || 8)) < 60) || prefs[0];
@@ -1624,7 +1700,32 @@ export class WorldSimulator {
       }
     }
 
-    // 0. Auto-use non-sell-reserved Panaceas (萬能藥), strictly max 20 bottles per player (and stat cap 60 for STR/INT/WIS/CHA)
+    // Open Pirate Chests (海賊寶箱) automatically (exact client _boxTable odds)
+    if (ch.personality !== 'merchant') {
+      const chestTotalW = PIRATE_CHEST_TABLE.reduce((s, r) => s + r[2], 0);
+      for (let ci = ch.inv.length - 1; ci >= 0; ci--) {
+        const cItem = ch.inv[ci];
+        if (!cItem || cleanItemName(cItem.n) !== '海賊寶箱') continue;
+        const opens = Math.min(5, cItem.cnt || 1);
+        for (let k = 0; k < opens; k++) {
+          removeItemFromInv(ch, ci, 1, false);
+          let rr = rng() * chestTotalW;
+          let picked = PIRATE_CHEST_TABLE[0];
+          for (const row of PIRATE_CHEST_TABLE) {
+            rr -= row[2];
+            if (rr <= 0) { picked = row; break; }
+          }
+          const [pName, pCnt] = picked;
+          addItemToInv(this.gd, ch, pName, pCnt);
+          if (pName === '德雷克的戒指' || /龍鱗$|BOSS結晶|曼波/.test(pName)) {
+            this._pushEvent(`【海賊寶箱】${ch.name} 開啟海賊寶箱獲得「${pName}${pCnt > 1 ? '×' + pCnt : ''}」！`);
+          }
+          if (!ch.inv[ci] || cleanItemName(ch.inv[ci].n) !== '海賊寶箱') break;
+        }
+      }
+    }
+
+    // 0. Auto-use non-sell-reserved Panaceas (萬能藥), up to getPanaceaCap(ch) (20 + 萬能藥精通 lv, max 25; stat cap 60 for STR/INT/WIS/CHA)
     for (let i = ch.inv.length - 1; i >= 0; i--) {
       const it = ch.inv[i];
       if (!it) continue;
@@ -1635,13 +1736,13 @@ export class WorldSimulator {
       if (!prefs.includes(st)) continue;
 
       totalPanaUsed = Object.values(ch.pana).reduce((a, b) => a + b, 0);
-      if (totalPanaUsed >= 20) break;
+      if (totalPanaUsed >= panaCap) break;
 
       const curStatTotal = (ch.attr?.[st] || 8) + (ch.pana[st] || 0);
       if (st !== 'con' && st !== 'dex' && curStatTotal >= 60) continue;
 
       let usable = (it.cnt || 1) - (it.sellCnt || 0);
-      while (usable > 0 && totalPanaUsed < 20) {
+      while (usable > 0 && totalPanaUsed < panaCap) {
         const curTot = (ch.attr?.[st] || 8) + (ch.pana[st] || 0);
         if (st !== 'con' && st !== 'dex' && curTot >= 60) break;
         removeItemFromInv(ch, i, 1, false);
@@ -1649,7 +1750,7 @@ export class WorldSimulator {
         totalPanaUsed += 1;
         usable -= 1;
         recalcCharStats(this.gd, ch);
-        this._pushEvent(`【萬能藥】${ch.name} 服用了 ${it.n}，${STAT_ZH[st]}永久 +1（累計 ${totalPanaUsed}/20 瓶）！`);
+        this._pushEvent(`【萬能藥】${ch.name} 服用了 ${it.n}，${STAT_ZH[st]}永久 +1（累計 ${totalPanaUsed}/${panaCap} 瓶）！`);
         if (!ch.inv[i] || cleanItemName(ch.inv[i].n) !== cleanItemName(it.n)) break;
       }
     }
@@ -1730,9 +1831,12 @@ export class WorldSimulator {
       if (!eq) return;
       const def = getItemDef(this.gd, eq.n);
       if (!def || def.noEnh) return;
-      const safe = def.type === '飾品' ? 0 : (+def.safe || 0);
+      const cleanEqName = cleanItemName(eq.n);
+      const isAncientArm = /^古代.+臂甲$/.test(cleanEqName);
+      const safe = (isAncientArm || def.type === '飾品') ? 0 : (+def.safe || 0);
       const curEn = eq.en || 0;
-      const blessedScroll = normalScroll === '對武器施法的卷軸' ? '祝福的 對武器施法的卷軸' : '祝福的 對盔甲施法的卷軸';
+      const actualScroll = isAncientArm ? '臂甲強化卷軸' : normalScroll;
+      const blessedScroll = isAncientArm ? null : (actualScroll === '對武器施法的卷軸' ? '祝福的 對武器施法的卷軸' : '祝福的 對盔甲施法的卷軸');
 
       // Rule 4: Cursed equipment -> use normal weapon/armor scroll to blow it up, UNLESS en > safe + 3 (keep it!)
       if (eq.bl === '詛咒的') {
@@ -1740,11 +1844,11 @@ export class WorldSimulator {
           // Exceeded safe + 3 -> keep! Do not risk breaking it
           return;
         }
-        const sIdx = ch.inv.findIndex(x => cleanItemName(x.n) === normalScroll && ((x.cnt || 1) - (x.sellCnt || 0)) > 0);
-        const scrollEst = this._estimateBaseUnitPrice(normalScroll);
+        const sIdx = ch.inv.findIndex(x => cleanItemName(x.n) === actualScroll && ((x.cnt || 1) - (x.sellCnt || 0)) > 0);
+        const scrollEst = this._estimateBaseUnitPrice(actualScroll);
         if (sIdx >= 0) {
           removeItemFromInv(ch, sIdx, 1, false);
-        } else if (ch.gold >= scrollEst * 1.4) {
+        } else if (!isAncientArm && ch.gold >= scrollEst * 1.4) {
           ch.gold -= scrollEst;
         } else {
           return;
@@ -1756,6 +1860,8 @@ export class WorldSimulator {
           if (eq.en > safe + 3) {
             this._pushEvent(`【詛咒神裝保留】${ch.name} 硬點詛咒「${eq.n}」衝破至 +${eq.en}（超過安定+3，決定保留）！`);
           }
+        } else if (isAncientArm && curEn <= 3) {
+          eq.en = Math.max(0, curEn - 1);
         } else if (curEn >= safe) {
           this._pushEvent(`【詛咒爆裂】${ch.name} 故意用卷軸點爆了詛咒的 +${curEn} ${eq.n}`);
           delete ch.eq[slotKey];
@@ -1777,19 +1883,21 @@ export class WorldSimulator {
       }
 
       const tier = getGearTier(this.gd, eq.n);
-      const maxDesired = (ch.personality === 'gambler' && slotKey !== 'wpn')
-        ? (tier === 'low' ? safe : safe + 1)
-        : getGearMaxEnhance(this.gd, eq.n, ch.personality, safe);
+      const maxDesired = isAncientArm
+        ? (ch.personality === 'gambler' ? 9 : ch.personality === 'conservative' ? 3 : 7)
+        : ((ch.personality === 'gambler' && slotKey !== 'wpn')
+          ? (tier === 'low' ? safe : safe + 1)
+          : getGearMaxEnhance(this.gd, eq.n, ch.personality, safe));
       if (curEn >= maxDesired) return;
 
       // Safe-zone instant fill: mid/high gear (or Lv.30+ low gear) fills up to +safe; early low gear (< Lv.30) uses looted bag scrolls only
       if (curEn < safe) {
-        const normalCost = this._estimateBaseUnitPrice(normalScroll);
+        const normalCost = this._estimateBaseUnitPrice(actualScroll);
         const allowNpcSafeFill = tier !== 'low' || (ch.level || 1) >= 30;
         let didFill = false;
         let guard = 0;
         while ((eq.en || 0) < safe && guard++ < 12) {
-          const sIdxSafe = ch.inv.findIndex(x => cleanItemName(x.n) === normalScroll && ((x.cnt || 1) - (x.sellCnt || 0)) > 0);
+          const sIdxSafe = ch.inv.findIndex(x => cleanItemName(x.n) === actualScroll && ((x.cnt || 1) - (x.sellCnt || 0)) > 0);
           if (sIdxSafe >= 0) {
             removeItemFromInv(ch, sIdxSafe, 1, false);
           } else if (allowNpcSafeFill && ch.gold >= Math.max(normalCost * 2, 100000)) {
@@ -1803,11 +1911,11 @@ export class WorldSimulator {
         if (didFill || (eq.en || 0) < safe) return;
       }
 
-      // Over-safe single-step risk per tick (mid/high gear only; never waste blessed scrolls on low-tier gear)
+      // Over-safe single-step risk per tick (mid/high gear only; never waste blessed scrolls on low-tier gear or ancient armguards)
       if (tier === 'low') return;
-      const bIdx = ch.inv.findIndex(x => cleanItemName(x.n) === blessedScroll && ((x.cnt || 1) - (x.sellCnt || 0)) > 0);
-      const bCost = this._estimateBaseUnitPrice(blessedScroll);
-      const useBlessed = bIdx >= 0 || ((ch.level || 1) >= 40 && ch.gold >= bCost * 3 && curEn >= safe - 1 && rng() < 0.2);
+      const bIdx = blessedScroll ? ch.inv.findIndex(x => cleanItemName(x.n) === blessedScroll && ((x.cnt || 1) - (x.sellCnt || 0)) > 0) : -1;
+      const bCost = blessedScroll ? this._estimateBaseUnitPrice(blessedScroll) : 0;
+      const useBlessed = blessedScroll && (bIdx >= 0 || ((ch.level || 1) >= 40 && ch.gold >= bCost * 3 && curEn >= safe - 1 && rng() < 0.2));
       if (useBlessed) {
         if (bIdx >= 0) removeItemFromInv(ch, bIdx, 1, false);
         else ch.gold -= bCost;
@@ -1833,7 +1941,7 @@ export class WorldSimulator {
         return;
       }
 
-      const sIdx = ch.inv.findIndex(x => cleanItemName(x.n) === normalScroll && ((x.cnt || 1) - (x.sellCnt || 0)) > 0);
+      const sIdx = ch.inv.findIndex(x => cleanItemName(x.n) === actualScroll && ((x.cnt || 1) - (x.sellCnt || 0)) > 0);
       if (sIdx < 0) return;
       const prob = calcEnhanceProb(this.gd, eq.n, curEn, false, enhMul);
       if (!prob) return;
@@ -1841,9 +1949,13 @@ export class WorldSimulator {
       removeItemFromInv(ch, sIdx, 1, false);
       if (rng() < prob[0]) {
         eq.en = curEn + 1;
-        if (eq.en >= safe + 2) {
+        if (isAncientArm && eq.en >= 5) {
+          this._pushEvent(`【古代臂甲強化】${ch.name} 把 ${eq.n} 強化到了 +${eq.en}！`);
+        } else if (eq.en >= safe + 2) {
           this._pushEvent(`【強化成功】${ch.name} 把 ${eq.n} 衝到了 +${eq.en}！`);
         }
+      } else if (isAncientArm && curEn <= 3) {
+        eq.en = Math.max(0, curEn - 1);
       } else if (curEn >= safe) {
         // Destroyed! Replaces from inventory if spare exists, else unequipped
         this._pushEvent(`【衝裝爆裂】${ch.name} 的 +${curEn} ${eq.n} 強化失敗碎裂了`);
@@ -1939,11 +2051,12 @@ export class WorldSimulator {
         const clean = cleanItemName(it.n);
         if (clean === '藍鑽' || clean === '祝福粉末' || /無法交易|無法上架/.test((def?.desc || []).join(''))) continue;
         if (isPanaceaItem(clean)) {
-          const sellQuota = totalPanaUsed >= 20 ? (it.cnt || 1) : (it.sellCnt || 0);
+          const allCapDone = totalPanaUsed >= panaCap && (clean !== '純白的萬能藥' || panaMasteryNeed === 0);
+          const sellQuota = allCapDone ? (it.cnt || 1) : (it.sellCnt || 0);
           if (sellQuota > 0 && canListKey(it)) {
             const batchCnt = Math.min(sellQuota, clean === '純白的萬能藥' ? 3 : 1);
             markListedKey(it);
-            this._createMarketListing(bot, i, batchCnt, rng, true);
+            this._createMarketListing(bot, i, batchCnt, rng, sellQuota > 0);
           }
           continue;
         }
@@ -2111,12 +2224,10 @@ export class WorldSimulator {
         }
       }
 
-      // Cheap unmodified basic gear (<=200 sell value & not needed for mastery) goes straight to NPC instead of clogging Exchange/bag
-      if (isGear && !it.n.startsWith('★') && !hasEquipUpgrades(it) && masteryNeedQty === 0 && (def.sell || 0) <= 200) {
-        if (!def?.noSell) {
-          ch.gold += Math.max(1, def.sell || 10);
-          removeItemFromInv(ch, i, 1);
-        }
+      // Cheap unmodified basic gear (<=200 sell value, not noSell event/set gear & not needed for mastery) goes straight to NPC instead of clogging Exchange/bag
+      if (isGear && !it.n.startsWith('★') && !hasEquipUpgrades(it) && masteryNeedQty === 0 && !def?.noSell && (def.sell || 0) <= 200) {
+        ch.gold += Math.max(1, def.sell || 10);
+        removeItemFromInv(ch, i, 1);
         continue;
       }
 
@@ -2135,8 +2246,9 @@ export class WorldSimulator {
       const candGearTier = getGearTier(this.gd, clean);
       const keepForGamble = isSuperiorSpareWpn || isDarkKupuBase || (candGearTier !== 'low' && isGear && !hasEquipUpgrades(it) && !String(it.n).startsWith('★') && isGambleResalePers && (def.sell || 0) >= 1200 && !def.noEnh && def.type !== '飾品');
 
-      const isHighTier = isBook || isBlessPrefixScroll(clean) || it.n.startsWith('★') || (isGear && (hasEquipUpgrades(it) || (def.sell || 0) >= 1500));
-      const listProb = keepForGamble ? 0.35 : (isHighTier ? 1.0 : (isGear || isScrollOrProp ? 0.55 : 0.45));
+      const isPirateOrMambo = /^(藍海賊|曼波)/.test(clean);
+      const isHighTier = isBook || isBlessPrefixScroll(clean) || it.n.startsWith('★') || /^古代.+臂甲$/.test(clean) || clean === '德雷克的戒指' || /^曼波/.test(clean) || (isGear && (hasEquipUpgrades(it) || (def.sell || 0) >= 1500));
+      const listProb = keepForGamble ? 0.35 : (isHighTier ? 1.0 : (isPirateOrMambo ? 0.85 : (isGear || isScrollOrProp ? 0.55 : 0.45)));
 
       if (!isHalfEnhanced && canListMore && canListKey(it) && rng() < listProb) {
         const batchCnt = isGear ? 1 : Math.min(it.cnt || 1, 5);
@@ -2145,9 +2257,11 @@ export class WorldSimulator {
         continue;
       }
 
-      // Clean overflow junk to NPC when bag gets crowded (never discard needed Mastery items, high-tier ★/Pandora, protected gamble, or half-enhanced gears!)
+      // Clean overflow junk to NPC when bag gets crowded (or drop surplus un-upgraded noSell pirate gear duplicates if bag overflows)
       const npcThreshold = canUseMarket ? 52 : 32;
-      if (!isHalfEnhanced && !keepForGamble && masteryNeedQty === 0 && !isHighTier && !def?.noSell && (ch.inv.length > npcThreshold || (!canUseMarket && !isBook && !isGear && rng() < 0.35) || (isGear && ch.inv.length > (canUseMarket ? 44 : 28) && !it.n.startsWith('★') && !hasEquipUpgrades(it)))) {
+      if (def?.noSell && isPirateOrMambo && !hasEquipUpgrades(it) && ch.inv.length > 54) {
+        removeItemFromInv(ch, i, 1);
+      } else if (!isHalfEnhanced && !keepForGamble && masteryNeedQty === 0 && !isHighTier && !def?.noSell && (ch.inv.length > npcThreshold || (!canUseMarket && !isBook && !isGear && rng() < 0.35) || (isGear && ch.inv.length > (canUseMarket ? 44 : 28) && !it.n.startsWith('★') && !hasEquipUpgrades(it)))) {
         const sellGold = Math.max(1, (def && def.sell && def.sell < 1000000) ? def.sell : 10) * (isGear ? 1 : (it.cnt || 1));
         ch.gold += sellGold;
         if (isGear) removeItemFromInv(ch, i, 1);
@@ -2366,22 +2480,24 @@ export class WorldSimulator {
       if (pers === 'gambler' && def.type === '防具' && (def.sell || 0) < 2500) continue;
       if (!hasEquipUpgrades(it) && this._getMasteryNeedCount(ch, clean) > 0) continue;
 
-      const safe = +def.safe || 0;
+      const isAncientArm = /^古代.+臂甲$/.test(clean);
+      const safe = isAncientArm ? 0 : (+def.safe || 0);
       const curItemEn = it.en || 0;
       const isArm = def.type === '防具';
-      const tierMaxEx = gearTier === 'mid' ? 2 : 3;
+      const tierMaxEx = isAncientArm ? 5 : (gearTier === 'mid' ? 2 : 3);
       const minEx = (pers === 'gambler' && isArm) ? 0 : Math.min(tierMaxEx, spec.minExtra);
-      const maxEx = (pers === 'gambler' && isArm) ? 1 : Math.min(tierMaxEx, spec.maxExtra);
+      const maxEx = isAncientArm ? 5 : ((pers === 'gambler' && isArm) ? 1 : Math.min(tierMaxEx, spec.maxExtra));
       const extra = rng() < spec.overProb ? maxEx : minEx;
       const targetEn = safe + extra;
       if (curItemEn >= targetEn) continue;
 
-      const normalScroll = def.type === '武器' ? '對武器施法的卷軸' : '對盔甲施法的卷軸';
+      const normalScroll = isAncientArm ? '臂甲強化卷軸' : (def.type === '武器' ? '對武器施法的卷軸' : '對盔甲施法的卷軸');
       const normalCost = this._estimateBaseUnitPrice(normalScroll);
+      const bagOnlyScroll = spec.useBagOnly || isAncientArm;
       const needToSafe = Math.max(0, safe - curItemEn);
       if (needToSafe > 0) {
         const bagUsableScrolls = ch.inv.reduce((s, x) => cleanItemName(x?.n) === normalScroll ? s + Math.max(0, (x.cnt || 1) - (x.sellCnt || 0)) : s, 0);
-        const canAffordRemain = !spec.useBagOnly && ch.gold >= Math.max(normalCost * 5, 30000000) + normalCost * Math.max(0, needToSafe - bagUsableScrolls);
+        const canAffordRemain = !bagOnlyScroll && ch.gold >= Math.max(normalCost * 5, 30000000) + normalCost * Math.max(0, needToSafe - bagUsableScrolls);
         if (bagUsableScrolls < needToSafe && !canAffordRemain) continue;
       }
       const consumeOrBuyScroll = () => {
@@ -2391,7 +2507,7 @@ export class WorldSimulator {
           return true;
         }
         // Merchants never spend cash buying extra scrolls off-Exchange to gamble; rich gamblers/balanced may when >= 30M
-        if (!spec.useBagOnly && ch.gold >= Math.max(normalCost * 5, 30000000)) {
+        if (!bagOnlyScroll && ch.gold >= Math.max(normalCost * 5, 30000000)) {
           ch.gold -= normalCost;
           return true;
         }
@@ -2409,13 +2525,16 @@ export class WorldSimulator {
       // Step 2: attempt over-safe upgrade towards targetEn (1 risky tap per tick above safe)
       if ((it.en || 0) >= safe && (it.en || 0) < targetEn) {
         if (consumeOrBuyScroll()) {
-          const prob = calcEnhanceProb(this.gd, it.n, it.en || 0, false, enhMul);
+          const curSpareEn = it.en || 0;
+          const prob = calcEnhanceProb(this.gd, it.n, curSpareEn, false, enhMul);
           if (prob) {
             if (rng() < prob[0]) {
-              it.en = (it.en || 0) + 1;
+              it.en = curSpareEn + 1;
               if (it.en >= safe + 2) {
                 this._pushEvent(`【商賭衝裝】${ch.name} 將備品 ${it.n} 衝到 +${it.en} 準備上架！`);
               }
+            } else if (isAncientArm && curSpareEn <= 3) {
+              it.en = Math.max(0, curSpareEn - 1);
             } else {
               const curInvIdx = ch.inv.indexOf(it);
               if (curInvIdx >= 0) ch.inv.splice(curInvIdx, 1);
@@ -2444,7 +2563,7 @@ export class WorldSimulator {
     const persSpec = PERSONALITY_SPECS[bot.char.personality] || PERSONALITY_SPECS.balanced;
     const factor = persSpec.priceMin + rng() * (persSpec.priceMax - persSpec.priceMin);
     const price = Math.max(100, Math.round((est * factor) / 100) * 100);
-    const isAuc = rng() < 0.25;
+    const isAuc = false;
 
     const id = ++this.market.seq;
     this.market.list.unshift({
@@ -2481,11 +2600,14 @@ export class WorldSimulator {
     if (pers !== 'merchant' && rng() >= 0.58) return;
 
     const budgetCap = 0.75;
+    const panaCap = getPanaceaCap(ch);
     const totalPanaUsed = Object.values(ch.pana || {}).reduce((a, b) => a + b, 0);
+    const needPanaceaMastery = (ch.level || 1) >= 45 && ((ch.mastery?.m_panacea?.lv) || 0) < 5;
 
     // Count self-use (non-sellCnt) enhance scrolls already held so bots don't hoard-buy Exchange scrolls blindly
     let usableWpnScrolls = 0;
     let usableArmScrolls = 0;
+    let usableArmgScrolls = 0;
     let usableBlessScrolls = 0;
     let usableBlessPrefix = 0;
     let gambleSpareTargets = 0;
@@ -2495,6 +2617,7 @@ export class WorldSimulator {
       const u = Math.max(0, (x.cnt || 1) - (x.sellCnt || 0));
       if (c === '對武器施法的卷軸') usableWpnScrolls += u;
       else if (c === '對盔甲施法的卷軸') usableArmScrolls += u;
+      else if (c === '臂甲強化卷軸') usableArmgScrolls += u;
       else if (/^祝福的 對(武器|盔甲)施法的卷軸$/.test(c)) usableBlessScrolls += u;
       else if (isBlessPrefixScroll(c)) usableBlessPrefix += u;
       else if (!hasEquipUpgrades(x) && !String(x.n).startsWith('★')) {
@@ -2542,7 +2665,8 @@ export class WorldSimulator {
     const mstMap = ch.mastery || {};
     const chSkillsSet = new Set(ch.skills || []);
     for (const m of MASTERY_DEFS) {
-      if (m.cls !== ch.cls) continue;
+      if (m.cls !== ch.cls && m.cls !== 'all') continue;
+      if (m.minLv && (ch.level || 1) < m.minLv) continue;
       if (m.need) {
         const reqDef = MASTERY_DEFS.find(x => x.key === m.need);
         if (reqDef && (mstMap[m.need]?.lv || 0) < reqDef.cap) continue;
@@ -2593,13 +2717,18 @@ export class WorldSimulator {
         }
       }
     }
-    if (totalPanaUsed < 20) {
+    if (totalPanaUsed < panaCap || needPanaceaMastery) {
       desiredNames.add('純白的萬能藥');
-      const prefs = PANACEA_PREF[ch.cls] || ['str', 'con', 'dex'];
-      for (const st of prefs) desiredNames.add(`萬能藥(${st.toUpperCase()})`);
+      if (totalPanaUsed < panaCap) {
+        const prefs = PANACEA_PREF[ch.cls] || ['str', 'con', 'dex'];
+        for (const st of prefs) desiredNames.add(`萬能藥(${st.toUpperCase()})`);
+      }
     }
+    const ownsAncientArmguard = /^古代.+臂甲$/.test(cleanItemName(ch.eq?.shield?.n || ''))
+      || (ch.inv || []).some(x => /^古代.+臂甲$/.test(cleanItemName(x?.n || '')));
     if (usableWpnScrolls < scrollBuyCap) desiredNames.add('對武器施法的卷軸');
     if (usableArmScrolls < scrollBuyCap) desiredNames.add('對盔甲施法的卷軸');
+    if (ownsAncientArmguard && usableArmgScrolls < 4) desiredNames.add('臂甲強化卷軸');
     if (usableBlessScrolls < 3) {
       desiredNames.add('祝福的 對武器施法的卷軸');
       desiredNames.add('祝福的 對盔甲施法的卷軸');
@@ -2716,12 +2845,12 @@ export class WorldSimulator {
         }
       }
 
-      // Check Panacea (萬能藥) demand: buyers stop buying Panaceas once maxed at 20 bottles
-      if (!want && isPanaceaItem(clean) && totalPanaUsed < 20 && askPrice <= ch.gold * 0.65) {
-        if (clean === '純白的萬能藥') {
+      // Check Panacea (萬能藥) demand: buyers stop once maxed at getPanaceaCap(ch) (20 + 萬能藥精通 lv, or still need 純白的萬能藥 for lv < 5)
+      if (!want && isPanaceaItem(clean) && askPrice <= ch.gold * 0.65) {
+        if (clean === '純白的萬能藥' && (totalPanaUsed < panaCap || needPanaceaMastery)) {
           want = true;
           selfNeed = true;
-        } else {
+        } else if (totalPanaUsed < panaCap) {
           const pm = /^萬能藥\((STR|DEX|CON|INT|WIS|CHA)\)$/.exec(clean);
           const st = pm?.[1]?.toLowerCase();
           const prefs = PANACEA_PREF[ch.cls] || ['str', 'con', 'dex'];
@@ -2734,7 +2863,7 @@ export class WorldSimulator {
         }
       }
 
-      // Check enhance scroll demand (merchant < 5 self-use; rich non-merchants also seek blessed scrolls; stop over-buying for low-tier capped gear)
+      // Check enhance scroll demand (merchant < 5 self-use; rich non-merchants also seek blessed scrolls; ancient armguards seek 臂甲強化卷軸)
       if (!want && isEnhanceScroll(clean) && ch.gold >= askPrice * 2) {
         const wpn = ch.eq.wpn;
         const wpnTier = wpn ? getGearTier(this.gd, wpn.n) : 'low';
@@ -2748,6 +2877,7 @@ export class WorldSimulator {
         else if (rng() < wantProb) {
           if (clean === '對武器施法的卷軸' && usableWpnScrolls < scrollBuyCap && ((wpn && ((wpn.en || 0) < targetWpnEn || wpn.bl === '詛咒的')) || hasSuperiorSpareWpn || pers === 'gambler')) { want = true; selfNeed = true; }
           if (clean === '對盔甲施法的卷軸' && usableArmScrolls < scrollBuyCap && ((arm && ((arm.en || 0) < targetArmEn || arm.bl === '詛咒的')))) { want = true; selfNeed = true; }
+          if (clean === '臂甲強化卷軸' && usableArmgScrolls < 4 && ownsAncientArmguard) { want = true; selfNeed = true; }
         }
       }
 
@@ -3133,6 +3263,110 @@ export class WorldSimulator {
     }
   }
 
+  _runWorldBossRaid(rng) {
+    const WORLD_BOSSES_MID = [
+      { n: '西瑪', lv: 42, hp: 400000, req: 50, drops: [['保護者斗篷', 0], ['長靴', 0], ['西瑪之帽', 1], ['力量項鍊', 1], ['對武器施法的卷軸', 0], ['對盔甲施法的卷軸', 0], ['對飾品施法的卷軸', 0], ['魔法寶石', 0], ['鑽石', 0], ['品質鑽石', 0], ['高品質鑽石', 0], ['魔法書(通暢氣脈術)', 0], ['魔法書(加速術)', 0], ['藍色藥水', 0], ['魔法書(強力加速術)', 0], ['精靈水晶(暴風之眼)', 0], ['魔法書(弱化術)', 0], ['祝福的 對武器施法的卷軸', 1], ['祝福的 對盔甲施法的卷軸', 1], ['BOSS結晶', 0]] },
+      { n: '巴土瑟', lv: 43, hp: 400000, req: 50, drops: [['保護者斗篷', 0], ['長靴', 0], ['巴土瑟之帽', 1], ['變形控制戒指', 1], ['智力項鍊', 1], ['對武器施法的卷軸', 0], ['對盔甲施法的卷軸', 0], ['對飾品施法的卷軸', 0], ['魔法寶石', 0], ['綠寶石', 0], ['品質綠寶石', 0], ['高品質綠寶石', 0], ['魔法書(魔法相消術)', 0], ['藍色藥水', 0], ['魔法書(震裂術)', 0], ['精靈水晶(地面障礙)', 0], ['精靈水晶(大地的祝福)', 0], ['祝福的 對武器施法的卷軸', 1], ['祝福的 對盔甲施法的卷軸', 1], ['BOSS結晶', 0]] },
+      { n: '卡士柏', lv: 44, hp: 400000, req: 50, drops: [['保護者斗篷', 0], ['長靴', 0], ['卡士柏之帽', 1], ['變形控制戒指', 1], ['力量項鍊', 1], ['對武器施法的卷軸', 0], ['對盔甲施法的卷軸', 0], ['對飾品施法的卷軸', 0], ['魔法寶石', 0], ['紅寶石', 0], ['品質紅寶石', 0], ['高品質紅寶石', 0], ['魔法書(燃燒的火球)', 0], ['藍色藥水', 0], ['精靈水晶(舞躍之火)', 0], ['精靈水晶(大地屏障)', 0], ['魔法書(烈炎術)', 0], ['祝福的 對武器施法的卷軸', 1], ['祝福的 對盔甲施法的卷軸', 1], ['BOSS結晶', 0]] },
+      { n: '馬庫爾', lv: 45, hp: 400000, req: 50, drops: [['保護者斗篷', 0], ['長靴', 0], ['馬庫爾之帽', 1], ['傳送控制戒指', 1], ['力量項鍊', 1], ['對武器施法的卷軸', 0], ['對盔甲施法的卷軸', 0], ['對飾品施法的卷軸', 0], ['魔法寶石', 0], ['藍寶石', 0], ['品質藍寶石', 0], ['高品質藍寶石', 0], ['藍色藥水', 0], ['精靈水晶(魂體轉換)', 0], ['精靈水晶(生命之泉)', 0], ['祝福的 對武器施法的卷軸', 1], ['祝福的 對盔甲施法的卷軸', 1], ['BOSS結晶', 0]] },
+      { n: '伊弗利特', lv: 45, hp: 400000, req: 50, drops: [['抗魔法鏈甲', 0], ['武士刀', 0], ['金屬盔甲', 0], ['鏈甲', 0], ['對武器施法的卷軸', 0], ['對盔甲施法的卷軸', 0], ['對飾品施法的卷軸', 0], ['品質鑽石', 0], ['高品質鑽石', 0], ['品質綠寶石', 0], ['高品質綠寶石', 0], ['品質紅寶石', 0], ['高品質紅寶石', 0], ['品質藍寶石', 0], ['高品質藍寶石', 0], ['魔法書(燃燒的火球)', 0], ['魔法書(通暢氣脈術)', 0], ['魔法書(體魄強健術)', 0], ['魔法書(魔法相消術)', 0], ['藍色藥水', 0], ['魔法書(火風暴)', 1], ['精靈水晶(魔法消除)', 0], ['精靈水晶(三重矢)', 0], ['魔法書(烈炎術)', 0], ['精靈水晶(屬性之火)', 1], ['祝福的 對武器施法的卷軸', 1], ['祝福的 對盔甲施法的卷軸', 1], ['BOSS結晶', 0]] },
+      { n: '歐林你這個背叛者', lv: 45, hp: 1600000, req: 45, drops: [['保護者斗篷', 0], ['長靴', 0], ['西瑪之帽', 1], ['力量項鍊', 1], ['對武器施法的卷軸', 0], ['對盔甲施法的卷軸', 0], ['對飾品施法的卷軸', 0], ['魔法寶石', 0], ['鑽石', 0], ['品質鑽石', 0], ['高品質鑽石', 0], ['魔法書(通暢氣脈術)', 0], ['魔法書(加速術)', 0], ['藍色藥水', 0], ['魔法書(強力加速術)', 0], ['精靈水晶(暴風之眼)', 0], ['魔法書(弱化術)', 0], ['祝福的 對武器施法的卷軸', 1], ['祝福的 對盔甲施法的卷軸', 1], ['BOSS結晶', 0], ['巴土瑟之帽', 1], ['變形控制戒指', 1], ['智力項鍊', 1], ['綠寶石', 0], ['品質綠寶石', 0], ['高品質綠寶石', 0], ['魔法書(魔法相消術)', 0], ['魔法書(震裂術)', 0], ['精靈水晶(地面障礙)', 0], ['精靈水晶(大地的祝福)', 0], ['卡士柏之帽', 1], ['紅寶石', 0], ['品質紅寶石', 0], ['高品質紅寶石', 0], ['魔法書(燃燒的火球)', 0], ['精靈水晶(舞躍之火)', 0], ['精靈水晶(大地屏障)', 0], ['魔法書(烈炎術)', 0], ['馬庫爾之帽', 1], ['傳送控制戒指', 1], ['藍寶石', 0], ['品質藍寶石', 0], ['高品質藍寶石', 0], ['精靈水晶(魂體轉換)', 0], ['精靈水晶(生命之泉)', 0]] },
+      { n: '飛龍', lv: 48, hp: 400000, req: 45, drops: [['飛龍的爪子', 0], ['自我加速藥水', 0], ['對武器施法的卷軸', 0], ['對盔甲施法的卷軸', 0], ['對飾品施法的卷軸', 0], ['魔法寶石', 0], ['鑽石', 0], ['品質鑽石', 0], ['高品質鑽石', 0], ['綠寶石', 0], ['品質綠寶石', 0], ['高品質綠寶石', 0], ['紅寶石', 0], ['品質紅寶石', 0], ['高品質紅寶石', 0], ['藍寶石', 0], ['品質藍寶石', 0], ['高品質藍寶石', 0], ['魔法書(神聖疾走)', 0], ['藍色藥水', 0], ['魔法書(震裂術)', 0], ['精靈水晶(魔法消除)', 0], ['精靈水晶(暴風之眼)', 0], ['精靈水晶(三重矢)', 0], ['精靈水晶(屬性之火)', 1], ['祝福的 對武器施法的卷軸', 1], ['祝福的 對盔甲施法的卷軸', 1], ['BOSS結晶', 0]] },
+      { n: '龍之谷雙龍', lv: 48, hp: 600000, req: 45, drops: [['飛龍的爪子', 0], ['自我加速藥水', 0], ['對武器施法的卷軸', 0], ['對盔甲施法的卷軸', 0], ['對飾品施法的卷軸', 0], ['魔法寶石', 0], ['鑽石', 0], ['品質鑽石', 0], ['高品質鑽石', 0], ['綠寶石', 0], ['品質綠寶石', 0], ['高品質綠寶石', 0], ['紅寶石', 0], ['品質紅寶石', 0], ['高品質紅寶石', 0], ['藍寶石', 0], ['品質藍寶石', 0], ['高品質藍寶石', 0], ['魔法書(神聖疾走)', 0], ['藍色藥水', 0], ['魔法書(震裂術)', 0], ['精靈水晶(魔法消除)', 0], ['精靈水晶(暴風之眼)', 0], ['精靈水晶(三重矢)', 0], ['精靈水晶(屬性之火)', 1], ['祝福的 對武器施法的卷軸', 1], ['祝福的 對盔甲施法的卷軸', 1], ['BOSS結晶', 0]] },
+      { n: '黑長者', lv: 50, hp: 500000, req: 50, drops: [['抗魔法斗篷', 0], ['手套', 0], ['黑長者長袍', 1], ['黑長者涼鞋', 1], ['精神腰帶', 0], ['對武器施法的卷軸', 0], ['對盔甲施法的卷軸', 0], ['對飾品施法的卷軸', 0], ['魔法寶石', 0], ['魔法書(極道落雷)', 0], ['魔法書(迷魅術)', 0], ['魔法書(體魄強健術)', 0], ['藍色藥水', 0], ['魔法書(冰錐)', 0], ['精靈玉', 0], ['精靈水晶(魂體轉換)', 0], ['精靈水晶(生命之泉)', 0], ['祝福的 對武器施法的卷軸', 1], ['祝福的 對盔甲施法的卷軸', 1], ['BOSS結晶', 0]] },
+      { n: '變形怪首領', lv: 50, hp: 500000, req: 50, drops: [['雙手劍', 0], ['力量魔法杖', 0], ['青銅盔甲', 0], ['對武器施法的卷軸', 0], ['對盔甲施法的卷軸', 0], ['對飾品施法的卷軸', 0], ['魔法書(召喚術)', 1], ['精靈水晶(魔法消除)', 0], ['技術書(衝擊之暈)', 0], ['技術書(增幅防禦)', 0], ['技術書(尖刺盔甲)', 1], ['技術書(堅固防護)', 0], ['變形怪的血', 0], ['祝福的 對武器施法的卷軸', 1], ['祝福的 對盔甲施法的卷軸', 1], ['BOSS結晶', 0]] },
+      { n: '巴風特', lv: 50, hp: 500000, req: 50, drops: [['武士刀', 0], ['雙手劍', 0], ['金屬盔甲', 0], ['隱身斗篷', 1], ['手套', 0], ['傳送控制戒指', 1], ['老舊的身體腰帶', 0], ['老舊的靈魂腰帶', 0], ['身體腰帶', 0], ['靈魂腰帶', 0], ['自我加速藥水', 0], ['對武器施法的卷軸', 0], ['對盔甲施法的卷軸', 0], ['對飾品施法的卷軸', 0], ['魔法寶石', 0], ['鑽石', 0], ['品質鑽石', 0], ['高品質鑽石', 0], ['綠寶石', 0], ['品質綠寶石', 0], ['高品質綠寶石', 0], ['品質藍寶石', 0], ['高品質藍寶石', 0], ['魔法書(迷魅術)', 0], ['魔法書(地裂術)', 0], ['魔法書(召喚術)', 1], ['魔法書(岩牢)', 0], ['魔法書(震裂術)', 0], ['精靈玉', 0], ['精靈水晶(舞躍之火)', 0], ['魔法書(魔法屏障)', 0], ['魔法書(弱化術)', 0], ['魔法書(祝福魔法武器)', 0], ['祝福的 對盔甲施法的卷軸', 1], ['祝福的 對武器施法的卷軸', 1], ['BOSS結晶', 0]] },
+      { n: '克特', lv: 51, hp: 500000, req: 50, drops: [['貝卡合金', 0], ['武士刀', 0], ['長劍', 0], ['雙手劍', 0], ['青銅盔甲', 0], ['T恤', 0], ['保護者斗篷', 0], ['大盾牌', 0], ['反射之盾', 1], ['長靴', 0], ['手套', 0], ['銀騎士之盾', 0], ['克特手套', 1], ['克特盔甲', 1], ['克特長靴', 1], ['克特頭盔', 1], ['對武器施法的卷軸', 0], ['對盔甲施法的卷軸', 0], ['對飾品施法的卷軸', 0], ['藍色藥水', 0], ['魔法書(狂暴術)', 0], ['技術書(衝擊之暈)', 0], ['技術書(增幅防禦)', 0], ['技術書(尖刺盔甲)', 1], ['技術書(堅固防護)', 0], ['祝福的 對盔甲施法的卷軸', 1], ['祝福的 對武器施法的卷軸', 1], ['BOSS結晶', 0]] },
+      { n: '死亡騎士', lv: 52, hp: 500000, req: 50, drops: [['武士刀', 0], ['雙手劍', 0], ['骰子匕首', 0], ['金屬盔甲', 0], ['隱身斗篷', 1], ['手套', 0], ['死亡騎士手套', 1], ['死亡騎士盔甲', 1], ['死亡騎士長靴', 1], ['死亡騎士頭盔', 1], ['變形控制戒指', 1], ['力量項鍊', 1], ['老舊的精神腰帶', 0], ['老舊的靈魂腰帶', 0], ['精神腰帶', 0], ['靈魂腰帶', 0], ['對武器施法的卷軸', 0], ['對盔甲施法的卷軸', 0], ['對飾品施法的卷軸', 0], ['品質鑽石', 0], ['高品質鑽石', 0], ['魔法書(造屍術)', 0], ['魔法書(龍捲風)', 1], ['魔法書(返生術)', 1], ['魔法書(疾病術)', 0], ['技術書(堅固防護)', 0], ['魔法書(烈炎術)', 0], ['精靈水晶(烈焰之魂)', 1], ['祝福的 對盔甲施法的卷軸', 1], ['祝福的 對武器施法的卷軸', 1], ['黑暗精靈水晶(雙重破壞)', 1], ['BOSS結晶', 0]] }
+    ];
+    const WORLD_BOSSES_HIGH = [
+      { n: '冰之女王', lv: 56, hp: 500000, req: 50, drops: [['隱身斗篷', 1], ['鏈甲', 0], ['水晶手套', 0], ['傳送控制戒指', 1], ['智力項鍊', 1], ['精神項鍊', 1], ['老舊的精神腰帶', 0], ['老舊的靈魂腰帶', 0], ['精神腰帶', 0], ['靈魂腰帶', 0], ['自我加速藥水', 0], ['對武器施法的卷軸', 0], ['對盔甲施法的卷軸', 0], ['復活卷軸', 0], ['魔法寶石', 0], ['鑽石', 0], ['品質鑽石', 0], ['魔法書(召喚術)', 1], ['魔法書(隱身術)', 1], ['慎重藥水', 0], ['藍色藥水', 0], ['魔法書(火風暴)', 1], ['精靈玉', 0], ['精靈水晶(風之疾走)', 0], ['精靈水晶(生命之泉)', 0], ['精靈水晶(生命的祝福)', 0], ['精靈水晶(鋼鐵防護)', 1], ['魔法書(魔法屏障)', 0], ['魔法書(黑闇之影)', 0], ['魔法書(魔法封印)', 0], ['祝福的 對武器施法的卷軸', 1], ['祝福的 對盔甲施法的卷軸', 1], ['幽暗鋼爪', 0], ['幽暗雙刀', 0], ['幽暗十字弓', 0], ['BOSS結晶', 0]] },
+      { n: '巨蟻女皇', lv: 57, hp: 500000, req: 50, drops: [['抗魔法鏈甲', 0], ['武士刀', 0], ['金屬盔甲', 0], ['鏈甲', 0], ['力量魔法頭盔', 0], ['體質項鍊', 1], ['老舊的身體腰帶', 0], ['身體腰帶', 0], ['自我加速藥水', 0], ['對武器施法的卷軸', 0], ['對盔甲施法的卷軸', 0], ['對飾品施法的卷軸', 0], ['魔法寶石', 0], ['綠寶石', 0], ['品質綠寶石', 0], ['高品質綠寶石', 0], ['紅寶石', 0], ['品質紅寶石', 0], ['高品質紅寶石', 0], ['魔法書(高級治癒術)', 0], ['魔法書(迷魅術)', 0], ['魔法書(地裂術)', 0], ['魔法書(體力回復術)', 0], ['藍色藥水', 0], ['魔法書(岩牢)', 0], ['魔法書(強力加速術)', 0], ['精靈玉', 0], ['精靈水晶(魔法消除)', 0], ['魔法書(黑闇之影)', 0], ['祝福的 對武器施法的卷軸', 1], ['祝福的 對盔甲施法的卷軸', 1], ['BOSS結晶', 0]] },
+      { n: '不死鳥', lv: 59, hp: 500000, req: 50, drops: [['抗魔法鏈甲', 0], ['武士刀', 0], ['瑟魯基之劍', 0], ['金屬盔甲', 0], ['隱身斗篷', 1], ['鏈甲', 0], ['變形控制戒指', 1], ['力量項鍊', 1], ['敏捷項鍊', 1], ['老舊的精神腰帶', 0], ['老舊的靈魂腰帶', 0], ['精神腰帶', 0], ['靈魂腰帶', 0], ['自我加速藥水', 0], ['對武器施法的卷軸', 0], ['對盔甲施法的卷軸', 0], ['對飾品施法的卷軸', 0], ['高品質紅寶石', 0], ['魔法書(沉睡之霧)', 0], ['魔法書(聖結界)', 1], ['魔法書(流星雨)', 1], ['藍色藥水', 0], ['魔法書(火風暴)', 1], ['精靈水晶(舞躍之火)', 0], ['魔法書(烈炎術)', 0], ['祝福的 對武器施法的卷軸', 1], ['祝福的 對盔甲施法的卷軸', 1], ['BOSS結晶', 0]] },
+      { n: '扭曲的潔尼斯女王', lv: 70, hp: 100000, req: 55, drops: [['守護皮帶', 1], ['水晶短劍', 0], ['武士刀', 0], ['雙手劍', 0], ['瑟魯基之劍', 0], ['隱身斗篷', 1], ['抗魔法鏈甲', 0], ['水晶盔甲', 0], ['金屬盔甲', 0], ['力量手套', 0], ['潔尼斯戒指', 0], ['老舊的精神腰帶', 0], ['精神腰帶', 0], ['對武器施法的卷軸', 0], ['對盔甲施法的卷軸', 0], ['祝福的 對武器施法的卷軸', 1], ['祝福的 對盔甲施法的卷軸', 1], ['黑暗精靈水晶(燃燒鬥志)', 0], ['BOSS結晶', 0]] }
+    ];
+
+    this.bossState = this.bossState || { nextMidTick: 8, nextHighTick: 18, totalKills: 0 };
+    const resolveDropKey = (name) => {
+      if (this.gd.items[name]) return name;
+      if (this.gd.items['★' + name]) return '★' + name;
+      return null;
+    };
+
+    const runSpawn = (pool, isHigh) => {
+      const boss = pool[Math.floor(rng() * pool.length)];
+      const minLv = Math.max(40, boss.req || 45);
+      const eligible = this.bots.filter(b => b.char && (b.char.level || 1) >= minLv && b.char.personality !== 'merchant');
+      if (eligible.length < 8) return false;
+
+      // Sort strongest raiders to front and sample 8-15 raiders from top eligible tier
+      eligible.sort((a, b) => (b.char.level - a.char.level) || (calcPower(this.gd, b.char) - calcPower(this.gd, a.char)));
+      const cohort = eligible.slice(0, Math.min(eligible.length, 32));
+      for (let i = cohort.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [cohort[i], cohort[j]] = [cohort[j], cohort[i]];
+      }
+      const targetRaiders = Math.min(cohort.length, 8 + Math.floor(rng() * 8));
+      const raiders = cohort.slice(0, targetRaiders);
+
+      const bossMon = { n: boss.n, lv: boss.lv, hp: boss.hp, ac: -Math.floor(boss.lv / 2), atk: boss.lv * 2 };
+      const raidDps = raiders.reduce((sum, b) => sum + expectedMonsterDPS(this.gd, b.char, bossMon), 0);
+      if (raidDps * 2400 < boss.hp) {
+        this._pushEvent(`【世界王逃脫】${raiders.map(b => b.char.name).slice(0, 3).join('、')} 等 ${raiders.length} 位玩家挑戰「${boss.n}」，因戰力不足遺憾撤退！`);
+        return true;
+      }
+
+      const goldMul = this.cfg.multipliers.gold_mul ?? 1;
+      const expMul = this.cfg.multipliers.exp_mul ?? 1;
+      const dropMul = this.cfg.multipliers.drop_mul ?? 1;
+      const goldEach = Math.max(1000, Math.round(Math.min(600000, boss.hp * 0.08 * goldMul) / raiders.length));
+      const expEach = Math.round((boss.lv * boss.lv * 160 * expMul) / raiders.length);
+      for (const b of raiders) {
+        b.char.gold = (b.char.gold || 0) + goldEach;
+        b.char.exp = (b.char.exp || 0) + expEach;
+      }
+
+      const lootSummary = [];
+      const crystals = boss.hp >= 1000000 ? 2 : 1;
+      for (let ci = 0; ci < crystals; ci++) {
+        const winner = raiders[Math.floor(rng() * raiders.length)];
+        addItemToInv(this.gd, winner.char, 'BOSS結晶', 1);
+        lootSummary.push('BOSS結晶');
+      }
+
+      const normalPool = boss.drops.filter(d => d[1] === 0 && d[0] !== 'BOSS結晶').map(d => resolveDropKey(d[0])).filter(Boolean);
+      const rarePool = boss.drops.filter(d => d[1] === 1).map(d => resolveDropKey(d[0])).filter(Boolean);
+      const normalRolls = 2 + Math.floor(rng() * 3);
+      for (let ri = 0; ri < normalRolls && normalPool.length; ri++) {
+        const item = normalPool[Math.floor(rng() * normalPool.length)];
+        const winner = raiders[Math.floor(rng() * raiders.length)];
+        addItemToInv(this.gd, winner.char, item, 1);
+        lootSummary.push(item);
+      }
+      const rareChance = Math.min(0.85, (isHigh ? 0.35 : 0.22) * Math.min(2.5, Math.sqrt(Math.max(1, dropMul))));
+      if (rarePool.length && rng() < rareChance) {
+        const rareItem = rarePool[Math.floor(rng() * rarePool.length)];
+        const winner = raiders[Math.floor(rng() * raiders.length)];
+        addItemToInv(this.gd, winner.char, rareItem, 1);
+        lootSummary.push(rareItem);
+      }
+
+      this.bossState.totalKills = (this.bossState.totalKills || 0) + 1;
+      const leaders = raiders.slice(0, 3).map(b => b.char.name).join('、');
+      this._pushEvent(`【世界王討伐】${leaders} 等 ${raiders.length} 位玩家聯手擊敗 Lv.${boss.lv}「${boss.n}」，獲得：${lootSummary.slice(0, 5).join('、')}！`);
+      return true;
+    };
+
+    if (this.tick >= this.bossState.nextMidTick) {
+      const okMid = runSpawn(WORLD_BOSSES_MID, false);
+      this.bossState.nextMidTick = this.tick + (okMid ? (6 + Math.floor(rng() * 7)) : 4);
+    }
+    if (this.tick >= this.bossState.nextHighTick) {
+      const okHigh = runSpawn(WORLD_BOSSES_HIGH, true);
+      this.bossState.nextHighTick = this.tick + (okHigh ? (12 + Math.floor(rng() * 13)) : 6);
+    }
+  }
+
   getLeaderboard(kind = 'power') {
     const entries = this.bots.map(b => {
       const ch = b.char;
@@ -3183,6 +3417,7 @@ export class WorldSimulator {
       totalTrades: this.market.totalTrades || 0,
       totalVolume: this.market.totalVolume || 0,
       openListings: (this.market.list || []).length,
+      worldBossKills: this.bossState?.totalKills || 0,
       recentTrades: (this.market.log || []).slice(0, 12),
       recentEvents: (this.events || []).slice(0, 12),
       recentLevelUps: (this.levelLogs || []).slice(0, 15)
