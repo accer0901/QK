@@ -1,15 +1,15 @@
 {
-  "latestTick": 135,
-  "inGameDays": 5.63,
+  "latestTick": 145,
+  "inGameDays": 6.04,
   "snapshotInterval": 100,
   "ticksPerHour": 1,
   "multipliers": {
-    "exp_mul": 1,
-    "gold_mul": 1,
+    "exp_mul": 2,
+    "gold_mul": 2,
     "drop_mul": 2,
     "wb_drop_mul": 1,
-    "equip_drop_mul": 3,
-    "scroll_drop_mul": 1,
+    "equip_drop_mul": 2,
+    "scroll_drop_mul": 3,
     "scroll_item_muls": {
       "祝福的 對武器施法的卷軸": 5,
       "祝福的 對盔甲施法的卷軸": 5
@@ -21,5 +21,5 @@
     "market_tax": 0.1
   },
   "snapshots": [],
-  "updatedAt": "2026-11-29T09:30:11.859Z"
+  "updatedAt": "2026-11-29T09:40:04.186Z"
 }
