@@ -9,6 +9,10 @@ on:
         description: '推進 Tick（1Tick=1小時，0=只改倍率；下方倍率留空=維持原設定）'
         required: false
         default: '1'
+      multipliers:
+        description: '貼上看板「複製全部倍率」完整格式（JSON 或 key=value，留空=維持原設定）'
+        required: false
+        default: ''
       exp_mul:
         description: '整體經驗倍率（例如 2 代表 2x）'
         required: false
@@ -67,6 +71,7 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SIM_MULTIPLIERS: ${{ github.event.inputs.multipliers }}
           SIM_EXP_MUL: ${{ github.event.inputs.exp_mul }}
           SIM_DROP_MUL: ${{ github.event.inputs.drop_mul }}
           SIM_GOLD_MUL: ${{ github.event.inputs.gold_mul }}

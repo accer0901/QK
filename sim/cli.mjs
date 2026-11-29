@@ -112,6 +112,7 @@ function parseArgs(argv) {
     else if (a === '--set-equip-drop') args.setEquipDrop = argv[++i];
     else if (a === '--set-scroll-drop') args.setScrollDrop = argv[++i];
     else if (a === '--set-scroll-items') args.setScrollItems = argv[++i];
+    else if (a === '--set-multipliers') args.setMultipliers = argv[++i];
   }
   return args;
 }
@@ -150,9 +151,99 @@ function buildItemNameResolver(gd) {
   };
 }
 
+const MULTIPLIER_NUMERIC_KEYS = [
+  'exp_mul', 'gold_mul', 'drop_mul', 'wb_drop_mul',
+  'equip_drop_mul', 'scroll_drop_mul', 'enhance_mul',
+  'catchup_exp_mul', 'pet_exp_mul', 'rare_rate_pct', 'market_tax'
+];
+
+const MULTIPLIER_KEY_ALIASES = {
+  exp: 'exp_mul', exp_mul: 'exp_mul', '經驗': 'exp_mul', '經驗倍率': 'exp_mul',
+  gold: 'gold_mul', gold_mul: 'gold_mul', '金幣': 'gold_mul', '金幣倍率': 'gold_mul',
+  drop: 'drop_mul', drop_mul: 'drop_mul', '掉寶': 'drop_mul', '掉寶倍率': 'drop_mul',
+  wb: 'wb_drop_mul', wb_drop: 'wb_drop_mul', wb_drop_mul: 'wb_drop_mul', '世界王': 'wb_drop_mul', '世界王倍率': 'wb_drop_mul',
+  equip: 'equip_drop_mul', equip_drop: 'equip_drop_mul', equip_drop_mul: 'equip_drop_mul', '裝備': 'equip_drop_mul', '裝備倍率': 'equip_drop_mul',
+  scroll: 'scroll_drop_mul', scroll_drop: 'scroll_drop_mul', scroll_drop_mul: 'scroll_drop_mul', '卷軸': 'scroll_drop_mul', '卷軸倍率': 'scroll_drop_mul',
+  enhance: 'enhance_mul', enhance_mul: 'enhance_mul', '衝裝': 'enhance_mul', '強化': 'enhance_mul',
+  catchup: 'catchup_exp_mul', catchup_exp_mul: 'catchup_exp_mul', '追趕': 'catchup_exp_mul',
+  pet: 'pet_exp_mul', pet_exp_mul: 'pet_exp_mul', '寵物': 'pet_exp_mul',
+  rare: 'rare_rate_pct', rare_rate_pct: 'rare_rate_pct', '稀有': 'rare_rate_pct',
+  tax: 'market_tax', market_tax: 'market_tax', '稅率': 'market_tax', '手續費': 'market_tax'
+};
+
 export function applyMultiplierOverrides(cfg, args, gd = null) {
   cfg.multipliers = cfg.multipliers || {};
   let changed = false;
+  const resolveItemName = buildItemNameResolver(gd);
+
+  const bulkRaw = args.setMultipliers ?? process.env.SIM_MULTIPLIERS;
+  if (bulkRaw != null && String(bulkRaw).trim() !== '') {
+    let raw = String(bulkRaw).trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+    if (raw.startsWith('{')) {
+      try {
+        const parsedRoot = JSON.parse(raw);
+        const src = (parsedRoot && typeof parsedRoot === 'object' && parsedRoot.multipliers && typeof parsedRoot.multipliers === 'object')
+          ? parsedRoot.multipliers
+          : parsedRoot;
+        if (src && typeof src === 'object' && !Array.isArray(src)) {
+          for (const key of MULTIPLIER_NUMERIC_KEYS) {
+            if (src[key] == null || src[key] === '') continue;
+            const n = Number(src[key]);
+            if (Number.isFinite(n) && n >= 0) {
+              cfg.multipliers[key] = n;
+              changed = true;
+            }
+          }
+          if (src.scroll_item_muls && typeof src.scroll_item_muls === 'object' && !Array.isArray(src.scroll_item_muls)) {
+            const nextItems = {};
+            for (const [k, v] of Object.entries(src.scroll_item_muls)) {
+              const name = resolveItemName(k);
+              const n = Number(v);
+              if (!name || !Number.isFinite(n) || n < 0 || n === 1) continue;
+              nextItems[name] = n;
+            }
+            cfg.multipliers.scroll_item_muls = nextItems;
+            changed = true;
+          }
+        }
+      } catch (e) {
+        console.warn('[sim] Invalid multipliers JSON:', e.message);
+      }
+    } else {
+      const normalized = raw
+        .replace(/[＝]/g, '=')
+        .replace(/[：]/g, ':')
+        .replace(/[，、；]/g, ',')
+        .replace(/\s*([=:])\s*/g, '$1');
+      const nextItems = Object.assign({}, cfg.multipliers.scroll_item_muls || {});
+      let touchedItems = false;
+      for (const part of normalized.split(/(?:[,;\n]+|(?<=\d)\s+)/)) {
+        const trimmed = part.trim();
+        if (!trimmed) continue;
+        const eqIdx = trimmed.indexOf('=');
+        const sepIdx = eqIdx >= 0 ? eqIdx : trimmed.indexOf(':');
+        if (sepIdx <= 0) continue;
+        const rawKey = trimmed.slice(0, sepIdx).trim();
+        const rawVal = trimmed.slice(sepIdx + 1).trim();
+        const numKey = MULTIPLIER_KEY_ALIASES[rawKey] || MULTIPLIER_KEY_ALIASES[rawKey.toLowerCase()];
+        const n = Number(rawVal);
+        if (numKey && Number.isFinite(n) && n >= 0) {
+          cfg.multipliers[numKey] = n;
+          changed = true;
+          continue;
+        }
+        const itemName = resolveItemName(rawKey);
+        if (itemName && Number.isFinite(n) && n >= 0) {
+          if (n === 1) delete nextItems[itemName];
+          else nextItems[itemName] = n;
+          touchedItems = true;
+          changed = true;
+        }
+      }
+      if (touchedItems) cfg.multipliers.scroll_item_muls = nextItems;
+    }
+  }
+
   const numOverrides = [
     ['exp_mul', args.setExp ?? process.env.SIM_EXP_MUL],
     ['drop_mul', args.setDrop ?? process.env.SIM_DROP_MUL],
@@ -169,7 +260,6 @@ export function applyMultiplierOverrides(cfg, args, gd = null) {
       changed = true;
     }
   }
-  const resolveItemName = buildItemNameResolver(gd);
   const itemSpecRaw = args.setScrollItems ?? process.env.SIM_SCROLL_ITEM_MULS;
   if (itemSpecRaw != null && String(itemSpecRaw).trim() !== '') {
     const s = String(itemSpecRaw).trim();
@@ -232,14 +322,34 @@ function reportActiveMultipliers(sim, cfg, summary) {
   const wbDropMul = Number(m.wb_drop_mul ?? 1);
   const equipMul = Number(m.equip_drop_mul ?? 1);
   const scrollMul = Number(m.scroll_drop_mul ?? 1);
+  const enhanceMul = Number(m.enhance_mul ?? 1);
+  const catchupMul = Number(m.catchup_exp_mul ?? 1);
+  const petMul = Number(m.pet_exp_mul ?? 1);
+  const rarePct = Number(m.rare_rate_pct ?? 0.01);
+  const marketTax = Number(m.market_tax ?? 0.1);
   const itemMuls = (m.scroll_item_muls && typeof m.scroll_item_muls === 'object') ? m.scroll_item_muls : {};
   const itemEntries = Object.entries(itemMuls).filter(([, v]) => Number(v) !== 1);
   const equipEff = Number((dropMul * equipMul).toFixed(4));
   const scrollEff = Number((dropMul * scrollMul).toFixed(4));
+  const copyPreset = JSON.stringify({
+    exp_mul: expMul,
+    gold_mul: goldMul,
+    drop_mul: dropMul,
+    wb_drop_mul: wbDropMul,
+    equip_drop_mul: equipMul,
+    scroll_drop_mul: scrollMul,
+    enhance_mul: enhanceMul,
+    catchup_exp_mul: catchupMul,
+    pet_exp_mul: petMul,
+    rare_rate_pct: rarePct,
+    market_tax: marketTax,
+    scroll_item_muls: Object.fromEntries(itemEntries)
+  });
 
   console.log(`[sim] Active Multipliers @ Tick ${sim.tick}:`);
   console.log(`  - exp_mul=${expMul}x, drop_mul=${dropMul}x, gold_mul=${goldMul}x, wb_drop_mul=${wbDropMul}x`);
   console.log(`  - equip_drop_mul=${equipMul}x (總=${equipEff}x), scroll_drop_mul=${scrollMul}x (總=${scrollEff}x)`);
+  console.log(`  - enhance_mul=${enhanceMul}x, catchup_exp_mul=${catchupMul}x, pet_exp_mul=${petMul}x, rare_rate_pct=${rarePct}%, market_tax=${marketTax}`);
   if (itemEntries.length) {
     const desc = itemEntries.map(([k, v]) => `${k}=${v}x(總${Number((scrollEff * Number(v)).toFixed(4))}x)`).join(', ');
     console.log(`  - scroll_item_muls: ${desc}`);
@@ -260,11 +370,16 @@ function reportActiveMultipliers(sim, cfg, summary) {
       '| 項目 | 設定倍率 | 實際總倍率（含整體掉寶） |',
       '| --- | --- | --- |',
       `| 整體經驗（\`exp_mul\`） | **${expMul}x** | ${expMul}x |`,
-      `| 整體掉寶（\`drop_mul\`） | **${dropMul}x** | ${dropMul}x |`,
       `| 整體金幣（\`gold_mul\`） | **${goldMul}x** | ${goldMul}x |`,
+      `| 整體掉寶（\`drop_mul\`） | **${dropMul}x** | ${dropMul}x |`,
       `| 世界王掉寶（\`wb_drop_mul\`） | **${wbDropMul}x** | ${wbDropMul}x |`,
       `| 裝備額外加成（\`equip_drop_mul\`） | **${equipMul}x** | **${equipEff}x** |`,
-      `| 卷軸額外加成（\`scroll_drop_mul\`） | **${scrollMul}x** | **${scrollEff}x** |`
+      `| 卷軸額外加成（\`scroll_drop_mul\`） | **${scrollMul}x** | **${scrollEff}x** |`,
+      `| 衝裝成功率（\`enhance_mul\`） | **${enhanceMul}x** | ${enhanceMul}x |`,
+      `| 追趕經驗（\`catchup_exp_mul\`） | **${catchupMul}x** | ${catchupMul}x |`,
+      `| 寵物經驗（\`pet_exp_mul\`） | **${petMul}x** | ${petMul}x |`,
+      `| 稀有道具率（\`rare_rate_pct\`） | **${rarePct}%** | ${rarePct}% |`,
+      `| 交易所稅率（\`market_tax\`） | **${Number((marketTax * 100).toFixed(2))}%** (${marketTax}) | ${Number((marketTax * 100).toFixed(2))}% |`
     ];
     if (itemEntries.length) {
       lines.push('', '### 📜 個別卷軸指定倍率', '', '| 道具名稱 | 指定倍率 | 實際總倍率（含整體 × 卷軸） |', '| --- | --- | --- |');
@@ -275,7 +390,7 @@ function reportActiveMultipliers(sim, cfg, summary) {
     } else {
       lines.push('', '> 目前無個別卷軸指定倍率（`scroll_item_muls` 為空）。');
     }
-    lines.push('');
+    lines.push('', '### 📋 一鍵複製格式', '', '```json', copyPreset, '```', '');
     fs.appendFileSync(summaryPath, lines.join('\n'), 'utf8');
   }
 }
