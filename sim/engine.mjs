@@ -1448,17 +1448,17 @@ export class WorldSimulator {
       }
     }
 
-    // D. Uncurse > safe+3 gear if player has 解除詛咒的卷軸
+    // D. Uncurse >= safe+2 gear ONLY if player already looted 解除詛咒的卷軸 (never spend gold to buy it)
     for (const eq of Object.values(ch.eq || {})) {
       if (!eq || eq.bl !== '詛咒的') continue;
       const def = getItemDef(this.gd, eq.n);
       const safe = def?.type === '飾品' ? 0 : (+def?.safe || 0);
-      if ((eq.en || 0) > safe + 3) {
+      if ((eq.en || 0) >= safe + 2) {
         const uIdx = ch.inv.findIndex(x => cleanItemName(x.n) === '解除詛咒的卷軸' && (x.cnt || 1) > 0);
         if (uIdx >= 0) {
           removeItemFromInv(ch, uIdx, 1);
           delete eq.bl;
-          this._pushEvent(`【解除詛咒】${ch.name} 成功替 +${eq.en} ${eq.n} 解除詛咒！`);
+          this._pushEvent(`【解除詛咒】${ch.name} 使用打到的解咒卷替 +${eq.en} ${eq.n} 解除詛咒！`);
         }
       }
     }
@@ -1871,17 +1871,18 @@ export class WorldSimulator {
         return;
       }
 
-      // Prefix-blessing scroll rolling (賦予武器/盔甲祝福卷軸洗字首; 僅在安定值內使用，避免已上衝的+7/+8/+9神裝誤洗出詛咒爆裂)
+      // Prefix-blessing scroll rolling (賦予武器/盔甲祝福卷軸洗字首; 安定+2以內持續洗，以湊齊 3 個字首為目標)
       const blessPrefixName = slotKey === 'wpn' ? '賦予武器祝福卷軸' : '賦予盔甲祝福卷軸';
       const powIdx = ch.inv.findIndex(x => cleanItemName(x.n) === blessPrefixName && ((x.cnt || 1) - (x.sellCnt || 0)) > 0);
-      if (powIdx >= 0 && curEn <= safe && eq.bl !== '詛咒的' && !(eq.bl === '祝福的' && eq.an) && (!eq.bl || !eq.an || !eq.at) && rng() < 0.7) {
+      if (powIdx >= 0 && curEn <= safe + 2 && eq.bl !== '詛咒的' && (!eq.bl || !eq.an || !eq.at) && rng() < 0.7) {
         removeItemFromInv(ch, powIdx, 1, false);
         const res = rollPrefix(eq);
         if (res && res.val === '詛咒的') {
-          this._pushEvent(`【洗字首詛咒】${ch.name} 幫 ${eq.n} 使用「${blessPrefixName}」不幸變成「詛咒的」！（安定+3內將嘗試點爆）`);
+          this._pushEvent(`【洗字首詛咒】${ch.name} 幫 +${curEn} ${eq.n} 使用「${blessPrefixName}」不幸變成「詛咒的」！（安定+3內將嘗試硬衝）`);
         } else if (res && res.val === '祝福的') {
-          this._pushEvent(`【祝武防洗字首】${ch.name} 幫 ${eq.n} 使用「${blessPrefixName}」洗出了「祝福的」字首！`);
+          this._pushEvent(`【祝武防洗字首】${ch.name} 幫 +${curEn} ${eq.n} 使用「${blessPrefixName}」洗出了「祝福的」字首！`);
         }
+        if (eq.bl === '詛咒的') return;
       }
 
       const tier = getGearTier(this.gd, eq.n);
@@ -1988,12 +1989,12 @@ export class WorldSimulator {
           tryEnhance(picked, '對盔甲施法的卷軸');
         }
       }
-      // Accessory prefix-blessing scroll (賦予飾品祝福卷軸)
+      // Accessory prefix-blessing scroll (賦予飾品祝福卷軸; 安定+2以內持續洗，以湊齊 3 個字首為目標)
       const accIdx = ch.inv.findIndex(x => cleanItemName(x.n) === '賦予飾品祝福卷軸' && ((x.cnt || 1) - (x.sellCnt || 0)) > 0);
       if (accIdx >= 0 && rng() < 0.7) {
         const accSlots = ['neck', 'belt', 'ring1', 'ring2'].filter(s => {
           const eq = ch.eq[s];
-          return eq && eq.bl !== '詛咒的' && (eq.en || 0) < 3 && !(eq.bl === '祝福的' && eq.an) && (!eq.bl || !eq.an || !eq.at);
+          return eq && eq.bl !== '詛咒的' && (eq.en || 0) <= 2 && (!eq.bl || !eq.an || !eq.at);
         });
         if (accSlots.length) {
           const accSlot = accSlots[Math.floor(rng() * accSlots.length)];
