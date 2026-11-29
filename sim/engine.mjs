@@ -383,6 +383,7 @@ export class WorldSimulator {
     }
     this._unitPriceCache = new Map();
     this._itemMeta = this._buildItemMarketMeta();
+    this.resolvedHumanOrders = [];
     this._econCtx = this._computeEconomyContext();
   }
 
@@ -868,8 +869,8 @@ export class WorldSimulator {
     for (const listing of this.market.list) {
       if (listing.status !== 'open') continue;
 
-      // Mid-life 90% discount promotion when unsold after >= 7 ticks
-      if (!listing.discounted90 && !listing.bid && (this.tick - (listing.listedTick || 0)) >= 7) {
+      // Mid-life 90% discount promotion when unsold after >= 7 ticks (bots only)
+      if (!listing.isHumanOrder && !listing.discounted90 && !listing.bid && (this.tick - (listing.listedTick || 0)) >= 7) {
         listing.price = Math.max(100, Math.round((listing.price * 0.9) / 100) * 100);
         if (listing.buyout) {
           listing.buyout = Math.max(listing.price + 100, Math.round((listing.buyout * 0.9) / 100) * 100);
@@ -889,6 +890,11 @@ export class WorldSimulator {
             addItemToInv(this.gd, buyer.char, listing.item.n, listing.item.cnt || 1, extractItemExtras(listing.item));
           }
           this._recordTrade(listing, listing.bidderName, listing.bid, tax, net);
+        } else if (listing.isHumanOrder) {
+          // Human listings expire back to seller mail cleanly after 12 ticks without auto-markdown/liquidation
+          if (listing.cloudOrderId) {
+            this.resolvedHumanOrders.push({ cloudOrderId: listing.cloudOrderId, status: 'expired', tick: this.tick });
+          }
         } else if (!listing.relisted) {
           // First expiration: 65% markdown relist once before NPC liquidation
           listing.price = Math.max(100, Math.round((listing.price * 0.65) / 100) * 100);
@@ -943,6 +949,17 @@ export class WorldSimulator {
       buyer: buyerName
     });
     if (this.market.log.length > 150) this.market.log.length = 150;
+    if (listing.isHumanOrder && listing.cloudOrderId) {
+      this.resolvedHumanOrders.push({
+        cloudOrderId: listing.cloudOrderId,
+        status: 'sold',
+        buyerName,
+        netGold: net,
+        price,
+        tax,
+        tick: this.tick
+      });
+    }
   }
 
   _estimateBaseUnitPrice(itemName, visited = new Set()) {
@@ -2639,6 +2656,7 @@ export class WorldSimulator {
     let boughtCount = 0;
     for (const listing of candidates) {
       if (!listing || listing.status !== 'open') continue;
+      if (listing.targetName) continue;
 
       const askPrice = listing.auc ? (listing.buyout || (listing.bid ? Math.round(listing.bid * 1.1) : listing.price)) : listing.price;
       if (ch.gold < askPrice) continue;
@@ -2810,6 +2828,7 @@ export class WorldSimulator {
           ch.gold -= bidAmt;
           listing.bid = bidAmt;
           listing.bidderName = ch.name;
+          if (listing.isHumanOrder) listing._bidDirty = true;
           if (!listing.bidders.includes(ch.name)) listing.bidders.push(ch.name);
         }
         continue;

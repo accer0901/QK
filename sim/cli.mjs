@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { WorldSimulator } from './engine.mjs';
+import { syncBeforeSimStep, syncAfterSimStep } from './supabase-market.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -130,11 +131,25 @@ if (isMain) {
   } else {
     const steps = args.step != null ? args.step : (cfg.ticks_per_hour || 1);
     sim = loadLatestSimulator();
+    try {
+      const pre = await syncBeforeSimStep(sim);
+      if (pre.enabled) console.log(`[sim] Loaded ${pre.openCount} open human market orders from Supabase.`);
+    } catch (e) {
+      console.warn('[sim] Supabase pre-step sync failed:', e.message);
+    }
     for (let i = 0; i < steps; i++) {
       sim.stepOneTick();
       if (sim.tick % interval === 0) {
         saveSnapshot(sim.toSnapshot(), interval);
       }
+    }
+    try {
+      const post = await syncAfterSimStep(sim);
+      if (post.resolved || post.bidUpdated) {
+        console.log(`[sim] Synced human market results to Supabase (resolved=${post.resolved}, bids=${post.bidUpdated}).`);
+      }
+    } catch (e) {
+      console.warn('[sim] Supabase post-step sync failed:', e.message);
     }
     saveSnapshot(sim.toSnapshot(), interval);
     console.log(`[sim] Stepped +${steps} ticks -> now tick ${sim.tick} (${(sim.tick / 24).toFixed(2)} days).`);

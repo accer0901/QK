@@ -47,6 +47,9 @@ Storage.prototype.setItem = function (key, value) {
   if (!simState.inspectingBotAccount && /^mockSave_v4_/.test(key)) {
     window.__qkCloud?.onHumanSaveMutated?.(key, value);
   }
+  if (!simState.inspectingBotAccount && key === 'mockMarket') {
+    window.__qkCloud?.onLocalMarketMutated?.(value);
+  }
 };
 Storage.prototype.removeItem = function (key) {
   if (simState.inspectingBotAccount && (/^mockSave_v4/.test(key) || key === 'mockMarket')) {
@@ -56,7 +59,10 @@ Storage.prototype.removeItem = function (key) {
 };
 
 async function apiJson(url, opts) {
-  const res = await nativeFetch(url, opts);
+  const fetchOpts = (typeof url === 'string' && url.includes('./world/'))
+    ? Object.assign({ cache: 'no-store' }, opts || {})
+    : opts;
+  const res = await nativeFetch(url, fetchOpts);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
 }
@@ -240,10 +246,12 @@ function buildSimulatedMarketRows() {
 
   // 1. Keep any player-created local mockMarket listings
   const combined = [];
+  const seenCloudIds = new Set();
   try {
     const mm = JSON.parse(localStorage.getItem('mockMarket') || '{}');
     for (const r of (mm.list || [])) {
       if (r && r.status === 'open') {
+        if (r._cloudId) seenCloudIds.add(Number(r._cloudId));
         const mine = r.seller_name === selfName;
         const rName = r.view?.n || r.item?.n || '';
         combined.push(Object.assign({}, r.view, {
@@ -267,9 +275,41 @@ function buildSimulatedMarketRows() {
     }
   } catch {}
 
+  // 1b. Live open real-player orders synced from Supabase market_orders
+  const cloudOrders = window.__qkCloud?.getOpenOrders?.() || [];
+  const myUserId = window.__qkCloud?.getState?.()?.user?.id || null;
+  for (const o of cloudOrders) {
+    const cid = Number(o.id);
+    if (seenCloudIds.has(cid)) continue;
+    if (o.target_name && o.seller_name !== selfName && o.target_name !== selfName) continue;
+    seenCloudIds.add(cid);
+    const oName = o.view?.n || o.item?.n || '';
+    const mine = (myUserId && o.seller_user_id === myUserId) || o.seller_name === selfName;
+    combined.push(Object.assign({}, o.view, {
+      itemId: o.view?.id || o.item?.n,
+      id: cid,
+      icon: o.view?.icon || getCleanItemIcon(gd, oName),
+      price: +o.price,
+      cur: 'gold',
+      mine,
+      seller: o.seller_name,
+      target_name: o.target_name || null,
+      auc: !!o.auc,
+      bid: +o.bid || 0,
+      bidder_name: o.bidder_name || null,
+      buyout: o.buyout != null ? +o.buyout : 0,
+      endAt: Date.now() + 12 * 3600000,
+      myBid: !!o.auc && o.bidder_name === selfName,
+      myPart: false,
+      targetSn: 0,
+      nameHtml: o.view?.nameHtml || oName
+    }));
+  }
+
   // 2. Append all 100-bot simulation open listings
   for (const l of (simState.market?.list || [])) {
     if (!l || l.status !== 'open' || simState.boughtSimIds.has(l.id)) continue;
+    if (l.isHumanOrder && (seenCloudIds.has(Number(l.cloudOrderId)) || cloudOrders.length > 0)) continue;
     const itemName = l.item?.n || l.view?.n || '';
     const clean = itemName.replace(/^★/, '');
     const def = gd?.items?.[itemName] || gd?.items?.[clean] || {};
@@ -463,10 +503,16 @@ function getSimOnlineCount() {
 function getSimChatMessages() {
   const msgs = [];
   for (const e of (simState.summary?.recentEvents || []).slice(0, 12).reverse()) {
-    msgs.push({ name: '世界動態', text: `[T${e.tick}] ${e.text}`, cls: 'sys' });
+    msgs.push({ time: `T${e.tick}`, user: '📢 世界動態', name: '世界動態', text: e.text, cls: 'sys' });
   }
   for (const t of (simState.summary?.recentTrades || []).slice(0, 8).reverse()) {
-    msgs.push({ name: '交易所', text: `[T${t.tick}] ${t.seller} 售出 ${t.n}${t.en ? ` +${t.en}` : ''} 給 ${t.buyer}（${Number(t.p).toLocaleString()} 金幣）`, cls: 'sys' });
+    msgs.push({
+      time: `T${t.tick}`,
+      user: '📢 交易所',
+      name: '交易所',
+      text: `${t.seller} 售出 ${t.n}${t.en ? ` +${t.en}` : ''} 給 ${t.buyer}（${Number(t.p).toLocaleString()} 金幣）`,
+      cls: 'sys'
+    });
   }
   return msgs;
 }
@@ -537,7 +583,8 @@ function installSocketHooks() {
     simState.activeSocket = this;
 
     if (ev === 'marketList') {
-      setTimeout(() => {
+      setTimeout(async () => {
+        await window.__qkCloud?.syncMarketFromCloud?.().catch(() => {});
         this.fire('market', buildSimulatedMarketRows());
         origEmit.call(this, 'mailList');
         syncIfNewTick(10000);
@@ -547,11 +594,22 @@ function installSocketHooks() {
 
     if (ev === 'viewMarket') {
       if (args[0]) {
-        setTimeout(() => {
+        setTimeout(async () => {
+          await window.__qkCloud?.syncMarketFromCloud?.().catch(() => {});
           this.fire('market', buildSimulatedMarketRows());
           syncIfNewTick(10000);
         }, 25);
       }
+      return;
+    }
+
+    if (ev === 'buyMarket' && Number(args[0]) >= 100000000000) {
+      handleBuyCloudOrder(this, args[0]);
+      return;
+    }
+
+    if (ev === 'placeBid' && Number(args[0]) >= 100000000000) {
+      handleBidCloudOrder(this, args[0], args[1]);
       return;
     }
 
@@ -1100,6 +1158,87 @@ function boot() {
   window.addEventListener('qk-cloud-updated', () => {
     if (hudRoot) renderHud();
   });
+  window.addEventListener('qk-market-mail-updated', (e) => {
+    const cnt = e?.detail?.delivered || 0;
+    if (cnt > 0 && simState.activeSocket) {
+      simState.activeSocket.emit('mailList');
+      simState.activeSocket.fire('toast', `📬 交易所共有 ${cnt} 筆結算／退回通知，請到「領取」頁收下`);
+    }
+  });
+}
+
+async function handleBuyCloudOrder(sock, orderId) {
+  const db = window.__mockDB?.get?.();
+  const sel = window.__mockSel?.();
+  const ch = db && sel >= 0 ? db.chars?.[sel] : null;
+  if (!ch) return;
+  if ((ch.level || 1) < 45) { sock.fire('toast', '交易所買賣需達 45 級'); return; }
+  const openOrders = window.__qkCloud?.getOpenOrders?.() || [];
+  const order = openOrders.find(o => Number(o.id) === Number(orderId));
+  if (!order) { sock.fire('toast', '這件商品已經賣出或下架了'); return; }
+  if (order.seller_name === ch.name) { sock.fire('toast', '不能購買自己上架的商品'); return; }
+  if (order.target_name && order.target_name !== ch.name) { sock.fire('toast', `這是指定給「${order.target_name}」的商品`); return; }
+  const price = order.auc ? (+order.buyout || +order.price) : +order.price;
+  if ((ch.gold || 0) < price) { sock.fire('toast', '金幣不足'); return; }
+
+  const res = await window.__qkCloud?.buyCloudOrder?.(orderId, ch.name);
+  if (!res || res.error) {
+    sock.fire('toast', res?.error || '購買失敗，請再試一次');
+    sock.fire('market', buildSimulatedMarketRows());
+    return;
+  }
+
+  ch.gold -= price;
+  if (!simState.inspectingBotAccount) {
+    try {
+      const mm = JSON.parse(localStorage.getItem('mockMarket') || 'null') || { seq: 100, list: [], mail: [], log: [] };
+      const itemObj = Object.assign({ n: order.item?.n, cnt: order.item?.cnt || 1 }, order.item || {});
+      mm.mail.push({
+        id: ++mm.seq,
+        kind: 'item',
+        item: itemObj,
+        view: order.view || { id: itemObj.n, n: itemObj.n, cnt: itemObj.cnt, en: itemObj.en || 0 },
+        note: `向玩家 ${order.seller_name} 購買`,
+        char_name: ch.name
+      });
+      localStorage.setItem('mockMarket', JSON.stringify(mm));
+      const accKey = window.__mockUser ? ('mockSave_v4_' + String(window.__mockUser).toLowerCase()) : 'mockSave_v4';
+      localStorage.setItem(accKey, JSON.stringify(db));
+    } catch {}
+  }
+  sock.fire('toast', `購買「${order.item?.n || ''}」成功！請到「領取」頁收下`);
+  sock.fire('market', buildSimulatedMarketRows());
+  sock.emit('mailList');
+}
+
+async function handleBidCloudOrder(sock, orderId, amount) {
+  const db = window.__mockDB?.get?.();
+  const sel = window.__mockSel?.();
+  const ch = db && sel >= 0 ? db.chars?.[sel] : null;
+  if (!ch) return;
+  if ((ch.level || 1) < 45) { sock.fire('toast', '交易所買賣需達 45 級'); return; }
+  const openOrders = window.__qkCloud?.getOpenOrders?.() || [];
+  const order = openOrders.find(o => Number(o.id) === Number(orderId));
+  if (!order || !order.auc) { sock.fire('toast', '這件拍賣品已結束或不存在'); return; }
+  if (order.seller_name === ch.name) { sock.fire('toast', '不能對自己上架的商品出價'); return; }
+  const bidAmt = Math.floor(Number(amount) || 0);
+  const curBid = +order.bid || 0;
+  const minBid = curBid > 0 ? curBid + Math.min(Math.max(1, Math.floor(curBid * 0.05)), 500000) : +order.price;
+  if (bidAmt < minBid) { sock.fire('toast', `出價太低，最少需要 ${minBid.toLocaleString()} 金幣`); return; }
+  if (+order.buyout > 0 && bidAmt >= +order.buyout) { return handleBuyCloudOrder(sock, orderId); }
+  if ((ch.gold || 0) < bidAmt) { sock.fire('toast', '金幣不足'); return; }
+
+  const res = await window.__qkCloud?.bidCloudOrder?.(orderId, bidAmt, ch.name);
+  if (!res || res.error) { sock.fire('toast', res?.error || '出價失敗'); return; }
+  ch.gold -= bidAmt;
+  if (!simState.inspectingBotAccount) {
+    try {
+      const accKey = window.__mockUser ? ('mockSave_v4_' + String(window.__mockUser).toLowerCase()) : 'mockSave_v4';
+      localStorage.setItem(accKey, JSON.stringify(db));
+    } catch {}
+  }
+  sock.fire('toast', `已對「${order.item?.n || ''}」出價 ${bidAmt.toLocaleString()} 金幣`);
+  sock.fire('market', buildSimulatedMarketRows());
 }
 
 if (document.readyState === 'loading') {

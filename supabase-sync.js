@@ -3,6 +3,8 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 const SUPABASE_URL = 'https://tteveuemmbyesbskeoty.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_mkhMpjoJR31jQ7740P7WPg_pivSaiFI';
 const TABLE_NAME = 'player_saves';
+const ORDERS_TABLE = 'market_orders';
+const THROTTLE_MS = 30000;
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: {
@@ -13,13 +15,20 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
 
 const state = {
   user: null,
+  accessToken: null,
   cloudUsername: null,
   syncStatus: 'idle', // idle | syncing | saved | error
   lastSyncAt: null,
+  lastPushAt: 0,
+  lastPushedRaw: null,
   lastError: null,
   pendingKey: null,
   pendingRaw: null,
-  debounceTimer: null
+  throttleTimer: null,
+  pushInFlight: false,
+  openOrders: [],
+  ordersTableAvailable: true,
+  internalMarketWrite: false
 };
 
 let modalEl = null;
@@ -74,9 +83,11 @@ async function pullCloudSave() {
 
   if (data && data.save_data) {
     const uname = String(data.username || '').toLowerCase();
+    const rawStr = JSON.stringify(data.save_data);
     if (uname) {
       state.cloudUsername = uname;
-      localStorage.setItem('mockSave_v4_' + uname, JSON.stringify(data.save_data));
+      state.lastPushedRaw = rawStr;
+      localStorage.setItem('mockSave_v4_' + uname, rawStr);
     }
     state.syncStatus = 'saved';
     state.lastSyncAt = data.updated_at || new Date().toISOString();
@@ -84,7 +95,6 @@ async function pullCloudSave() {
     return data;
   }
 
-  // No cloud save yet: if local save exists, push it up right away
   const localKey = findBestLocalSaveKey();
   if (localKey) {
     const raw = localStorage.getItem(localKey);
@@ -99,7 +109,7 @@ async function pullCloudSave() {
   return null;
 }
 
-async function pushSaveToCloud(key, rawJson) {
+async function pushSaveToCloud(key, rawJson, { keepalive = false } = {}) {
   if (!state.user || !key || !rawJson) return false;
   let parsed;
   try {
@@ -110,32 +120,70 @@ async function pushSaveToCloud(key, rawJson) {
   const username = key.replace(/^mockSave_v4_/, '').toLowerCase();
   if (!username || username === 'admin' || username === 'admin2') return false;
 
-  state.syncStatus = 'syncing';
-  state.lastError = null;
-  notifyHud();
-
+  const normalizedRaw = typeof rawJson === 'string' ? rawJson : JSON.stringify(parsed);
   const nowIso = new Date().toISOString();
-  const { error } = await supabase
-    .from(TABLE_NAME)
-    .upsert({
+
+  if (keepalive && state.accessToken) {
+    const bodyStr = JSON.stringify({
       user_id: state.user.id,
       username,
       save_data: parsed,
       updated_at: nowIso
-    }, { onConflict: 'user_id' });
-
-  if (error) {
-    state.syncStatus = 'error';
-    state.lastError = error.message;
-    notifyHud();
-    return false;
+    });
+    if (bodyStr.length < 60000) {
+      try {
+        fetch(`${SUPABASE_URL}/rest/v1/${TABLE_NAME}?on_conflict=user_id`, {
+          method: 'POST',
+          keepalive: true,
+          headers: {
+            apikey: SUPABASE_KEY,
+            Authorization: `Bearer ${state.accessToken}`,
+            'Content-Type': 'application/json',
+            Prefer: 'resolution=merge-duplicates,return=minimal'
+          },
+          body: bodyStr
+        });
+        state.lastPushAt = Date.now();
+        state.lastPushedRaw = normalizedRaw;
+        return true;
+      } catch {
+        // Fallback to standard SDK upsert below
+      }
+    }
   }
 
-  state.cloudUsername = username;
-  state.syncStatus = 'saved';
-  state.lastSyncAt = nowIso;
+  state.pushInFlight = true;
+  state.syncStatus = 'syncing';
+  state.lastError = null;
   notifyHud();
-  return true;
+
+  try {
+    const { error } = await supabase
+      .from(TABLE_NAME)
+      .upsert({
+        user_id: state.user.id,
+        username,
+        save_data: parsed,
+        updated_at: nowIso
+      }, { onConflict: 'user_id' });
+
+    if (error) {
+      state.syncStatus = 'error';
+      state.lastError = error.message;
+      notifyHud();
+      return false;
+    }
+
+    state.cloudUsername = username;
+    state.syncStatus = 'saved';
+    state.lastSyncAt = nowIso;
+    state.lastPushAt = Date.now();
+    state.lastPushedRaw = normalizedRaw;
+    notifyHud();
+    return true;
+  } finally {
+    state.pushInFlight = false;
+  }
 }
 
 function schedulePush(key, rawJson) {
@@ -143,31 +191,359 @@ function schedulePush(key, rawJson) {
   if (!/^mockSave_v4_/.test(key)) return;
   const uname = key.replace(/^mockSave_v4_/, '').toLowerCase();
   if (!uname || uname === 'admin' || uname === 'admin2') return;
+  if (rawJson === state.lastPushedRaw) return;
 
   state.pendingKey = key;
   state.pendingRaw = rawJson;
-  if (state.debounceTimer) clearTimeout(state.debounceTimer);
-  state.debounceTimer = setTimeout(() => {
+
+  const elapsed = Date.now() - state.lastPushAt;
+  if (elapsed >= THROTTLE_MS && !state.pushInFlight) {
+    if (state.throttleTimer) {
+      clearTimeout(state.throttleTimer);
+      state.throttleTimer = null;
+    }
     const k = state.pendingKey;
     const r = state.pendingRaw;
     state.pendingKey = null;
     state.pendingRaw = null;
-    state.debounceTimer = null;
-    if (k && r) pushSaveToCloud(k, r);
-  }, 4000);
+    pushSaveToCloud(k, r);
+    return;
+  }
+
+  if (!state.throttleTimer) {
+    const wait = Math.max(1000, THROTTLE_MS - elapsed);
+    state.throttleTimer = setTimeout(() => {
+      state.throttleTimer = null;
+      flushPending(false);
+    }, wait);
+  }
 }
 
-async function flushPending() {
-  if (state.debounceTimer) {
-    clearTimeout(state.debounceTimer);
-    state.debounceTimer = null;
+async function flushPending(useKeepalive = false) {
+  if (state.throttleTimer) {
+    clearTimeout(state.throttleTimer);
+    state.throttleTimer = null;
   }
   if (state.pendingKey && state.pendingRaw && state.user) {
     const k = state.pendingKey;
     const r = state.pendingRaw;
     state.pendingKey = null;
     state.pendingRaw = null;
-    await pushSaveToCloud(k, r);
+    if (r === state.lastPushedRaw) return true;
+    return pushSaveToCloud(k, r, { keepalive: useKeepalive });
+  }
+  return true;
+}
+
+async function pushNow() {
+  if (!state.user) return false;
+  if (state.pendingKey && state.pendingRaw) {
+    return flushPending(false);
+  }
+  const k = findBestLocalSaveKey();
+  if (!k) return false;
+  const raw = localStorage.getItem(k);
+  if (!raw) return false;
+  return pushSaveToCloud(k, raw, { keepalive: false });
+}
+
+// ============================================================
+// Supabase Shared Market Orders (Human <-> Bots / Humans)
+// ============================================================
+function readLocalMockMarket() {
+  try {
+    return JSON.parse(localStorage.getItem('mockMarket') || 'null') || { seq: 100, list: [], mail: [], log: [] };
+  } catch {
+    return { seq: 100, list: [], mail: [], log: [] };
+  }
+}
+
+function writeLocalMockMarketQuiet(mm) {
+  state.internalMarketWrite = true;
+  try {
+    localStorage.setItem('mockMarket', JSON.stringify(mm));
+  } finally {
+    state.internalMarketWrite = false;
+  }
+}
+
+async function onLocalMarketMutated(rawJson) {
+  if (state.internalMarketWrite || !state.user || !state.ordersTableAvailable) return;
+  let mm;
+  try {
+    mm = typeof rawJson === 'string' ? JSON.parse(rawJson) : rawJson;
+  } catch {
+    return;
+  }
+  if (!mm || !Array.isArray(mm.list)) return;
+
+  let dirtyLocal = false;
+  for (const r of mm.list) {
+    if (!r) continue;
+    if (r.status === 'open' && !r._cloudId && !r._cloudUploading) {
+      r._cloudUploading = true;
+      const cid = Date.now() * 100 + Math.floor(Math.random() * 100);
+      try {
+        const { error } = await supabase.from(ORDERS_TABLE).insert({
+          id: cid,
+          seller_user_id: state.user.id,
+          seller_name: r.seller_name || '玩家',
+          target_name: r.target_name || null,
+          item: r.item,
+          view: r.view,
+          price: Math.floor(Number(r.price) || 100),
+          auc: !!r.auc,
+          buyout: r.buyout != null ? Math.floor(Number(r.buyout)) : null,
+          bid: 0,
+          bidder_name: null,
+          status: 'open'
+        });
+        if (error) {
+          if (/does not exist|42P01|PGRST205/i.test(error.message)) {
+            state.ordersTableAvailable = false;
+            return;
+          }
+          delete r._cloudUploading;
+          console.warn('[market-sync] insert failed:', error.message);
+        } else {
+          r._cloudId = cid;
+          delete r._cloudUploading;
+          dirtyLocal = true;
+        }
+      } catch {
+        delete r._cloudUploading;
+      }
+    } else if (r.status === 'cancelled' && r._cloudId && !r._cloudCancelSent) {
+      r._cloudCancelSent = true;
+      dirtyLocal = true;
+      await supabase
+        .from(ORDERS_TABLE)
+        .update({ status: 'cancelled', updated_at: new Date().toISOString() })
+        .eq('id', r._cloudId)
+        .eq('seller_user_id', state.user.id)
+        .eq('status', 'open')
+        .then(() => {}).catch(() => {});
+    }
+  }
+
+  if (dirtyLocal) {
+    const latest = readLocalMockMarket();
+    for (const r of mm.list) {
+      const target = (latest.list || []).find(x => x.id === r.id);
+      if (target) {
+        if (r._cloudId) target._cloudId = r._cloudId;
+        if (r._cloudCancelSent) target._cloudCancelSent = r._cloudCancelSent;
+      }
+    }
+    writeLocalMockMarketQuiet(latest);
+    await syncMarketFromCloud();
+  }
+}
+
+async function syncMarketFromCloud() {
+  if (!state.ordersTableAvailable) return { openOrders: state.openOrders, delivered: 0 };
+
+  try {
+    const { data: openData, error: openErr } = await supabase
+      .from(ORDERS_TABLE)
+      .select('id,seller_user_id,seller_name,target_name,item,view,price,auc,buyout,bid,bidder_name,listed_tick,expire_tick,created_at')
+      .eq('status', 'open')
+      .order('created_at', { ascending: false })
+      .limit(200);
+
+    if (openErr) {
+      if (/does not exist|42P01|PGRST205/i.test(openErr.message)) {
+        state.ordersTableAvailable = false;
+      }
+      return { openOrders: state.openOrders, delivered: 0 };
+    }
+
+    state.openOrders = openData || [];
+
+    let delivered = 0;
+    if (state.user) {
+      const { data: resolvedRows, error: resErr } = await supabase
+        .from(ORDERS_TABLE)
+        .select('*')
+        .eq('seller_user_id', state.user.id)
+        .in('status', ['sold', 'expired']);
+
+      if (!resErr && resolvedRows && resolvedRows.length) {
+        const mm = readLocalMockMarket();
+        let mmChanged = false;
+
+        for (const row of resolvedRows) {
+          // Atomically transition to 'claimed' first so another tab/device never double-pays
+          const { data: claimed } = await supabase
+            .from(ORDERS_TABLE)
+            .update({ status: 'claimed', updated_at: new Date().toISOString() })
+            .eq('id', row.id)
+            .eq('status', row.status)
+            .select('id');
+
+          if (!claimed || !claimed.length) continue;
+
+          if (row.status === 'sold') {
+            mm.mail.push({
+              id: ++mm.seq,
+              kind: 'gold',
+              view: row.view || { n: row.item?.n || '商品' },
+              gold: Number(row.net_gold || Math.floor(Number(row.price) * 0.9)),
+              buyer: row.buyer_name || '亞丁冒險者',
+              char_name: row.seller_name
+            });
+            mm.log.unshift({
+              k: 'sell',
+              n: row.view?.n || row.item?.n || '',
+              c: row.item?.cnt || 1,
+              p: Number(row.price),
+              net: Number(row.net_gold || Math.floor(Number(row.price) * 0.9)),
+              who: row.buyer_name || '亞丁冒險者',
+              ts: new Date().toISOString()
+            });
+          } else if (row.status === 'expired') {
+            mm.mail.push({
+              id: ++mm.seq,
+              kind: 'item',
+              item: row.item,
+              view: row.view,
+              note: row.auc ? '流拍退回（12T到期）' : '到期退回（12T未售出）',
+              char_name: row.seller_name
+            });
+          }
+
+          const localEntry = (mm.list || []).find(x => Number(x._cloudId) === Number(row.id));
+          if (localEntry) localEntry.status = row.status;
+          mmChanged = true;
+          delivered++;
+        }
+
+        if (mmChanged) {
+          writeLocalMockMarketQuiet(mm);
+          window.dispatchEvent(new CustomEvent('qk-market-mail-updated', { detail: { delivered } }));
+        }
+      }
+    }
+    return { openOrders: state.openOrders, delivered };
+  } catch {
+    return { openOrders: state.openOrders, delivered: 0 };
+  }
+}
+
+async function buyCloudOrder(orderId, buyerCharName) {
+  if (!state.user) return { error: '請先登入雲端帳號才能購買其他玩家商品' };
+  const nowIso = new Date().toISOString();
+  const order = state.openOrders.find(o => Number(o.id) === Number(orderId));
+  if (!order) return { error: '這件商品已經賣出或下架了' };
+  const finalPrice = order.auc ? Number(order.buyout || order.price) : Number(order.price);
+  const netGold = finalPrice - Math.floor(finalPrice * 0.1);
+
+  const { data, error } = await supabase
+    .from(ORDERS_TABLE)
+    .update({
+      status: 'sold',
+      buyer_name: buyerCharName,
+      net_gold: netGold,
+      updated_at: nowIso
+    })
+    .eq('id', orderId)
+    .eq('status', 'open')
+    .select('*');
+
+  if (error) return { error: error.message };
+  if (!data || !data.length) return { error: '這件商品剛剛已被其他人買走了' };
+
+  state.openOrders = state.openOrders.filter(o => Number(o.id) !== Number(orderId));
+  return { ok: true, row: data[0] };
+}
+
+async function bidCloudOrder(orderId, bidAmt, bidderCharName) {
+  if (!state.user) return { error: '請先登入雲端帳號才能出價' };
+  const { data, error } = await supabase
+    .from(ORDERS_TABLE)
+    .update({
+      bid: Math.floor(Number(bidAmt)),
+      bidder_name: bidderCharName,
+      updated_at: new Date().toISOString()
+    })
+    .eq('id', orderId)
+    .eq('status', 'open')
+    .select('*');
+
+  if (error) return { error: error.message };
+  if (!data || !data.length) return { error: '這件商品已結束競標或被直購' };
+  const idx = state.openOrders.findIndex(o => Number(o.id) === Number(orderId));
+  if (idx >= 0) state.openOrders[idx] = data[0];
+  return { ok: true, row: data[0] };
+}
+
+// ============================================================
+// Instant Offline AFK Button Flow ("🌙 立即離線掛機")
+// ============================================================
+async function triggerInstantOfflineAfk() {
+  const db = window.__mockDB?.get?.();
+  const sel = window.__mockSel?.();
+  const ch = db && sel >= 0 ? db.chars?.[sel] : null;
+  if (!ch) {
+    alert('請先登入並進入角色後再使用離線掛機。');
+    return;
+  }
+
+  const accKey = window.__mockUser ? ('mockSave_v4_' + String(window.__mockUser).toLowerCase()) : findBestLocalSaveKey();
+  if (!accKey) return;
+
+  // Ensure afk timestamp is refreshed to right now if character is in a hunting zone
+  const zoneNameText = document.getElementById('zone-name')?.textContent || '';
+  const isInCombat = !!(ch.afk && ch.afk.zone) || (document.getElementById('battle') && !document.getElementById('battle').classList.contains('lobby') && zoneNameText && !/村|大廳/.test(zoneNameText));
+  if (ch.afk && ch.afk.zone) {
+    ch.afk.at = Date.now();
+    localStorage.setItem(accKey, JSON.stringify(db));
+  }
+
+  const btn = document.getElementById('btn-afk-now');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = '🌙 同步中…';
+  }
+
+  try {
+    const ok = state.user ? await pushNow() : false;
+    ensureModal();
+    const body = modalEl.querySelector('#qk-cloud-body');
+    const msg = modalEl.querySelector('#qk-cloud-msg');
+    msg.textContent = '';
+
+    if (!state.user) {
+      body.innerHTML = `<p>目前尚未登入雲端帳號（只存在本機瀏覽器）。建議先登入雲端帳號再關閉瀏覽器。</p>`;
+    } else if (isInCombat && ch.afk?.zone) {
+      body.innerHTML = `
+        <p>✅ <b>已完成雲端存檔並啟動離線掛機！</b><br><br>
+        角色：<b>${ch.name}</b><br>
+        掛機時間點：${new Date().toLocaleTimeString('zh-TW')}<br><br>
+        您現在可以<b>直接關閉分頁或點擊下方按鈕結束掛機</b>；下次使用同一組帳號登入時，系統會自動結算這段期間的離線經驗與戰利品。</p>
+        <div class="qk-cloud-actions">
+          <button id="qk-afk-done" class="qk-cloud-btn primary">回登入頁（停止佔用本機）</button>
+          <button id="qk-afk-stay" class="qk-cloud-btn">繼續留在畫面</button>
+        </div>
+      `;
+      body.querySelector('#qk-afk-done').onclick = () => location.reload();
+      body.querySelector('#qk-afk-stay').onclick = () => modalEl.classList.remove('open');
+    } else {
+      body.innerHTML = `
+        <p>${ok ? '✅ 已將目前進度立即同步至 Supabase 雲端！' : '⚠️ 雲端同步未完成，請稍後再試。'}<br><br>
+        💡 若要啟動<b>離線打怪掛機</b>，請先前往任一<b>狩獵場並點擊「⚔ 攻擊」進入戰鬥</b>後，再按一次「🌙 立即離線掛機」。</p>
+        <div class="qk-cloud-actions">
+          <button id="qk-afk-stay" class="qk-cloud-btn primary">知道了</button>
+        </div>
+      `;
+      body.querySelector('#qk-afk-stay').onclick = () => modalEl.classList.remove('open');
+    }
+    modalEl.classList.add('open');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = '🌙 立即離線掛機';
+    }
   }
 }
 
@@ -236,7 +612,7 @@ function renderModal() {
     body.innerHTML = `
       <p>已登入雲端帳號：<b>${displayAcc}</b><br>
       綁定遊戲存檔：<b>${state.cloudUsername || '（尚未上傳，進入遊戲後自動綁定）'}</b><br>
-      最後同步：${timeStr}</p>
+      最後同步（30秒節流）：${timeStr}</p>
       <div class="qk-cloud-actions">
         <button id="qk-cloud-push" class="qk-cloud-btn primary">⬆ 立即備份本機存檔</button>
         <button id="qk-cloud-pull" class="qk-cloud-btn">⬇ 從雲端覆蓋本機</button>
@@ -266,9 +642,10 @@ function renderModal() {
       }
     };
     body.querySelector('#qk-cloud-logout').onclick = async () => {
-      await flushPending();
+      await flushPending(false);
       await supabase.auth.signOut();
       state.user = null;
+      state.accessToken = null;
       state.cloudUsername = null;
       state.syncStatus = 'idle';
       notifyHud();
@@ -297,8 +674,10 @@ function renderModal() {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) { msg.textContent = '❌ ' + error.message; return; }
       state.user = data.user;
+      state.accessToken = data.session?.access_token || null;
       try {
         const res = await pullCloudSave();
+        await syncMarketFromCloud();
         if (res && res.username) {
           msg.textContent = `✅ 登入成功，已載入雲端存檔（遊戲帳號：${res.username}）！`;
         } else {
@@ -318,7 +697,9 @@ function renderModal() {
       if (error) { msg.textContent = '❌ ' + error.message; return; }
       if (data.session && data.user) {
         state.user = data.user;
+        state.accessToken = data.session.access_token || null;
         await pullCloudSave().catch(() => {});
+        await syncMarketFromCloud().catch(() => {});
         msg.textContent = '✅ 註冊並登入成功！';
         notifyHud();
         renderModal();
@@ -337,32 +718,53 @@ function openModal() {
 
 window.__qkCloud = {
   getState: () => ({ ...state }),
+  getOpenOrders: () => state.openOrders,
   openModal,
+  pushNow,
   flushPending,
-  onHumanSaveMutated: schedulePush
+  onHumanSaveMutated: schedulePush,
+  onLocalMarketMutated,
+  syncMarketFromCloud,
+  buyCloudOrder,
+  bidCloudOrder,
+  triggerInstantOfflineAfk
 };
+
+supabase.auth.onAuthStateChange((_ev, session) => {
+  state.user = session?.user || null;
+  state.accessToken = session?.access_token || null;
+});
 
 (async () => {
   try {
     const { data } = await supabase.auth.getSession();
     if (data?.session?.user) {
       state.user = data.session.user;
+      state.accessToken = data.session.access_token || null;
       await pullCloudSave().catch(() => {});
+      await syncMarketFromCloud().catch(() => {});
       notifyHud();
+    } else {
+      await syncMarketFromCloud().catch(() => {});
     }
   } catch (err) {
     console.warn('[supabase-sync] init failed:', err);
   }
 })();
 
-window.addEventListener('pagehide', () => { flushPending(); });
+window.addEventListener('pagehide', () => { flushPending(true); });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') flushPending();
+  if (document.visibilityState === 'hidden') flushPending(true);
 });
 
-// Hook homepage #btn-login & #btn-reg directly to Supabase Auth
+// Hook homepage #btn-login & #btn-reg directly to Supabase Auth + wire #btn-afk-now
 let __qkBypassClick = false;
-function installHomepageAuthHook() {
+function installHomepageAndAfkHooks() {
+  const afkBtn = document.getElementById('btn-afk-now');
+  if (afkBtn) {
+    afkBtn.addEventListener('click', () => triggerInstantOfflineAfk());
+  }
+
   const btnLogin = document.getElementById('btn-login');
   const btnReg = document.getElementById('btn-reg');
   const inUser = document.getElementById('in-user');
@@ -404,12 +806,14 @@ function installHomepageAuthHook() {
       }
 
       if (isRegister && !res.data?.session) {
-        setMsg('✅ 註冊成功，請先完成信箱驗證（或於 Supabase 關閉確認電子郵件）。');
+        setMsg('⚠️ 註冊成功但尚未建立連線，請確認 Supabase 後台已關閉「確認電子郵件」。', true);
         return;
       }
 
       state.user = res.data.user;
+      state.accessToken = res.data.session?.access_token || null;
       await pullCloudSave();
+      await syncMarketFromCloud().catch(() => {});
       notifyHud();
       setMsg('✅ 雲端驗證成功，正在進入遊戲…');
 
@@ -429,7 +833,7 @@ function installHomepageAuthHook() {
 }
 
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', installHomepageAuthHook);
+  document.addEventListener('DOMContentLoaded', installHomepageAndAfkHooks);
 } else {
-  installHomepageAuthHook();
+  installHomepageAndAfkHooks();
 }

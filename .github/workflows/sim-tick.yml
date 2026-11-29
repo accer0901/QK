@@ -6,9 +6,13 @@ on:
   workflow_dispatch:
     inputs:
       steps:
-        description: 'Number of in-game ticks to advance (default 6 ticks = 6 in-game hours)'
+        description: 'Number of in-game ticks to advance (default 1 tick = 1 in-game hour, 1:1)'
         required: false
-        default: '6'
+        default: '1'
+      prune_history:
+        description: 'Force prune git history to single root commit (true/false)'
+        required: false
+        default: 'false'
 
 permissions:
   contents: write
@@ -35,8 +39,11 @@ jobs:
           node-version: '22'
 
       - name: Advance simulation
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
-          STEPS="${{ github.event.inputs.steps || '6' }}"
+          STEPS="${{ github.event.inputs.steps || '1' }}"
           node sim/cli.mjs --step "$STEPS"
 
       - name: Commit updated world state
@@ -46,8 +53,20 @@ jobs:
           git add world/
           if ! git diff --staged --quiet; then
             TICK=$(node -e "console.log(JSON.parse(require('fs').readFileSync('world/index.json','utf8')).latestTick)")
-            git commit -m "chore(world): advance simulation to tick $TICK"
-            git push
+            # Weekly git history reset on Sunday 00:xx UTC (or manual prune_history=true) to keep repo size constant
+            DOW=$(date -u +%u)
+            HOUR=$(date -u +%H)
+            FORCE_PRUNE="${{ github.event.inputs.prune_history || 'false' }}"
+            if [ "$FORCE_PRUNE" = "true" ] || { [ "$DOW" = "7" ] && [ "$HOUR" = "00" ]; }; then
+              git checkout --orphan clean-main
+              git add -A
+              git commit -m "chore(world): weekly history reset at tick $TICK"
+              git branch -M clean-main main
+              git push --force origin main
+            else
+              git commit -m "chore(world): advance simulation to tick $TICK"
+              git push
+            fi
           fi
 
       - name: Strip dev tools before Pages upload
