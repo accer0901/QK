@@ -16691,7 +16691,7 @@
       }
       _0x31f33c.maxHp += _0x2f0397.hp, _0x31f33c.maxMp += _0x2f0397.mp, _0x31f33c.hpRegen += _0x2f0397.hpr, _0x31f33c.mpRegen += _0x2f0397.mpr, _0x31f33c.meleeHit += _0x2f0397.mhit, _0x31f33c.rangedHit += _0x2f0397.rhit, _0x31f33c.magicHit += _0x2f0397.ghit, _0x31f33c.pveDmg += _0x2f0397.pve, _0x31f33c.pveDr += _0x2f0397.pdr, _0x31f33c.codexExp = _0x2f0397.exp;
       _0x4f489f(_0x31f33c, "增幅防禦") && (_0x31f33c.dr += Math.floor(_0x31f33c.level / 10));
-      if (_0x31f33c.pledgeId || _0x2134e9) {
+      if (_0x31f33c.pledgeId || _0x2134e9 || window.__simGetBotPledge) {
         const _0x46110a = _0x2018ab(_0x31f33c);
         _0x46110a && _0x120753(_0x46110a), _0x2ff35d(_0x31f33c, "precise") && (_0x31f33c.extraHit += 3), _0x2ff35d(_0x31f33c, 'blaze') && (_0x31f33c.hpRegen += 15, _0x31f33c.mpRegen += 3), _0x2ff35d(_0x31f33c, 'brave') && (_0x31f33c.extraDmg += 3, _0x31f33c.sp += 6), _0x2ff35d(_0x31f33c, 'support') && (_0x31f33c.dr += 3);
       }
@@ -17200,8 +17200,8 @@
         'wbGacha': _0x218ffb.wbGacha || 0,
         'gachaCount': _0x218ffb.gachaCount || 0,
         'pray': _0x218ffb.pray || null,
-        'pledgeName': (_0x2018ab(_0x218ffb) || {}).name || '',
-        'blessings': (_0x2018ab(_0x218ffb) || {}).bless || {}
+        'pledgeName': (_0x2018abOrSim(_0x218ffb) || {}).name || '',
+        'blessings': (_0x2018abOrSim(_0x218ffb) || {}).bless || {}
       };
     }
     function _0x567fb7(_0xae11c2, _0x1a2630) {
@@ -22680,19 +22680,20 @@
         }
       }
     }
+    const _0x2018abOrSim = _0x383830 => _0x2018ab(_0x383830) || (_0x383830 && window.__simGetBotPledge ? window.__simGetBotPledge(_0x383830.name) : null);
     const _0x2ff35d = (_0x102ba6, _0xeec171) => {
-        const _0x57e7a1 = _0x2018ab(_0x102ba6);
+        const _0x57e7a1 = _0x2018abOrSim(_0x102ba6);
         function _0x2f120a(_0x151219, _0x3538aa) {
           return _0x56e5ca(_0x151219 - -562, _0x3538aa);
         }
         return !!_0x57e7a1 && ((_0x57e7a1.bless || {})[_0xeec171] || 0) > _0x99b6df();
       },
-      _0x6a2bd7 = _0x52859d => _0x2ff35d(_0x52859d, "dragon") ? _0x1ef9b3[Math.min(5, _0x2018ab(_0x52859d).level)] : [0, 0];
+      _0x6a2bd7 = _0x52859d => _0x2ff35d(_0x52859d, "dragon") ? _0x1ef9b3[Math.min(5, _0x2018abOrSim(_0x52859d).level)] : [0, 0];
     function _0x5df5ad(_0x8a72c2) {
       function _0x240436(_0x93eb13, _0x490b36) {
         return _0x56e5ca(_0x490b36 - -881, _0x93eb13);
       }
-      const _0x4e79a7 = _0x2018ab(_0x8a72c2);
+      const _0x4e79a7 = _0x2018abOrSim(_0x8a72c2);
       if (!_0x4e79a7) return [];
       const _0x28458f = _0x2b8006.filter(_0x34c187 => _0x2ff35d(_0x8a72c2, _0x34c187));
       function _0x5f41c2(_0x4da00c, _0x24358a) {
@@ -32649,6 +32650,9 @@
             _0x220eb8().push(_0x5521fb), _0x1dcade.pledgeId = _0x5521fb.id, _0x220eb8().forEach(_0x5b2482 => _0x5b2482.applicants = (_0x5b2482.applicants || []).filter(_0x509593 => _0x509593 !== _0x1dcade.name)), _0xbe0b42("創建了血盟「" + _0x874b53 + '」'), _0x2cd23c("血盟「" + _0x874b53 + "」創建成功");
           });
         },
+        'simRefreshStats'() {
+          _0x29e19e && (_0x3a5c90(_0x29e19e), _0x27779d());
+        },
         'pledgeApply'(_0x4591d2) {
           _0x16d3e5(_0x1bbbea => {
             function _0x5d160a(_0x477083, _0x103924) {
@@ -32660,7 +32664,12 @@
             const _0xab3a31 = _0x220eb8().find(_0x367059 => _0x367059.id === _0x4591d2);
             if (_0xab3a31 && !_0x2018ab(_0x1bbbea)) {
               if (_0xab3a31.members.length >= _0x4e615e(_0xab3a31)) return _0x2cd23c("這個血盟人數已滿");
-              _0xab3a31.applicants = _0xab3a31.applicants || [], !_0xab3a31.applicants.includes(_0x1bbbea.name) && _0xab3a31.applicants.push(_0x1bbbea.name), _0x2cd23c("已向「" + _0xab3a31.name + '」提出申請，等盟主審核');
+              if (!_0xab3a31.members.some(_0x401c => _0x401c.name === _0x1bbbea.name)) {
+                _0xab3a31.members.push({ 'name': _0x1bbbea.name });
+              }
+              _0x1bbbea.pledgeId = _0xab3a31.id;
+              _0x220eb8().forEach(_0x2b41dd => _0x2b41dd.applicants = (_0x2b41dd.applicants || []).filter(_0x5885b5 => _0x5885b5 !== _0x1bbbea.name));
+              _0x2cd23c("已免審核加入血盟「" + _0xab3a31.name + '」');
             }
           });
         },

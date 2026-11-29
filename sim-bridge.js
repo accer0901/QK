@@ -607,22 +607,96 @@ function buildJoinedBotPartyPayload() {
   };
 }
 
+const BOT_PLEDGE_STORAGE_KEY = 'qk_sim_bot_pledges_v1';
+
+function readBotPledgeStore() {
+  try {
+    return JSON.parse(localStorage.getItem(BOT_PLEDGE_STORAGE_KEY) || '{}') || {};
+  } catch {
+    return {};
+  }
+}
+
+function getActiveHumanCharName(explicitName) {
+  if (explicitName) return String(explicitName);
+  if (!simState.inspectingBotAccount && window.lastState?.char?.name) {
+    return String(window.lastState.char.name);
+  }
+  const db = window.__mockDB?.get?.();
+  const sel = window.__mockSel?.();
+  const c = db && sel >= 0 ? db.chars?.[sel] : null;
+  return c?.name ? String(c.name) : '';
+}
+
+function getJoinedBotPledgeId(explicitName) {
+  if (simState.inspectingBotAccount) return null;
+  const charName = getActiveHumanCharName(explicitName);
+  const store = readBotPledgeStore();
+  const pid = (charName && store[charName]) || simState.joinedBotPledgeId || null;
+  if (pid) simState.joinedBotPledgeId = pid;
+  return pid;
+}
+
+function setJoinedBotPledgeId(pid, explicitName) {
+  if (simState.inspectingBotAccount) return;
+  simState.joinedBotPledgeId = pid || null;
+  const charName = getActiveHumanCharName(explicitName);
+  if (!charName) return;
+  try {
+    const store = readBotPledgeStore();
+    if (pid) store[charName] = pid;
+    else delete store[charName];
+    nativeSetItem.call(localStorage, BOT_PLEDGE_STORAGE_KEY, JSON.stringify(store));
+  } catch {}
+}
+
+function getBotPledgeAuraTimestamps(p) {
+  const until = Date.now() + 3600000;
+  const bless = {};
+  for (const a of (p?.activeAuras || [])) {
+    if (a && a.key) bless[a.key] = until;
+  }
+  return bless;
+}
+
+if (typeof window !== 'undefined') {
+  window.__simGetBotPledge = function (charName) {
+    if (simState.inspectingBotAccount) return null;
+    const pid = getJoinedBotPledgeId(charName);
+    if (!pid) return null;
+    const p = (simState.pledges || []).find(x => x.id === pid);
+    if (!p) return null;
+    return {
+      id: p.id,
+      name: p.name,
+      level: p.level || 1,
+      bless: getBotPledgeAuraTimestamps(p),
+      _isSimBot: true
+    };
+  };
+}
+
 function buildSimPledgeListItems() {
-  return (simState.pledges || []).map(p => ({
-    id: p.id,
-    name: p.name,
-    level: p.level || 1,
-    count: p.count ?? (p.members?.length || 0),
-    cap: p.cap || (8 + (p.level || 1)),
-    applied: false
-  }));
+  return (simState.pledges || []).map(p => {
+    const count = p.count ?? (p.members?.length || 0);
+    const baseCap = p.cap || (8 + (p.level || 1));
+    return {
+      id: p.id,
+      name: p.name,
+      level: p.level || 1,
+      count,
+      cap: Math.max(baseCap + 1, count + 1),
+      autoJoin: true,
+      applied: false
+    };
+  });
 }
 
 function buildJoinedBotPledgeState() {
-  if (!simState.joinedBotPledgeId) return null;
-  const p = (simState.pledges || []).find(x => x.id === simState.joinedBotPledgeId);
+  const pid = getJoinedBotPledgeId();
+  if (!pid) return null;
+  const p = (simState.pledges || []).find(x => x.id === pid);
   if (!p) {
-    simState.joinedBotPledgeId = null;
     return null;
   }
   const briefByName = new Map((simState.botsBrief || []).map(b => [b.name, b]));
@@ -640,13 +714,32 @@ function buildJoinedBotPledgeState() {
       level: b?.level || 1,
       status: 'online',
       contrib: typeof m === 'object' ? (m.contrib || 0) : 0,
-      pts: 0
+      pts: 0,
+      searchContrib: 0,
+      questContrib: 0,
+      isMaster: nm === p.master,
+      isDeputy: !!p.deputy && nm === p.deputy
     };
   });
   const human = window.lastState?.char;
-  if (human) {
-    memberList.push({ name: human.name, u: human.name, ci: 0, clsName: human.cls || '', level: human.level || 1, status: 'online', contrib: 0, pts: 0 });
+  if (human && !memberList.some(m => m.name === human.name)) {
+    memberList.push({
+      name: human.name,
+      u: human.name,
+      ci: 0,
+      clsName: human.cls || '',
+      level: human.level || 1,
+      status: 'online',
+      contrib: 0,
+      pts: 0,
+      searchContrib: 0,
+      questContrib: 0,
+      isMaster: false,
+      isDeputy: false
+    });
   }
+  const baseCap = p.cap || (8 + (p.level || 1));
+  const auraKeys = (p.activeAuras || []).map(a => a.key).filter(Boolean);
   const auraTxt = (p.activeAuras || []).map(a => a.name).join('、');
   return {
     inPledge: true,
@@ -655,13 +748,19 @@ function buildJoinedBotPledgeState() {
       level: p.level || 1,
       exp: p.exp || 0,
       expNeed: p.expNeed ?? null,
-      count: (p.count ?? 0) + 1,
-      cap: (p.cap || (8 + (p.level || 1))) + 1,
-      notice: auraTxt ? `啟用光環：${auraTxt}` : (p.notice || '十大血盟成員互助練功中'),
+      count: memberList.length,
+      cap: Math.max(baseCap + 1, memberList.length),
+      notice: auraTxt ? `啟用光環：${auraTxt}` : (p.notice || '十大血盟成員互助練功中（免審核直接加入）'),
       isMaster: false,
       isDeputy: false,
-      hasDeputy: false,
+      hasDeputy: !!p.deputy,
       members: memberList,
+      applicants: [],
+      autoBless: auraKeys,
+      searchStock: p.searchStock ?? 0,
+      stockCap: Math.max(300, ((p.level || 1) + 2) * 100),
+      dragonRate: 2,
+      quest: { points: 0, questsDone: 0, maxQuests: 3, openCost: 10000, quest: null },
       blessings: p.activeAuras || []
     }
   };
@@ -742,12 +841,22 @@ function pushWorldMeta(sock) {
     sock.fire('partyList', buildSimPartyListItems());
     sock.fire('toast', '模擬隊伍成員已分散，隊伍已解散');
   }
+  const activeBotPledgeId = getJoinedBotPledgeId();
+  if (activeBotPledgeId) {
+    origEmitRef?.call(sock, 'simRefreshStats');
+    const pop = typeof document !== 'undefined' && document.getElementById('pledge-popup');
+    if (pop && !pop.classList.contains('hidden')) {
+      sock.fire('pledgeState', buildJoinedBotPledgeState() || { inPledge: false, list: buildSimPledgeListItems() });
+    }
+  }
 
   const msgs = getSimChatMessages();
   if (msgs.length) {
     sock.fire('chatHistory', msgs);
   }
 }
+
+let origEmitRef = null;
 
 // Wrap GolineSocket to merge 100 simulated bots into ServerLevel, OnlineCount, Zones, Rankings, ViewPlayer, and Market
 function installSocketHooks() {
@@ -764,6 +873,10 @@ function installSocketHooks() {
   const origFire = GS.prototype.fire;
   GS.prototype.fire = function (ev, payload) {
     simState.activeSocket = this;
+    if (ev === 'toast' && typeof payload === 'string' && payload.includes('線上版的血盟要等資料庫更新後才開放') && simState.pledges.length > 0) {
+      const st = getJoinedBotPledgeId() ? buildJoinedBotPledgeState() : { inPledge: false, list: buildSimPledgeListItems() };
+      return origFire.call(this, 'pledgeState', st);
+    }
     if (simState.botsBrief.length) {
       if (ev === 'serverLevel') {
         const avg = getSimServerLevel();
@@ -781,7 +894,7 @@ function installSocketHooks() {
         const joined = buildJoinedBotPartyPayload();
         if (joined) payload = joined;
       } else if (ev === 'pledgeState' && payload && !payload.inPledge) {
-        if (simState.joinedBotPledgeId) {
+        if (getJoinedBotPledgeId()) {
           const joinedP = buildJoinedBotPledgeState();
           if (joinedP) payload = joinedP;
         }
@@ -790,6 +903,9 @@ function installSocketHooks() {
           payload = Object.assign({}, payload, { list: [...simP, ...payload.list] });
         }
       } else if (ev === 'state' && payload) {
+        if (!simState.inspectingBotAccount && payload.char?.name) {
+          getJoinedBotPledgeId(payload.char.name);
+        }
         const zoneCounts = computeSimZoneCounts(payload.zoneId);
         payload.zoneCounts = zoneCounts;
         if (Array.isArray(payload.zones)) {
@@ -822,6 +938,7 @@ function installSocketHooks() {
   };
 
   const origEmit = GS.prototype.emit;
+  origEmitRef = origEmit;
   GS.prototype.emit = function (ev, ...args) {
     simState.activeSocket = this;
 
@@ -886,24 +1003,44 @@ function installSocketHooks() {
       return;
     }
 
+    if (ev === 'openPledge' && getJoinedBotPledgeId()) {
+      const st = buildJoinedBotPledgeState();
+      if (st) {
+        setTimeout(() => {
+          this.fire('pledgeState', st);
+          origEmit.call(this, 'simRefreshStats');
+        }, 15);
+        return;
+      }
+    }
+
     if (ev === 'pledgeApply' && String(args[0] || '').startsWith('pledge_')) {
       const pid = String(args[0]);
       const p = (simState.pledges || []).find(x => x.id === pid);
       if (p) {
-        simState.joinedBotPledgeId = pid;
+        setJoinedBotPledgeId(pid);
         setTimeout(() => {
           this.fire('pledgeState', buildJoinedBotPledgeState());
-          this.fire('toast', `已加入「${p.name}」(Lv.${p.level})`);
+          origEmit.call(this, 'simRefreshStats');
+          this.fire('toast', `已免審核加入「${p.name}」（Lv.${p.level}）`);
         }, 20);
         return;
       }
     }
 
-    if (ev === 'pledgeLeave' && simState.joinedBotPledgeId) {
-      simState.joinedBotPledgeId = null;
+    if (ev === 'pledgeLeave' && getJoinedBotPledgeId()) {
+      setJoinedBotPledgeId(null);
       setTimeout(() => {
         this.fire('pledgeState', { inPledge: false, list: buildSimPledgeListItems() });
+        origEmit.call(this, 'simRefreshStats');
         this.fire('toast', '已退出血盟');
+      }, 20);
+      return;
+    }
+
+    if (['pledgeInvest', 'pledgeDonateSearch', 'pledgeBlessActivate', 'pledgeQuestOpen', 'pledgeQuestDonate'].includes(ev) && getJoinedBotPledgeId()) {
+      setTimeout(() => {
+        this.fire('toast', '十大血盟由模擬成員自動出資升級與開啟光環；若想自行管理可先退出後自創血盟');
       }, 20);
       return;
     }
