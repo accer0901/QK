@@ -34,7 +34,7 @@ on:
         required: false
         default: ''
       scroll_item_muls:
-        description: '個別卷軸倍率（例: 對武器施法的卷軸=3,對盔甲施法的卷軸=2；填 clear 清空，留空維持）'
+        description: '個別卷軸倍率（可空白或逗號多選，例: 武卷=3 防卷=2 祝武=5；填 clear 清空，設 1 取消單項）'
         required: false
         default: ''
       prune_history:

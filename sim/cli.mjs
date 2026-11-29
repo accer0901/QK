@@ -116,7 +116,41 @@ function parseArgs(argv) {
   return args;
 }
 
-function applyMultiplierOverrides(cfg, args) {
+const SCROLL_ALIAS_MAP = {
+  '武卷': '對武器施法的卷軸',
+  '防卷': '對盔甲施法的卷軸',
+  '飾卷': '對飾品施法的卷軸',
+  '飾品卷': '對飾品施法的卷軸',
+  '祝武': '祝福的 對武器施法的卷軸',
+  '祝武卷': '祝福的 對武器施法的卷軸',
+  '祝防': '祝福的 對盔甲施法的卷軸',
+  '祝防卷': '祝福的 對盔甲施法的卷軸',
+  '祝飾': '祝福的 對飾品施法的卷軸',
+  '賦武': '賦予武器祝福卷軸',
+  '賦防': '賦予盔甲祝福卷軸',
+  '賦飾': '賦予飾品祝福卷軸',
+  '變卷': '變形卷軸',
+  '復卷': '復活卷軸'
+};
+
+function buildItemNameResolver(gd) {
+  const noSpaceToExact = new Map();
+  for (const name of Object.keys(gd?.items || {})) {
+    const clean = name.replace(/^★/, '');
+    const compact = clean.replace(/\s+/g, '');
+    if (!noSpaceToExact.has(compact)) noSpaceToExact.set(compact, clean);
+  }
+  return (rawName) => {
+    const collapsed = String(rawName || '').trim().replace(/\s+/g, ' ');
+    if (!collapsed) return '';
+    const compact = collapsed.replace(/\s+/g, '');
+    if (SCROLL_ALIAS_MAP[compact]) return SCROLL_ALIAS_MAP[compact];
+    if (noSpaceToExact.has(compact)) return noSpaceToExact.get(compact);
+    return collapsed;
+  };
+}
+
+export function applyMultiplierOverrides(cfg, args, gd = null) {
   cfg.multipliers = cfg.multipliers || {};
   let changed = false;
   const numOverrides = [
@@ -129,12 +163,13 @@ function applyMultiplierOverrides(cfg, args) {
   ];
   for (const [key, raw] of numOverrides) {
     if (raw == null || String(raw).trim() === '') continue;
-    const val = Number(raw);
+    const val = Number(String(raw).trim());
     if (Number.isFinite(val) && val >= 0) {
       cfg.multipliers[key] = val;
       changed = true;
     }
   }
+  const resolveItemName = buildItemNameResolver(gd);
   const itemSpecRaw = args.setScrollItems ?? process.env.SIM_SCROLL_ITEM_MULS;
   if (itemSpecRaw != null && String(itemSpecRaw).trim() !== '') {
     const s = String(itemSpecRaw).trim();
@@ -147,7 +182,7 @@ function applyMultiplierOverrides(cfg, args) {
         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
           const next = Object.assign({}, cfg.multipliers.scroll_item_muls || {});
           for (const [k, v] of Object.entries(parsed)) {
-            const name = String(k).trim();
+            const name = resolveItemName(k);
             const n = Number(v);
             if (!name || !Number.isFinite(n) || n < 0) continue;
             if (n === 1) delete next[name];
@@ -160,13 +195,20 @@ function applyMultiplierOverrides(cfg, args) {
         console.warn('[sim] Invalid scroll_item_muls JSON:', e.message);
       }
     } else {
+      const normalized = s
+        .replace(/[＝]/g, '=')
+        .replace(/[：]/g, ':')
+        .replace(/[，、；]/g, ',')
+        .replace(/\s*([=:])\s*/g, '$1');
       const next = Object.assign({}, cfg.multipliers.scroll_item_muls || {});
-      for (const part of s.split(/[,;\n]+/)) {
-        const idx = part.indexOf('=');
-        const colonIdx = idx >= 0 ? idx : part.indexOf(':');
+      for (const part of normalized.split(/(?:[,;\n]+|(?<=\d)\s+)/)) {
+        const trimmed = part.trim();
+        if (!trimmed) continue;
+        const idx = trimmed.indexOf('=');
+        const colonIdx = idx >= 0 ? idx : trimmed.indexOf(':');
         if (colonIdx <= 0) continue;
-        const name = part.slice(0, colonIdx).trim();
-        const n = Number(part.slice(colonIdx + 1).trim());
+        const name = resolveItemName(trimmed.slice(0, colonIdx));
+        const n = Number(trimmed.slice(colonIdx + 1).trim());
         if (!name || !Number.isFinite(n) || n < 0) continue;
         if (n === 1) delete next[name];
         else next[name] = n;
@@ -186,7 +228,7 @@ const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPat
 if (isMain) {
   const args = parseArgs(process.argv.slice(2));
   const { gd, cfg } = loadGameAssets();
-  const cfgChanged = applyMultiplierOverrides(cfg, args);
+  const cfgChanged = applyMultiplierOverrides(cfg, args, gd);
   const interval = cfg.snapshot_interval || 100;
 
   let sim;
