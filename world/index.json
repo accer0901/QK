@@ -1,6 +1,6 @@
 {
-  "latestTick": 124,
-  "inGameDays": 5.17,
+  "latestTick": 134,
+  "inGameDays": 5.58,
   "snapshotInterval": 100,
   "ticksPerHour": 1,
   "multipliers": {
@@ -8,6 +8,9 @@
     "gold_mul": 1,
     "drop_mul": 1,
     "wb_drop_mul": 1,
+    "equip_drop_mul": 1,
+    "scroll_drop_mul": 1,
+    "scroll_item_muls": {},
     "enhance_mul": 1,
     "catchup_exp_mul": 1,
     "pet_exp_mul": 1,
@@ -15,5 +18,5 @@
     "market_tax": 0.1
   },
   "snapshots": [],
-  "updatedAt": "2026-11-29T08:44:39.662Z"
+  "updatedAt": "2026-11-29T09:13:40.762Z"
 }
