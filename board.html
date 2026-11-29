@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <title>亞丁世界 100 人模擬生態與交易所紀錄看板</title>
+  <title>亞丁世界 104 人模擬生態與交易所紀錄看板</title>
   <style>
     :root {
       --bg-light: #f6f7fb;
@@ -941,7 +941,7 @@
   <div class="wrap">
     <header class="topbar">
       <div class="title-group">
-        <h1>亞丁世界 100 人模擬生態與交易所紀錄看板</h1>
+        <h1>亞丁世界 104 人模擬生態與交易所紀錄看板</h1>
         <div class="meta-row">
           <span>目前檢視：<strong id="mTick">-</strong></span>
           <span>虛擬天數：<strong id="mDays">-</strong></span>
@@ -1037,7 +1037,7 @@
     </details>
 
     <details class="ticker-box" open>
-      <summary id="persSummaryTitle">六大玩家性格生態詳細模式與即時統計（100 位玩家 · Lv.45+ 解鎖交易所 · 自動吃萬能藥）</summary>
+      <summary id="persSummaryTitle">五大玩家性格生態詳細模式與即時統計（104 位玩家 · Lv.45+ 解鎖交易所 · 含 4 名專職基礎農夫）</summary>
       <div class="tier-intro-grid">
         <article class="tier-card">
           <div class="tier-card-hdr"><span class="badge balanced">穩健冒險者 (balanced)</span><span>練功 86% · 村莊 14%</span></div>
@@ -1071,7 +1071,7 @@
       <summary>🗺️ 各村莊與地圖即時人口分佈（點擊地區可直接篩選玩家）</summary>
       <div style="margin-top:8px;display:grid;gap:8px;font-size:0.84rem">
         <div>
-          <div style="color:var(--muted);margin-bottom:4px;font-weight:600">據點村莊（100 人所屬生活圈）</div>
+          <div style="color:var(--muted);margin-bottom:4px;font-weight:600">據點村莊（104 人所屬生活圈）</div>
           <div id="villagePills" style="display:flex;flex-wrap:wrap;gap:6px"></div>
         </div>
         <div>
@@ -1088,10 +1088,10 @@
 
     <div class="tablist" role="tablist" aria-label="資料分頁">
       <button type="button" role="tab" id="tab-shops" aria-selected="true">交易所貨架 (<span id="cShops">0</span>)</button>
-      <button type="button" role="tab" id="tab-npcs" aria-selected="false">100 位玩家 (<span id="cNpcs">100</span>)</button>
+      <button type="button" role="tab" id="tab-npcs" aria-selected="false">模擬玩家總覽 (<span id="cNpcs">104</span>)</button>
       <button type="button" role="tab" id="tab-market" aria-selected="false">全服行情基準 (<span id="cMarket">0</span>)</button>
       <button type="button" role="tab" id="tab-events" aria-selected="false">世界事件紀錄 (<span id="cEvents">0</span>)</button>
-      <button type="button" role="tab" id="tab-trades" aria-selected="false">100 人交易紀錄 (<span id="cTrades">0</span>)</button>
+      <button type="button" role="tab" id="tab-trades" aria-selected="false">玩家交易紀錄 (<span id="cTrades">0</span>)</button>
       <button type="button" role="tab" id="tab-levels" aria-selected="false">升級打怪紀錄 (<span id="cLevels">0</span>)</button>
       <button type="button" role="tab" id="tab-ticklogs" aria-selected="false">近100 Tick 行動紀錄 (<span id="cTickLogs">0</span>)</button>
     </div>
@@ -1176,7 +1176,7 @@
       </div>
       <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-npcs">
         <table id="tblNpcs" style="--label-1:'玩家';--label-2:'職業 / 性格';--label-3:'等級';--label-4:'戰力';--label-5:'金幣';--label-6:'掛單 / 背包';--label-7:'村莊 / 地圖 / 主武';">
-          <caption id="cap-npcs" class="sr-only-caption">100 位模擬玩家總覽</caption>
+          <caption id="cap-npcs" class="sr-only-caption">模擬玩家總覽</caption>
           <thead>
             <tr>
               <th scope="col" data-type="text"><button type="button" commandfor="tblNpcs" command="--sort"><span>玩家（點開看裝備）</span><span class="sort-ind" aria-hidden="true"></span></button></th>
@@ -1299,7 +1299,7 @@
       </div>
       <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-trades">
         <table id="tblTrades" style="--label-1:'Tick';--label-2:'買家';--label-3:'賣家';--label-4:'商品';--label-5:'數量';--label-6:'成交價 (金幣)';--label-7:'稅後實領';">
-          <caption id="cap-trades" class="sr-only-caption">100 位玩家間成交紀錄</caption>
+          <caption id="cap-trades" class="sr-only-caption">模擬玩家間成交紀錄</caption>
           <thead>
             <tr>
               <th scope="col" data-type="number" aria-sort="descending"><button type="button" commandfor="tblTrades" command="--sort"><span>Tick</span><span class="sort-ind" aria-hidden="true"></span></button></th>
@@ -2541,7 +2541,10 @@
         document.getElementById('kOpen').textContent = `${fmtNum(STATE.shops.length)} 筆`;
         document.getElementById('kOpenMix').textContent = `裝${catCnt.wpn + catCnt.arm + catCnt.equip} · 材${catCnt.material} · 書卷${catCnt.book + catCnt.scroll} · 消耗${catCnt.item}`;
         document.getElementById('kTrades').textContent = `${fmtNum(STATE.market.totalTrades)} 筆`;
-        document.getElementById('kVolume').textContent = `總額 ${fmtNum(STATE.market.totalVolume)} 金幣`;
+        const worldTax = STATE.market.totalTax != null
+          ? Number(STATE.market.totalTax)
+          : Math.round((STATE.market.totalVolume || 0) * ((STATE.multipliers?.market_tax ?? STATIC_CFG?.multipliers?.market_tax) ?? 0.1));
+        document.getElementById('kVolume').textContent = `總額 ${fmtNum(STATE.market.totalVolume)} · 稅收 ${fmtNum(worldTax)}`;
         document.getElementById('kMarketRef').textContent = `${fmtNum(STATE.mktRef.length)} 項`;
 
         // Village & Map distribution pills + dynamic select options

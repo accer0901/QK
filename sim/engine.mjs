@@ -31,7 +31,7 @@ import {
 const CLASSES = ['knight', 'elf', 'mage', 'dark'];
 const PERSONALITY_COUNTS = {
   balanced: 26,
-  conservative: 24,
+  conservative: 28,
   grinder: 21,
   gambler: 14,
   merchant: 15
@@ -66,7 +66,8 @@ const BOT_NAMES = [
   '晨星微光', '暮色蒼茫', '長夜將盡', '黎明破軍', '鐵血丹心',
   '逍遙散人', '隨風飄逝', '靜水深流', '一騎當千', '百步穿楊',
   '奧術新星', '影舞者', '奇岩拍賣王', '火龍窟常客', '拉洞清道夫',
-  '傲塔先遣隊', '海音小富婆', '銀騎士新人', '說島老玩家', '亞丁傳奇'
+  '傲塔先遣隊', '海音小富婆', '銀騎士新人', '說島老玩家', '亞丁傳奇',
+  '勤勉採集工', '奇岩打料王', '妖森採礦匠', '皮革批發商'
 ];
 
 const STAT_ZH = { str: '力量', dex: '敏捷', con: '體質', int: '智力', wis: '精神', cha: '魅力' };
@@ -567,7 +568,11 @@ export class WorldSimulator {
       this.createdAt = state.createdAt || new Date().toISOString();
       this.updatedAt = state.updatedAt || new Date().toISOString();
       this.bots = state.bots || [];
-      this.market = state.market || { seq: 0, list: [], log: [], totalTrades: 0, totalVolume: 0 };
+      this.market = state.market || { seq: 0, list: [], log: [], totalTrades: 0, totalVolume: 0, totalTax: 0 };
+      if (this.market.totalTax == null) {
+        const baseTaxRate = this.cfg?.multipliers?.market_tax ?? 0.1;
+        this.market.totalTax = Math.round((this.market.totalVolume || 0) * baseTaxRate);
+      }
       this.events = state.events || [];
       this.levelLogs = state.levelLogs || [];
       this.bossState = state.bossState || { nextMidTick: Math.max(8, this.tick + 6), nextHighTick: Math.max(18, this.tick + 12), totalKills: 0 };
@@ -599,12 +604,13 @@ export class WorldSimulator {
         if (ch.personality === 'collector') ch.personality = 'balanced';
         recalcCharStats(this.gd, ch);
       }
+      this._ensureExtraFarmers();
     } else {
       this.tick = 0;
       this.createdAt = new Date().toISOString();
       this.updatedAt = this.createdAt;
       this.bots = [];
-      this.market = { seq: 0, list: [], log: [], totalTrades: 0, totalVolume: 0 };
+      this.market = { seq: 0, list: [], log: [], totalTrades: 0, totalVolume: 0, totalTax: 0 };
       this.events = [];
       this.levelLogs = [];
       this.bossState = { nextMidTick: 8, nextHighTick: 18, totalKills: 0 };
@@ -808,7 +814,7 @@ export class WorldSimulator {
   }
 
   _initBots() {
-    const count = this.cfg.bot_count || 100;
+    const count = this.cfg.bot_count || 104;
     const rng = mulberry32(hashSeed(this.cfg.world_seed, 'init'));
     const deck = count === PERSONALITY_POOL.length
       ? PERSONALITY_POOL.slice()
@@ -824,7 +830,8 @@ export class WorldSimulator {
       const account = `bot${idStr}`;
       const cls = CLASSES[(i - 1) % CLASSES.length];
       const gender = i % 2 === 1 ? 'm' : 'f';
-      const personality = deck[i - 1];
+      const isExtraFarmer = i > 100;
+      const personality = isExtraFarmer ? 'conservative' : deck[i - 1];
       const name = BOT_NAMES[i - 1] || `亞丁勇者${idStr}`;
       const botChar = createBotChar(this.gd, {
         name,
@@ -834,11 +841,62 @@ export class WorldSimulator {
         personality,
         rng
       });
+      if (isExtraFarmer) botChar.basicMatFarmer = true;
       this.bots.push({
         account,
         botId: i,
         char: botChar
       });
+    }
+  }
+
+  _ensureExtraFarmers() {
+    const targetCount = this.cfg.bot_count || 104;
+    if (this.bots.length >= targetCount) return;
+    const rng = mulberry32(hashSeed(this.cfg.world_seed, 'extra_farmers', this.bots.length));
+    const avgLv = this.bots.length
+      ? Math.round(this.bots.reduce((s, b) => s + (b.char.level || 1), 0) / this.bots.length)
+      : 1;
+    const startLv = avgLv >= 45 ? Math.max(45, Math.min(50, avgLv - 4)) : 1;
+    const addedNames = [];
+    for (let i = this.bots.length + 1; i <= targetCount; i++) {
+      const idStr = String(i).padStart(3, '0');
+      const account = `bot${idStr}`;
+      if (this.bots.some(b => b.account === account)) continue;
+      const cls = CLASSES[(i - 1) % CLASSES.length];
+      const gender = i % 2 === 1 ? 'm' : 'f';
+      const name = BOT_NAMES[i - 1] || `基礎農夫${idStr}`;
+      const botChar = createBotChar(this.gd, {
+        name,
+        cls,
+        rawCls: `${gender}_${cls}`,
+        alloc: CLASS_STARTER_ALLOC[cls],
+        personality: 'conservative',
+        rng
+      });
+      botChar.basicMatFarmer = true;
+      if (startLv > 1) {
+        botChar.level = startLv;
+        botChar.gold = 200000;
+        const pts = Math.max(0, startLv - 1);
+        const prefStat = (PANACEA_PREF[cls] && PANACEA_PREF[cls][0]) || 'str';
+        botChar.attr[prefStat] = (botChar.attr[prefStat] || 10) + pts;
+        const wpnMap = { knight: '騎士長劍', elf: '十字弓', mage: '瑪那魔杖', dark: '雙刀' };
+        if (wpnMap[cls] && this.gd.items?.[wpnMap[cls]]) {
+          botChar.eq.wpn = { n: wpnMap[cls], en: 4 };
+        }
+        botChar.eq.armor = { n: '抗魔法鏈甲', en: 4 };
+        botChar.zone = 'talking_island';
+        botChar.huntZone = 'talking_island';
+        botChar.home = getVillageForZone('talking_island');
+        botChar.huntMode = 'material';
+      }
+      recalcCharStats(this.gd, botChar);
+      this.bots.push({ account, botId: i, char: botChar });
+      addedNames.push(name);
+    }
+    if (addedNames.length && this.tick > 0) {
+      this._pushEvent(`【新血加入】${addedNames.length} 位專職基礎材料農夫（${addedNames.join('、')}）進駐亞丁，全力採集基礎製作原料上架交易所！`);
     }
   }
 
@@ -863,6 +921,7 @@ export class WorldSimulator {
         seq: this.market.seq,
         totalTrades: this.market.totalTrades || 0,
         totalVolume: this.market.totalVolume || 0,
+        totalTax: this.market.totalTax || 0,
         list: this.market.list,
         log: (this.market.log || []).slice(0, 150)
       },
@@ -1209,6 +1268,9 @@ export class WorldSimulator {
   _recordTrade(listing, buyerName, price, tax, net) {
     this.market.totalTrades = (this.market.totalTrades || 0) + 1;
     this.market.totalVolume = (this.market.totalVolume || 0) + price;
+    if (!listing.isHumanOrder) {
+      this.market.totalTax = (this.market.totalTax || 0) + Math.max(0, Number(tax || 0));
+    }
     this.market.log.unshift({
       tick: this.tick,
       ts: Date.now(),
@@ -2445,13 +2507,13 @@ export class WorldSimulator {
           '高品質綠寶石': 1,
           '古代鑰匙': 1
         };
-        const baseCraftRes = (ch.personality !== 'merchant' && isCraftMat) ? (resByItem[clean] ?? 5) : 0;
+        const baseCraftRes = (ch.personality !== 'merchant' && !ch.basicMatFarmer && isCraftMat) ? (resByItem[clean] ?? 5) : 0;
         const craftReserve = Math.max(neededForOwnTrial ? 1 : 0, masteryNeedQty, baseCraftRes);
         const surplusMat = (it.cnt || 1) - craftReserve;
         const isBulkOre = /^(粗糙的米索莉塊|金屬塊|銀礦石)$/.test(clean);
         const isRareMat = /龍鱗|之氣息|黑色血痕|惡魔之氣息|BOSS結晶|黑色米索莉|純粹的米索莉塊|高品質|古代鑰匙/.test(clean);
         const minBatch = isRareMat ? 1 : 2;
-        if (surplusMat >= minBatch && canListMore && canListKey(it) && rng() < 0.70) {
+        if (surplusMat >= minBatch && canListMore && canListKey(it) && rng() < (ch.basicMatFarmer ? 0.92 : 0.70)) {
           const maxPack = isBulkOre ? 1000 : (isRareMat ? 5 : 50);
           const batchCnt = Math.min(surplusMat, maxPack);
           markListedKey(it);
@@ -3567,6 +3629,7 @@ export class WorldSimulator {
       rng
     });
     fresh.rebirths = nextRebirth;
+    if (ch.basicMatFarmer) fresh.basicMatFarmer = true;
     fresh.gold = 50000;
     fresh.tickLogs = ch.tickLogs || [];
     fresh.levelLogs = ch.levelLogs || [];
@@ -3849,6 +3912,7 @@ export class WorldSimulator {
       totalGold: sumGold,
       totalTrades: this.market.totalTrades || 0,
       totalVolume: this.market.totalVolume || 0,
+      totalTax: this.market.totalTax || 0,
       openListings: (this.market.list || []).length,
       worldBossKills: this.bossState?.totalKills || 0,
       dailyEvent: this.dailyEvent || null,

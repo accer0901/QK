@@ -8,6 +8,7 @@ const nativeRemoveItem = Storage.prototype.removeItem;
 if (typeof window !== 'undefined') {
   window.__simServerLevel = window.__simServerLevel ?? 1;
   window.__simInspectingBot = false;
+  window.__simWorldTax = window.__simWorldTax ?? 0;
 }
 
 const simState = {
@@ -201,6 +202,7 @@ async function loadWorldState(targetTick = null) {
   simState.lastSyncAt = Date.now();
   const srvLv = getSimServerLevel();
   if (srvLv != null && typeof window !== 'undefined') window.__simServerLevel = srvLv;
+  syncSimWorldTaxEl();
   if (simState.activeSocket && simState.botsBrief.length) {
     pushWorldMeta(simState.activeSocket);
   }
@@ -537,6 +539,35 @@ function getSimOnlineCount() {
   return botCount ? botCount + (simState.inspectingBotAccount ? 0 : 1) : 1;
 }
 
+function getSimTaxPool() {
+  if (simState.market?.totalTax != null && Number.isFinite(Number(simState.market.totalTax))) {
+    return Math.max(0, Math.round(Number(simState.market.totalTax)));
+  }
+  if (simState.summary?.totalTax != null && Number.isFinite(Number(simState.summary.totalTax))) {
+    return Math.max(0, Math.round(Number(simState.summary.totalTax)));
+  }
+  const vol = Number(simState.market?.totalVolume || simState.summary?.totalVolume || 0);
+  if (vol <= 0) return 0;
+  const taxRate = Number(window.__simMultipliers?.market_tax ?? simState.cfg?.multipliers?.market_tax ?? 0.1);
+  return Math.max(0, Math.round(vol * taxRate));
+}
+
+function syncSimWorldTaxEl() {
+  const tax = getSimTaxPool();
+  if (typeof window !== 'undefined') {
+    window.__simWorldTax = tax;
+  }
+  if (typeof document === 'undefined') return;
+  const el = document.getElementById('tax-pool');
+  if (!el) return;
+  if (tax > 0) {
+    el.textContent = `城堡稅收：💰 ${tax.toLocaleString()} 金幣`;
+    el.style.display = '';
+  } else {
+    el.style.display = 'none';
+  }
+}
+
 function getSimChatMessages() {
   const msgs = [];
   for (const e of (simState.summary?.recentEvents || []).slice(0, 12).reverse()) {
@@ -571,6 +602,7 @@ function pushWorldMeta(sock) {
     sock.fire('serverLevel', avg);
   }
   sock.fire('onlineCount', getSimOnlineCount());
+  syncSimWorldTaxEl();
 
   const msgs = getSimChatMessages();
   if (msgs.length) {
@@ -1069,7 +1101,7 @@ function renderHud() {
 
   hudRoot.innerHTML = `
     <div id="sim-hud-head">
-      <b>🌍 100人世界時間軸 · Tick ${simState.viewingTick} (${(simState.viewingTick / 24).toFixed(2)}天)</b>
+      <b>🌍 ${simState.botsBrief?.length || simState.summary?.botCount || 104}人世界時間軸 · Tick ${simState.viewingTick} (${(simState.viewingTick / 24).toFixed(2)}天)</b>
       <span class="sim-badge">${hudCollapsed ? '展開 ▼' : '收合 ▲'}</span>
     </div>
     <div id="sim-hud-body" class="${hudCollapsed ? 'hidden' : ''}">
@@ -1164,7 +1196,7 @@ function renderHud() {
       <div id="sim-detail" class="${detailOpen ? '' : 'hidden'}">
         <div class="sim-sec-title">⬆️ 最近升級打怪紀錄（地圖 / 怪物）</div>
         ${levelUpsHtml}
-        <div class="sim-sec-title">⚖️ 最近玩家間交易（100人共有拍賣場）</div>
+        <div class="sim-sec-title">⚖️ 最近玩家間交易（世界共有拍賣場）</div>
         ${tradesHtml}
         <div class="sim-sec-title">📢 世界事件（升級 / 衝裝 / 娃娃）</div>
         ${eventsHtml}

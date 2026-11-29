@@ -909,6 +909,21 @@ export function chooseHuntingTask(gd, ch, rng, personality = 'balanced', marketN
     (p.acReq == null || ac <= p.acReq + 26)
   );
 
+  // Dedicated basic-material farmers spend 85% of ticks hunting low-level basic crafting material zones
+  if (ch.basicMatFarmer && rng() < 0.85) {
+    const basicMatSet = ['皮革', '高級皮革', '金屬塊', '骨頭碎片', '線', '白色布料', '紅色布料', '藍色布料', '安特的樹枝', '安特的樹皮', '潘的鬃毛', '精靈玉', '粗糙的米索莉塊', '純粹的米索莉塊'];
+    const basicCands = survivable.filter(p => p.recLv <= 18 && p.matScore >= 70 && basicMatSet.some(m => p.dropItems.has(m)));
+    if (basicCands.length) {
+      const picked = pickWeightedZone(basicCands, c => {
+        const hitCnt = basicMatSet.reduce((s, m) => s + (c.dropItems.has(m) ? 1 : 0), 0);
+        const lowBonus = c.recLv <= 12 ? 1.5 : 1.0;
+        const rawBonus = (c.dropItems.has('皮革') || c.dropItems.has('金屬塊') || c.dropItems.has('粗糙的米索莉塊') || c.dropItems.has('骨頭碎片')) ? 1.4 : 1.0;
+        return Math.sqrt(c.matScore) * (1 + hitCnt * 0.35) * lowBonus * rawBonus;
+      }, rng);
+      return { zone: picked, mode: 'material' };
+    }
+  }
+
   // If missing class trial ingredients, actively visit zones that drop them
   if (missingTrialMats.size > 0 && rng() < 0.24) {
     const trialCands = survivable.filter(p => {

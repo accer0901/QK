@@ -595,10 +595,10 @@ async function triggerInstantOfflineAfk() {
     localStorage.setItem(accKey, JSON.stringify(db));
   }
 
-  const btn = document.getElementById('btn-afk-now');
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = '🌙 同步中…';
+  const afkBtns = [document.getElementById('btn-afk-now'), document.getElementById('btn-afk-wide')].filter(Boolean);
+  for (const b of afkBtns) {
+    b.disabled = true;
+    b.textContent = '🌙 同步中…';
   }
 
   try {
@@ -635,9 +635,9 @@ async function triggerInstantOfflineAfk() {
     }
     modalEl.classList.add('open');
   } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = '🌙 立即離線掛機';
+    for (const b of afkBtns) {
+      b.disabled = false;
+      b.textContent = '🌙 立即離線掛機';
     }
   }
 }
@@ -856,9 +856,11 @@ document.addEventListener('visibilitychange', () => {
 // Hook homepage #btn-login & #btn-reg directly to Supabase Auth + wire #btn-afk-now
 let __qkBypassClick = false;
 function installHomepageAndAfkHooks() {
-  const afkBtn = document.getElementById('btn-afk-now');
-  if (afkBtn) {
-    afkBtn.addEventListener('click', () => triggerInstantOfflineAfk());
+  for (const id of ['btn-afk-now', 'btn-afk-wide']) {
+    const afkBtn = document.getElementById(id);
+    if (afkBtn) {
+      afkBtn.addEventListener('click', () => triggerInstantOfflineAfk());
+    }
   }
 
   const btnLogin = document.getElementById('btn-login');
