@@ -173,6 +173,11 @@ function isBlessPrefixScroll(itemName) {
   return /^賦予(武器|盔甲|飾品)祝福卷軸$/.test(c);
 }
 
+function isAnyScroll(itemName) {
+  const c = cleanItemName(itemName);
+  return isEnhanceScroll(c) || isBlessPrefixScroll(c) || /卷軸/.test(c);
+}
+
 function needsPrefixBlessing(gd, ch, blessScrollName) {
   const clean = cleanItemName(blessScrollName);
   const slots = clean === '賦予武器祝福卷軸'
@@ -970,13 +975,14 @@ export class WorldSimulator {
           listing.expireTick = this.tick + 12;
           remaining.push(listing);
         } else {
-          // Second expiration: return ★ / high-enhance / >=5M reserve items; liquidate the rest to NPC shop
+          // Second expiration: return scrolls / ★ / high-enhance / >=5M reserve items; liquidate the rest to NPC shop
           const seller = this._findBotByName(listing.sellerName);
           const def = getItemDef(this.gd, listing.item.n);
           const safe = def?.type === '飾品' ? 0 : (+def?.safe || 0);
           const estVal = this._estimateMarketPrice(listing.item);
           const sellerPers = seller?.char?.personality;
-          const keepReserve = String(listing.item.n).startsWith('★')
+          const keepReserve = isAnyScroll(listing.item.n)
+            || String(listing.item.n).startsWith('★')
             || (listing.item.en || 0) > safe + 2
             || estVal >= 5000000
             || (sellerPers === 'merchant' && (estVal >= 200000 || (listing.item.en || 0) >= 4))
@@ -1789,36 +1795,22 @@ export class WorldSimulator {
     }
 
     // 1. Learn eligible skill books & auto-equip higher scoring items
-    for (let i = ch.inv.length - 1; i >= 0; i--) {
-      const it = ch.inv[i];
-      if (!it) continue;
-
-      const skName = extractSkillName(it.n);
-      if (skName) {
-        const skId = 'sk_' + skName;
-        const skDef = this.gd.skills.find(s => s.id === skId || s.n === skName);
-        if (skDef && skDef.req && skDef.req[ch.cls] != null && ch.level >= skDef.req[ch.cls]) {
-          if (!ch.skills.includes(skDef.id)) {
-            ch.skills.push(skDef.id);
-            removeItemFromInv(ch, i, 1);
-            continue;
-          }
-        }
-      }
-
-      const slot = getEquipSlot(this.gd, it.n);
-      if (slot) {
-        // Choose ring1 or ring2
+    const equipBestFromInv = () => {
+      for (let i = ch.inv.length - 1; i >= 0; i--) {
+        const it = ch.inv[i];
+        if (!it || it.bl === '詛咒的') continue;
+        const slot = getEquipSlot(this.gd, it.n);
+        if (!slot) continue;
         let targetSlot = slot;
         if (slot === 'ring') {
           const s1 = ch.eq.ring1 ? scoreItemForChar(this.gd, ch, ch.eq.ring1) : -1;
           const s2 = ch.eq.ring2 ? scoreItemForChar(this.gd, ch, ch.eq.ring2) : -1;
           targetSlot = s1 <= s2 ? 'ring1' : 'ring2';
         }
-        const newScore = scoreItemForChar(this.gd, ch, it);
         const curEq = ch.eq[targetSlot];
         // Cursed gear cannot be unequipped directly unless uncursed or blown up
         if (curEq && curEq.bl === '詛咒的') continue;
+        const newScore = scoreItemForChar(this.gd, ch, it);
         const curScore = curEq ? scoreItemForChar(this.gd, ch, curEq) : 0;
         if (newScore > curScore) {
           // Equip upgrade & put old piece in inv (keeping en/bl/an/at/dia)
@@ -1831,7 +1823,24 @@ export class WorldSimulator {
           ch.eq[targetSlot] = equipped;
         }
       }
+    };
+
+    for (let i = ch.inv.length - 1; i >= 0; i--) {
+      const it = ch.inv[i];
+      if (!it) continue;
+      const skName = extractSkillName(it.n);
+      if (skName) {
+        const skId = 'sk_' + skName;
+        const skDef = this.gd.skills.find(s => s.id === skId || s.n === skName);
+        if (skDef && skDef.req && skDef.req[ch.cls] != null && ch.level >= skDef.req[ch.cls]) {
+          if (!ch.skills.includes(skDef.id)) {
+            ch.skills.push(skDef.id);
+            removeItemFromInv(ch, i, 1);
+          }
+        }
+      }
     }
+    equipBestFromInv();
 
     // 2. Enhancement, Blessed Scrolls (+1~+3 & prefix rolling), and Cursed Gear Break/Keep Rule
     const rollPrefix = (eq) => {
@@ -1859,6 +1868,7 @@ export class WorldSimulator {
       return { key, val };
     };
 
+    let gearBroke = false;
     const tryEnhance = (slotKey, normalScroll) => {
       const eq = ch.eq[slotKey];
       if (!eq) return;
@@ -1869,17 +1879,26 @@ export class WorldSimulator {
       const safe = (isAncientArm || def.type === '飾品') ? 0 : (+def.safe || 0);
       const curEn = eq.en || 0;
       const actualScroll = isAncientArm ? '臂甲強化卷軸' : normalScroll;
-      const blessedScroll = isAncientArm ? null : (actualScroll === '對武器施法的卷軸' ? '祝福的 對武器施法的卷軸' : '祝福的 對盔甲施法的卷軸');
+      const blessedScroll = (isAncientArm || def.type === '飾品')
+        ? null
+        : (actualScroll === '對武器施法的卷軸' ? '祝福的 對武器施法的卷軸' : '祝福的 對盔甲施法的卷軸');
+      const canBuyNpcScroll = (ch.level || 1) < 45 && (actualScroll === '對武器施法的卷軸' || actualScroll === '對盔甲施法的卷軸');
+      const npcScrollCost = actualScroll === '對武器施法的卷軸' ? 100000 : 50000;
 
-      // Rule 4: Cursed equipment -> use normal weapon/armor scroll to blow it up, UNLESS en > safe + 3 (keep it!)
+      // Rule 4: Cursed equipment -> use normal weapon/armor/acc scroll to blow it up, UNLESS en > safe + 3 (keep it!)
       if (eq.bl === '詛咒的') {
         if (curEn > safe + 3) {
           // Exceeded safe + 3 -> keep! Do not risk breaking it
           return;
         }
         const sIdx = ch.inv.findIndex(x => cleanItemName(x.n) === actualScroll && ((x.cnt || 1) - (x.sellCnt || 0)) > 0);
-        if (sIdx < 0) return;
-        removeItemFromInv(ch, sIdx, 1, false);
+        if (sIdx >= 0) {
+          removeItemFromInv(ch, sIdx, 1, false);
+        } else if (canBuyNpcScroll && ch.gold >= npcScrollCost * 1.5) {
+          ch.gold -= npcScrollCost;
+        } else {
+          return;
+        }
         const prob = calcEnhanceProb(this.gd, eq.n, curEn, false, enhMul);
         if (!prob) return;
         if (rng() < prob[0]) {
@@ -1892,47 +1911,55 @@ export class WorldSimulator {
         } else if (curEn >= safe) {
           this._pushEvent(`【詛咒爆裂】${ch.name} 故意用卷軸點爆了詛咒的 +${curEn} ${eq.n}`);
           delete ch.eq[slotKey];
+          gearBroke = true;
         }
         return;
       }
 
-      // Prefix-blessing scroll rolling (賦予武器/盔甲祝福卷軸洗字首; 安定+2以內持續洗，以湊齊 3 個字首為目標)
-      const blessPrefixName = slotKey === 'wpn' ? '賦予武器祝福卷軸' : '賦予盔甲祝福卷軸';
-      const powIdx = ch.inv.findIndex(x => cleanItemName(x.n) === blessPrefixName && ((x.cnt || 1) - (x.sellCnt || 0)) > 0);
-      if (powIdx >= 0 && curEn <= safe + 2 && eq.bl !== '詛咒的' && (!eq.bl || !eq.an || !eq.at) && rng() < 0.10) {
-        removeItemFromInv(ch, powIdx, 1, false);
-        const res = rollPrefix(eq);
-        if (res && res.val === '詛咒的') {
-          this._pushEvent(`【洗字首詛咒】${ch.name} 幫 +${curEn} ${eq.n} 使用「${blessPrefixName}」不幸變成「詛咒的」！（安定+3內將嘗試硬衝）`);
-        } else if (res && res.val === '祝福的') {
-          this._pushEvent(`【祝武防洗字首】${ch.name} 幫 +${curEn} ${eq.n} 使用「${blessPrefixName}」洗出了「祝福的」字首！`);
+      // Prefix-blessing scroll rolling (武器/盔甲在安定+2以內持續洗，以湊齊 3 個字首為目標；飾品維持下方統一10%判定)
+      if (def.type !== '飾品') {
+        const blessPrefixName = slotKey === 'wpn' ? '賦予武器祝福卷軸' : '賦予盔甲祝福卷軸';
+        const powIdx = ch.inv.findIndex(x => cleanItemName(x.n) === blessPrefixName && ((x.cnt || 1) - (x.sellCnt || 0)) > 0);
+        if (powIdx >= 0 && curEn <= safe + 2 && eq.bl !== '詛咒的' && (!eq.bl || !eq.an || !eq.at) && rng() < 0.10) {
+          removeItemFromInv(ch, powIdx, 1, false);
+          const res = rollPrefix(eq);
+          if (res && res.val === '詛咒的') {
+            this._pushEvent(`【洗字首詛咒】${ch.name} 幫 +${curEn} ${eq.n} 使用「${blessPrefixName}」不幸變成「詛咒的」！（安定+3內將嘗試硬衝）`);
+          } else if (res && res.val === '祝福的') {
+            this._pushEvent(`【祝武防洗字首】${ch.name} 幫 +${curEn} ${eq.n} 使用「${blessPrefixName}」洗出了「祝福的」字首！`);
+          }
+          if (eq.bl === '詛咒的') return;
         }
-        if (eq.bl === '詛咒的') return;
       }
 
       const tier = getGearTier(this.gd, eq.n);
       const maxDesired = isAncientArm
         ? (ch.personality === 'gambler' ? 9 : ch.personality === 'conservative' ? 3 : 7)
-        : ((ch.personality === 'gambler' && slotKey !== 'wpn')
+        : ((ch.personality === 'gambler' && def.type === '防具')
           ? (tier === 'low' ? safe : safe + 1)
           : getGearMaxEnhance(this.gd, eq.n, ch.personality, safe));
       if (curEn >= maxDesired) return;
 
-      // Safe-zone fill: strictly uses bag/Exchange-bought scrolls (no NPC/thin-air scroll buys)
+      // Safe-zone fill: < Lv.45 may buy 對武器/盔甲施法的卷軸 from NPC shop when bag lacks it; Lv.45+ strictly uses bag/Exchange scrolls
       if (curEn < safe) {
         let didFill = false;
         let guard = 0;
         while ((eq.en || 0) < safe && guard++ < 12) {
           const sIdxSafe = ch.inv.findIndex(x => cleanItemName(x.n) === actualScroll && ((x.cnt || 1) - (x.sellCnt || 0)) > 0);
-          if (sIdxSafe < 0) break;
-          removeItemFromInv(ch, sIdxSafe, 1, false);
+          if (sIdxSafe >= 0) {
+            removeItemFromInv(ch, sIdxSafe, 1, false);
+          } else if (canBuyNpcScroll && ch.gold >= npcScrollCost) {
+            ch.gold -= npcScrollCost;
+          } else {
+            break;
+          }
           eq.en = (eq.en || 0) + 1;
           didFill = true;
         }
         if (didFill || (eq.en || 0) < safe) return;
       }
 
-      // Over-safe single-step risk per tick (mid/high gear only; never waste blessed scrolls on low-tier gear or ancient armguards)
+      // Over-safe single-step risk per tick (mid/high gear only; never waste blessed scrolls on low-tier gear, ancient armguards, or accessories)
       if (tier === 'low') return;
       const bIdx = blessedScroll ? ch.inv.findIndex(x => cleanItemName(x.n) === blessedScroll && ((x.cnt || 1) - (x.sellCnt || 0)) > 0) : -1;
       if (bIdx >= 0) {
@@ -1955,16 +1982,19 @@ export class WorldSimulator {
         } else if (curEn >= safe) {
           this._pushEvent(`【衝裝爆裂】${ch.name} 的 +${curEn} ${eq.n} 祝福強化失敗碎裂了`);
           delete ch.eq[slotKey];
+          gearBroke = true;
         }
         return;
       }
 
       const sIdx = ch.inv.findIndex(x => cleanItemName(x.n) === actualScroll && ((x.cnt || 1) - (x.sellCnt || 0)) > 0);
-      if (sIdx < 0) return;
+      if (sIdx < 0 && !(canBuyNpcScroll && ch.gold >= npcScrollCost * 2)) return;
       const prob = calcEnhanceProb(this.gd, eq.n, curEn, false, enhMul);
       if (!prob) return;
 
-      removeItemFromInv(ch, sIdx, 1, false);
+      if (sIdx >= 0) removeItemFromInv(ch, sIdx, 1, false);
+      else ch.gold -= npcScrollCost;
+
       if (rng() < prob[0]) {
         eq.en = curEn + 1;
         if (isAncientArm && eq.en >= 5) {
@@ -1975,9 +2005,10 @@ export class WorldSimulator {
       } else if (isAncientArm && curEn <= 3) {
         eq.en = Math.max(0, curEn - 1);
       } else if (curEn >= safe) {
-        // Destroyed! Replaces from inventory if spare exists, else unequipped
+        // Destroyed! Replaces from inventory if spare exists (< Lv.45 else empty; Lv.45+ else Exchange)
         this._pushEvent(`【衝裝爆裂】${ch.name} 的 +${curEn} ${eq.n} 強化失敗碎裂了`);
         delete ch.eq[slotKey];
+        gearBroke = true;
       }
     };
 
@@ -1996,12 +2027,20 @@ export class WorldSimulator {
         : (/^(neck|belt|ring1|ring2)$/.test(cursedSlot) ? '對飾品施法的卷軸' : '對盔甲施法的卷軸');
       tryEnhance(cursedSlot, cursedScroll);
     } else {
+      // Weapon: 100% check every tick (per personality)
       tryEnhance('wpn', '對武器施法的卷軸');
-      if (rng() < 0.5) {
-        const armSlots = ['armor', 'helm', 'cloak', 'shield', 'glove', 'boots', 'shirt'].filter(s => ch.eq[s]);
-        if (armSlots.length) {
-          const picked = armSlots[Math.floor(rng() * armSlots.length)];
-          tryEnhance(picked, '對盔甲施法的卷軸');
+      // Armor: 100% draw 1 equipped slot every tick (per personality)
+      const armSlots = ['armor', 'helm', 'cloak', 'shield', 'glove', 'boots', 'shirt'].filter(s => ch.eq[s]);
+      if (armSlots.length) {
+        const picked = armSlots[Math.floor(rng() * armSlots.length)];
+        tryEnhance(picked, '對盔甲施法的卷軸');
+      }
+      // Accessory: 20% chance per tick to draw 1 equipped accessory slot (per personality)
+      if (rng() < 0.20) {
+        const enhAccSlots = ['neck', 'belt', 'ring1', 'ring2'].filter(s => ch.eq[s]);
+        if (enhAccSlots.length) {
+          const pickedAcc = enhAccSlots[Math.floor(rng() * enhAccSlots.length)];
+          tryEnhance(pickedAcc, '對飾品施法的卷軸');
         }
       }
       // Accessory prefix-blessing scroll (賦予飾品祝福卷軸; 安定+2以內持續洗，以湊齊 3 個字首為目標)
@@ -2023,6 +2062,9 @@ export class WorldSimulator {
           }
         }
       }
+    }
+    if (gearBroke) {
+      equipBestFromInv();
     }
 
     // 2a-bis. Upgrade superior-base spare weapon in inventory so bots transition off low-tier +9 bases (e.g. +9 黑暗十字弓 -> 十字弓/獵人之弓/幽暗/沙哈)
@@ -2125,7 +2167,7 @@ export class WorldSimulator {
             ch.gold += Math.min(200, (def?.sell && def.sell < 100000) ? def.sell : 2) * trim;
             removeItemFromInv(ch, i, trim);
           }
-        } else if (!def?.noSell && (ch.inv.length > 36 || (it.cnt || 1) >= 20 || !isNpcShopBaseItem(this.gd, clean))) {
+        } else if (!def?.noSell && !isAnyScroll(clean) && (ch.inv.length > 36 || (it.cnt || 1) >= 20 || !isNpcShopBaseItem(this.gd, clean))) {
           const sellGold = Math.max(1, (def?.sell && def.sell < 1000000) ? def.sell : 5) * (it.cnt || 1);
           ch.gold += sellGold;
           ch.inv.splice(i, 1);
@@ -2267,7 +2309,7 @@ export class WorldSimulator {
       const npcThreshold = canUseMarket ? 52 : 32;
       if (def?.noSell && isPirateOrMambo && !hasEquipUpgrades(it) && ch.inv.length > 54) {
         removeItemFromInv(ch, i, 1);
-      } else if (!isHalfEnhanced && !keepForGamble && masteryNeedQty === 0 && !isHighTier && !def?.noSell && (ch.inv.length > npcThreshold || (!canUseMarket && !isBook && !isGear && rng() < 0.35) || (isGear && ch.inv.length > (canUseMarket ? 44 : 28) && !it.n.startsWith('★') && !hasEquipUpgrades(it)))) {
+      } else if (!isHalfEnhanced && !keepForGamble && masteryNeedQty === 0 && !isHighTier && !def?.noSell && !isAnyScroll(clean) && (ch.inv.length > npcThreshold || (!canUseMarket && !isBook && !isGear && rng() < 0.35) || (isGear && ch.inv.length > (canUseMarket ? 44 : 28) && !it.n.startsWith('★') && !hasEquipUpgrades(it)))) {
         const sellGold = Math.max(1, (def && def.sell && def.sell < 1000000) ? def.sell : 10) * (isGear ? 1 : (it.cnt || 1));
         ch.gold += sellGold;
         if (isGear) removeItemFromInv(ch, i, 1);
@@ -2354,7 +2396,7 @@ export class WorldSimulator {
         if (!x) return -1;
         let sc = 0;
         if (String(x.n).startsWith('★')) sc += 10000;
-        if ((x.sellCnt || 0) > 0 || isPanaceaItem(x.n) || isEnhanceScroll(x.n) || isBlessPrefixScroll(x.n)) sc += 5000;
+        if ((x.sellCnt || 0) > 0 || isPanaceaItem(x.n) || isAnyScroll(x.n)) sc += 5000;
         if (cleanItemName(x.n) === '祝福粉末') sc += 1500;
         if (hasEquipUpgrades(x)) sc += 2000 + (x.en || 0) * 100;
         const d = getItemDef(this.gd, x.n);
@@ -2406,11 +2448,16 @@ export class WorldSimulator {
     const normalScroll = '對武器施法的卷軸';
     const blessedScroll = '祝福的 對武器施法的卷軸';
     const enhMul = this.cfg.multipliers.enhance_mul ?? 1;
+    const canBuyNpcWpnScroll = (ch.level || 1) < 45;
 
-    const consumeScroll = (scrName) => {
+    const consumeScroll = (scrName, allowNpcBuy = false) => {
       const idx = ch.inv.findIndex(x => cleanItemName(x.n) === scrName && ((x.cnt || 1) - (x.sellCnt || 0)) > 0);
       if (idx >= 0) {
         removeItemFromInv(ch, idx, 1, false);
+        return true;
+      }
+      if (allowNpcBuy && canBuyNpcWpnScroll && scrName === normalScroll && ch.gold >= 300000) {
+        ch.gold -= 100000;
         return true;
       }
       return false;
@@ -2418,13 +2465,13 @@ export class WorldSimulator {
 
     let guard = 0;
     while ((cand.en || 0) < safe && guard++ < 12) {
-      if (!consumeScroll(normalScroll)) break;
+      if (!consumeScroll(normalScroll, true)) break;
       cand.en = (cand.en || 0) + 1;
     }
     if ((cand.en || 0) >= safe && (cand.en || 0) < targetEn) {
       const hasBlessed = ch.inv.some(x => cleanItemName(x.n) === blessedScroll && ((x.cnt || 1) - (x.sellCnt || 0)) > 0);
-      const useBlessed = hasBlessed && consumeScroll(blessedScroll);
-      if (useBlessed || consumeScroll(normalScroll)) {
+      const useBlessed = hasBlessed && consumeScroll(blessedScroll, false);
+      if (useBlessed || consumeScroll(normalScroll, true)) {
         const prob = calcEnhanceProb(this.gd, cand.n, cand.en || 0, useBlessed, enhMul);
         if (prob) {
           if (rng() < prob[0]) {
@@ -2588,9 +2635,13 @@ export class WorldSimulator {
     // Strictly enforce Lv.45+ requirement to buy/bid on Exchange
     if ((ch.level || 1) < 45 || ch.gold < 200) return;
 
+    const ALL_EQ_SLOTS = ['wpn', 'armor', 'helm', 'cloak', 'shield', 'glove', 'boots', 'shirt', 'neck', 'belt', 'ring1', 'ring2'];
+    const emptySlots = new Set(ALL_EQ_SLOTS.filter(s => !ch.eq?.[s]));
+    const needsMissingGear = emptySlots.size > 0;
+
     const pers = ch.personality || 'balanced';
-    // Non-merchants browse Exchange 58% of ticks; Merchants browse 100%
-    if (pers !== 'merchant' && rng() >= 0.58) return;
+    // Non-merchants browse Exchange 58% of ticks (100% if any gear slot is empty/broken)
+    if (pers !== 'merchant' && !needsMissingGear && rng() >= 0.58) return;
 
     const budgetCap = 0.75;
     const panaCap = getPanaceaCap(ch);
@@ -2616,6 +2667,7 @@ export class WorldSimulator {
     }
     const usableWpnScrolls = getUsableScroll('對武器施法的卷軸');
     const usableArmScrolls = getUsableScroll('對盔甲施法的卷軸');
+    const usableAccScrolls = getUsableScroll('對飾品施法的卷軸');
     const scrollBuyCap = 6;
     const myOpenShopCnt = pers === 'merchant'
       ? this.market.list.filter(l => l.status === 'open' && l.sellerName === ch.name).length
@@ -2717,6 +2769,7 @@ export class WorldSimulator {
       || (ch.inv || []).some(x => /^古代.+臂甲$/.test(cleanItemName(x?.n || '')));
     if (usableWpnScrolls < scrollBuyCap) desiredNames.add('對武器施法的卷軸');
     if (usableArmScrolls < scrollBuyCap) desiredNames.add('對盔甲施法的卷軸');
+    if (usableAccScrolls < scrollBuyCap) desiredNames.add('對飾品施法的卷軸');
     if (ownsAncientArmguard && getUsableScroll('臂甲強化卷軸') < scrollBuyCap) desiredNames.add('臂甲強化卷軸');
     if (getUsableScroll('祝福的 對武器施法的卷軸') < scrollBuyCap) desiredNames.add('祝福的 對武器施法的卷軸');
     if (getUsableScroll('祝福的 對盔甲施法的卷軸') < scrollBuyCap) desiredNames.add('祝福的 對盔甲施法的卷軸');
@@ -2757,8 +2810,35 @@ export class WorldSimulator {
       }
     }
 
-    // 2. Random open listings (24 for Merchant, 10~14 for other personalities) without copying entire open list
     const openAll = openListArg || this.market.list.filter(l => l.status === 'open');
+    // 1b. Prioritize Exchange replacements for empty/broken equipment slots (Lv.45+ only)
+    if (needsMissingGear && openAll.length) {
+      const slotBest = new Map();
+      for (const l of openAll) {
+        if (!l || l.status !== 'open' || l.sellerName === ch.name || l.targetName || !l.item || l.item.bl === '詛咒的') continue;
+        const sl = getEquipSlot(this.gd, l.item.n);
+        if (!sl) continue;
+        const matchedSlot = sl === 'ring'
+          ? (emptySlots.has('ring1') ? 'ring1' : (emptySlots.has('ring2') ? 'ring2' : null))
+          : (emptySlots.has(sl) ? sl : null);
+        if (!matchedSlot) continue;
+        const askP = l.auc ? (l.buyout || (l.bid ? Math.round(l.bid * 1.1) : l.price)) : l.price;
+        if (askP > ch.gold * 0.85) continue;
+        const sc = scoreItemForChar(this.gd, ch, l.item);
+        if (sc <= 0) continue;
+        let arr = slotBest.get(matchedSlot);
+        if (!arr) { arr = []; slotBest.set(matchedSlot, arr); }
+        arr.push({ l, sc, askP });
+      }
+      for (const arr of slotBest.values()) {
+        arr.sort((a, b) => (b.sc - a.sc) || (a.askP - b.askP));
+        for (let k = 0; k < Math.min(2, arr.length); k++) {
+          pushCandidate(arr[k].l);
+        }
+      }
+    }
+
+    // 2. Random open listings (24 for Merchant, 10~14 for other personalities) without copying entire open list
     if (!openAll.length && !candidates.length) return;
     const randTarget = pers === 'merchant' ? 24 : (10 + Math.floor(rng() * 5));
     const nOpen = openAll.length;
@@ -2779,13 +2859,15 @@ export class WorldSimulator {
 
       let want = false;
       let selfNeed = false;
+      let isUrgentEmptyBuy = false;
+      let boughtTargetSlot = null;
       const clean = cleanItemName(listing.item.n);
       if ((isNpcShopBaseItem(this.gd, clean) && !hasEquipUpgrades(listing.item)) || isNearlyFreeOrJunk(this.gd, listing.item)) {
         continue;
       }
       const fairPrice = this._estimateMarketPrice(listing.item);
 
-      // Check weapon/armor/acc upgrade (tightened +6 score gain; plus merchant high-value +0 gamble embryo purchase)
+      // Check weapon/armor/acc upgrade (empty/broken slot accepts any positive upgrade; else +4/+6 gain)
       const slot = getEquipSlot(this.gd, listing.item.n);
       if (slot) {
         let targetSlot = slot;
@@ -2794,11 +2876,13 @@ export class WorldSimulator {
           const s2 = ch.eq.ring2 ? scoreItemForChar(this.gd, ch, ch.eq.ring2) : -1;
           targetSlot = s1 <= s2 ? 'ring1' : 'ring2';
         }
+        boughtTargetSlot = targetSlot;
         const curEq = ch.eq[targetSlot];
+        const isEmptyTargetSlot = !curEq;
         const curScore = curEq ? scoreItemForChar(this.gd, ch, curEq) : 0;
         const candScore = scoreItemForChar(this.gd, ch, listing.item);
-        const minScoreGain = (pers !== 'merchant' && ch.gold >= 10000000) ? 4 : 6;
-        const wpnBudget = (pers !== 'merchant' && slot === 'wpn' && ch.gold >= 20000000) ? 0.82 : budgetCap;
+        const minScoreGain = isEmptyTargetSlot ? 0 : ((pers !== 'merchant' && ch.gold >= 10000000) ? 4 : 6);
+        const wpnBudget = isEmptyTargetSlot ? 0.85 : ((pers !== 'merchant' && slot === 'wpn' && ch.gold >= 20000000) ? 0.82 : budgetCap);
         const curBaseScore = (slot === 'wpn' && curEq) ? scoreItemForChar(this.gd, ch, { n: curEq.n, en: 0 }) : 0;
         const candBaseScore = (slot === 'wpn') ? scoreItemForChar(this.gd, ch, { n: clean, en: 0 }) : 0;
         const candDef = getItemDef(this.gd, clean);
@@ -2806,9 +2890,10 @@ export class WorldSimulator {
         const isSuperiorWpnEmbryo = slot === 'wpn' && pers !== 'merchant' && !hasSuperiorSpareWpn && (ch.gold || 0) >= 3000000
           && candTier !== 'low' && !candDef?.noEnh && listing.item.bl !== '詛咒的'
           && candBaseScore >= curBaseScore + 6 && askPrice <= ch.gold * 0.45;
-        if ((candScore > curScore + minScoreGain && askPrice <= ch.gold * wpnBudget) || isSuperiorWpnEmbryo) {
+        if ((listing.item.bl !== '詛咒的' && candScore > curScore + minScoreGain && askPrice <= ch.gold * wpnBudget) || isSuperiorWpnEmbryo) {
           want = true;
           selfNeed = true;
+          if (isEmptyTargetSlot) isUrgentEmptyBuy = true;
           if (isSuperiorWpnEmbryo) hasSuperiorSpareWpn = true;
         } else if (pers === 'merchant' && !merchantBrake && !hasEquipUpgrades(listing.item) && !String(listing.item.n).startsWith('★') && gambleSpareTargets < 3 && (usableWpnScrolls + usableArmScrolls) >= 4 && ch.gold >= Math.max(askPrice * 4, 500000)) {
           const eqDef = getItemDef(this.gd, clean);
@@ -2869,12 +2954,23 @@ export class WorldSimulator {
           const aTarget = pers === 'gambler' ? (aTier === 'low' ? aSafe : aSafe + 1) : getGearMaxEnhance(this.gd, ae.n, pers, aSafe);
           if ((ae.en || 0) < aTarget || ae.bl === '詛咒的') anyArmNeeds = true;
         }
+        const accSlots = ['neck', 'belt', 'ring1', 'ring2'];
+        let anyAccNeeds = false;
+        for (const s of accSlots) {
+          const ae = ch.eq[s];
+          if (!ae) continue;
+          const aDef = getItemDef(this.gd, ae.n);
+          if (!aDef || aDef.noEnh) continue;
+          const aTarget = getGearMaxEnhance(this.gd, ae.n, pers, 0);
+          if ((ae.en || 0) < aTarget || ae.bl === '詛咒的') anyAccNeeds = true;
+        }
         const wantProb = pers === 'gambler' ? 0.45 : (ch.gold >= 10000000 ? 0.45 : 0.4);
         const curScrollHeld = getUsableScroll(clean);
         if (/^祝福的 對(武器|盔甲)施法的卷軸$/.test(clean) && curScrollHeld < scrollBuyCap && (wpnTier !== 'low' || hasMidHighArm || hasSuperiorSpareWpn) && rng() < wantProb) { want = true; selfNeed = true; }
         else if (rng() < wantProb) {
           if (clean === '對武器施法的卷軸' && curScrollHeld < scrollBuyCap && ((wpn && ((wpn.en || 0) < targetWpnEn || wpn.bl === '詛咒的')) || hasSuperiorSpareWpn || pers === 'gambler')) { want = true; selfNeed = true; }
           if (clean === '對盔甲施法的卷軸' && curScrollHeld < scrollBuyCap && (anyArmNeeds || (pers === 'gambler' && gambleSpareTargets > 0))) { want = true; selfNeed = true; }
+          if (clean === '對飾品施法的卷軸' && curScrollHeld < scrollBuyCap && anyAccNeeds) { want = true; selfNeed = true; }
           if (clean === '臂甲強化卷軸' && curScrollHeld < scrollBuyCap && ownsAncientArmguard) { want = true; selfNeed = true; }
         }
       }
@@ -2937,7 +3033,7 @@ export class WorldSimulator {
           if (askPrice > fairPrice * 0.80) want = false;
         } else {
           const isRareHighEnh = String(listing.item.n).startsWith('★') || (listing.item.en || 0) >= 8;
-          const maxFairMul = isRareHighEnh ? 1.35 : 1.20;
+          const maxFairMul = (isRareHighEnh || isUrgentEmptyBuy) ? 1.35 : 1.20;
           if (askPrice > fairPrice * maxFairMul) want = false;
         }
       }
@@ -2977,7 +3073,18 @@ export class WorldSimulator {
       const net = finalPrice - tax;
       if (seller) seller.char.gold += net;
 
-      addItemToInv(this.gd, ch, listing.item.n, listing.item.cnt || 1, extractItemExtras(listing.item));
+      const buyCnt = Math.max(1, listing.item.cnt || 1);
+      if (selfNeed && boughtTargetSlot && !ch.eq[boughtTargetSlot] && listing.item.bl !== '詛咒的' && scoreItemForChar(this.gd, ch, listing.item) > 0) {
+        const equipped = Object.assign({}, listing.item);
+        delete equipped.cnt;
+        ch.eq[boughtTargetSlot] = equipped;
+        emptySlots.delete(boughtTargetSlot);
+        if (buyCnt > 1) {
+          addItemToInv(this.gd, ch, listing.item.n, buyCnt - 1, extractItemExtras(listing.item));
+        }
+      } else {
+        addItemToInv(this.gd, ch, listing.item.n, buyCnt, extractItemExtras(listing.item));
+      }
       // Self-use Panaceas/Scrolls stay marked for self-use; Merchant arbitrage buys get marked sellCnt for resale!
       if (isPanaceaItem(clean) || isEnhanceScroll(clean) || isBlessPrefixScroll(clean)) {
         const invIt = ch.inv.find(x => cleanItemName(x.n) === clean);
