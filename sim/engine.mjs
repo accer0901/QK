@@ -1691,7 +1691,7 @@ export class WorldSimulator {
       if (isEnh || isBlessPre) {
         const maxKeep = (isBlessPre && !needsPrefixBlessing(this.gd, ch, clean))
           ? 0
-          : (ch.personality === 'merchant' ? 1 : 20);
+          : (ch.personality === 'merchant' ? 6 : 20);
         it.decidedCnt = cnt;
         it.sellCnt = Math.max(0, cnt - maxKeep);
       } else {
@@ -1878,14 +1878,8 @@ export class WorldSimulator {
           return;
         }
         const sIdx = ch.inv.findIndex(x => cleanItemName(x.n) === actualScroll && ((x.cnt || 1) - (x.sellCnt || 0)) > 0);
-        const scrollEst = this._estimateBaseUnitPrice(actualScroll);
-        if (sIdx >= 0) {
-          removeItemFromInv(ch, sIdx, 1, false);
-        } else if (!isAncientArm && ch.gold >= scrollEst * 1.4) {
-          ch.gold -= scrollEst;
-        } else {
-          return;
-        }
+        if (sIdx < 0) return;
+        removeItemFromInv(ch, sIdx, 1, false);
         const prob = calcEnhanceProb(this.gd, eq.n, curEn, false, enhMul);
         if (!prob) return;
         if (rng() < prob[0]) {
@@ -1924,21 +1918,14 @@ export class WorldSimulator {
           : getGearMaxEnhance(this.gd, eq.n, ch.personality, safe));
       if (curEn >= maxDesired) return;
 
-      // Safe-zone instant fill: mid/high gear (or Lv.30+ low gear) fills up to +safe; early low gear (< Lv.30) uses looted bag scrolls only
+      // Safe-zone fill: strictly uses bag/Exchange-bought scrolls (no NPC/thin-air scroll buys)
       if (curEn < safe) {
-        const normalCost = this._estimateBaseUnitPrice(actualScroll);
-        const allowNpcSafeFill = tier !== 'low' || (ch.level || 1) >= 30;
         let didFill = false;
         let guard = 0;
         while ((eq.en || 0) < safe && guard++ < 12) {
           const sIdxSafe = ch.inv.findIndex(x => cleanItemName(x.n) === actualScroll && ((x.cnt || 1) - (x.sellCnt || 0)) > 0);
-          if (sIdxSafe >= 0) {
-            removeItemFromInv(ch, sIdxSafe, 1, false);
-          } else if (allowNpcSafeFill && ch.gold >= Math.max(normalCost * 2, 100000)) {
-            ch.gold -= normalCost;
-          } else {
-            break;
-          }
+          if (sIdxSafe < 0) break;
+          removeItemFromInv(ch, sIdxSafe, 1, false);
           eq.en = (eq.en || 0) + 1;
           didFill = true;
         }
@@ -1948,11 +1935,8 @@ export class WorldSimulator {
       // Over-safe single-step risk per tick (mid/high gear only; never waste blessed scrolls on low-tier gear or ancient armguards)
       if (tier === 'low') return;
       const bIdx = blessedScroll ? ch.inv.findIndex(x => cleanItemName(x.n) === blessedScroll && ((x.cnt || 1) - (x.sellCnt || 0)) > 0) : -1;
-      const bCost = blessedScroll ? this._estimateBaseUnitPrice(blessedScroll) : 0;
-      const useBlessed = blessedScroll && (bIdx >= 0 || ((ch.level || 1) >= 40 && ch.gold >= bCost * 3 && curEn >= safe - 1 && rng() < 0.2));
-      if (useBlessed) {
-        if (bIdx >= 0) removeItemFromInv(ch, bIdx, 1, false);
-        else ch.gold -= bCost;
+      if (bIdx >= 0) {
+        removeItemFromInv(ch, bIdx, 1, false);
         const prob = calcEnhanceProb(this.gd, eq.n, curEn, true, enhMul);
         if (!prob) return;
         if (rng() < prob[0]) {
@@ -2421,17 +2405,12 @@ export class WorldSimulator {
 
     const normalScroll = '對武器施法的卷軸';
     const blessedScroll = '祝福的 對武器施法的卷軸';
-    const normalCost = this._estimateBaseUnitPrice(normalScroll);
     const enhMul = this.cfg.multipliers.enhance_mul ?? 1;
 
-    const consumeScroll = (scrName, allowBuy) => {
+    const consumeScroll = (scrName) => {
       const idx = ch.inv.findIndex(x => cleanItemName(x.n) === scrName && ((x.cnt || 1) - (x.sellCnt || 0)) > 0);
       if (idx >= 0) {
         removeItemFromInv(ch, idx, 1, false);
-        return true;
-      }
-      if (allowBuy && ch.gold >= Math.max(normalCost * 4, 3000000)) {
-        ch.gold -= normalCost;
         return true;
       }
       return false;
@@ -2439,13 +2418,13 @@ export class WorldSimulator {
 
     let guard = 0;
     while ((cand.en || 0) < safe && guard++ < 12) {
-      if (!consumeScroll(normalScroll, true)) break;
+      if (!consumeScroll(normalScroll)) break;
       cand.en = (cand.en || 0) + 1;
     }
     if ((cand.en || 0) >= safe && (cand.en || 0) < targetEn) {
       const hasBlessed = ch.inv.some(x => cleanItemName(x.n) === blessedScroll && ((x.cnt || 1) - (x.sellCnt || 0)) > 0);
-      const useBlessed = hasBlessed && consumeScroll(blessedScroll, false);
-      if (useBlessed || consumeScroll(normalScroll, true)) {
+      const useBlessed = hasBlessed && consumeScroll(blessedScroll);
+      if (useBlessed || consumeScroll(normalScroll)) {
         const prob = calcEnhanceProb(this.gd, cand.n, cand.en || 0, useBlessed, enhMul);
         if (prob) {
           if (rng() < prob[0]) {
@@ -2514,23 +2493,15 @@ export class WorldSimulator {
       if (curItemEn >= targetEn) continue;
 
       const normalScroll = isAncientArm ? '臂甲強化卷軸' : (def.type === '武器' ? '對武器施法的卷軸' : '對盔甲施法的卷軸');
-      const normalCost = this._estimateBaseUnitPrice(normalScroll);
-      const bagOnlyScroll = spec.useBagOnly || isAncientArm;
       const needToSafe = Math.max(0, safe - curItemEn);
       if (needToSafe > 0) {
         const bagUsableScrolls = ch.inv.reduce((s, x) => cleanItemName(x?.n) === normalScroll ? s + Math.max(0, (x.cnt || 1) - (x.sellCnt || 0)) : s, 0);
-        const canAffordRemain = !bagOnlyScroll && ch.gold >= Math.max(normalCost * 5, 30000000) + normalCost * Math.max(0, needToSafe - bagUsableScrolls);
-        if (bagUsableScrolls < needToSafe && !canAffordRemain) continue;
+        if (bagUsableScrolls < needToSafe) continue;
       }
-      const consumeOrBuyScroll = () => {
+      const consumeBagScroll = () => {
         const sIdx = ch.inv.findIndex(x => cleanItemName(x.n) === normalScroll && ((x.cnt || 1) - (x.sellCnt || 0)) > 0);
         if (sIdx >= 0) {
           removeItemFromInv(ch, sIdx, 1, false);
-          return true;
-        }
-        // Merchants never spend cash buying extra scrolls off-Exchange to gamble; rich gamblers/balanced may when >= 30M
-        if (!bagOnlyScroll && ch.gold >= Math.max(normalCost * 5, 30000000)) {
-          ch.gold -= normalCost;
           return true;
         }
         return false;
@@ -2540,13 +2511,13 @@ export class WorldSimulator {
       let guard = 0;
       let broken = false;
       while ((it.en || 0) < safe && guard++ < 12) {
-        if (!consumeOrBuyScroll()) break;
+        if (!consumeBagScroll()) break;
         it.en = (it.en || 0) + 1;
       }
 
       // Step 2: attempt over-safe upgrade towards targetEn (1 risky tap per tick above safe)
       if ((it.en || 0) >= safe && (it.en || 0) < targetEn) {
-        if (consumeOrBuyScroll()) {
+        if (consumeBagScroll()) {
           const curSpareEn = it.en || 0;
           const prob = calcEnhanceProb(this.gd, it.n, curSpareEn, false, enhMul);
           if (prob) {
@@ -2879,25 +2850,36 @@ export class WorldSimulator {
         }
       }
 
-      // Check enhance scroll demand (< 3 self-use per scroll type; rich non-merchants also seek blessed scrolls; ancient armguards seek 臂甲強化卷軸)
+      // Check enhance scroll demand (< 6 self-use per scroll type; rich non-merchants also seek blessed scrolls; ancient armguards seek 臂甲強化卷軸)
       if (!want && isEnhanceScroll(clean) && ch.gold >= askPrice * 2) {
         const wpn = ch.eq.wpn;
         const wpnTier = wpn ? getGearTier(this.gd, wpn.n) : 'low';
         const targetWpnEn = wpn ? getGearMaxEnhance(this.gd, wpn.n, pers) : 0;
-        const arm = ch.eq.armor;
-        const armTier = arm ? getGearTier(this.gd, arm.n) : 'low';
-        const targetArmEn = arm ? getGearMaxEnhance(this.gd, arm.n, pers) : 4;
+        const armSlots = ['armor', 'helm', 'cloak', 'shield', 'glove', 'boots', 'shirt'];
+        let anyArmNeeds = false;
+        let hasMidHighArm = false;
+        for (const s of armSlots) {
+          const ae = ch.eq[s];
+          if (!ae) continue;
+          const aDef = getItemDef(this.gd, ae.n);
+          if (!aDef || aDef.noEnh || /^古代.+臂甲$/.test(cleanItemName(ae.n))) continue;
+          const aSafe = +aDef.safe || 0;
+          const aTier = getGearTier(this.gd, ae.n);
+          if (aTier !== 'low') hasMidHighArm = true;
+          const aTarget = pers === 'gambler' ? (aTier === 'low' ? aSafe : aSafe + 1) : getGearMaxEnhance(this.gd, ae.n, pers, aSafe);
+          if ((ae.en || 0) < aTarget || ae.bl === '詛咒的') anyArmNeeds = true;
+        }
         const wantProb = pers === 'gambler' ? 0.45 : (ch.gold >= 10000000 ? 0.45 : 0.4);
         const curScrollHeld = getUsableScroll(clean);
-        if (/^祝福的 對(武器|盔甲)施法的卷軸$/.test(clean) && curScrollHeld < scrollBuyCap && (wpnTier !== 'low' || armTier !== 'low' || hasSuperiorSpareWpn) && rng() < wantProb) { want = true; selfNeed = true; }
+        if (/^祝福的 對(武器|盔甲)施法的卷軸$/.test(clean) && curScrollHeld < scrollBuyCap && (wpnTier !== 'low' || hasMidHighArm || hasSuperiorSpareWpn) && rng() < wantProb) { want = true; selfNeed = true; }
         else if (rng() < wantProb) {
           if (clean === '對武器施法的卷軸' && curScrollHeld < scrollBuyCap && ((wpn && ((wpn.en || 0) < targetWpnEn || wpn.bl === '詛咒的')) || hasSuperiorSpareWpn || pers === 'gambler')) { want = true; selfNeed = true; }
-          if (clean === '對盔甲施法的卷軸' && curScrollHeld < scrollBuyCap && ((arm && ((arm.en || 0) < targetArmEn || arm.bl === '詛咒的')))) { want = true; selfNeed = true; }
+          if (clean === '對盔甲施法的卷軸' && curScrollHeld < scrollBuyCap && (anyArmNeeds || (pers === 'gambler' && gambleSpareTargets > 0))) { want = true; selfNeed = true; }
           if (clean === '臂甲強化卷軸' && curScrollHeld < scrollBuyCap && ownsAncientArmguard) { want = true; selfNeed = true; }
         }
       }
 
-      // Check prefix-blessing scroll demand (賦予武器/盔甲/飾品祝福卷軸: only if < 3 held AND still has <= safe+2 gear missing 3 prefixes)
+      // Check prefix-blessing scroll demand (賦予武器/盔甲/飾品祝福卷軸: only if < 6 held AND still has <= safe+2 gear missing 3 prefixes)
       if (!want && isBlessPrefixScroll(clean) && ch.gold >= askPrice * 2 && getUsableScroll(clean) < scrollBuyCap && needsPrefixBlessing(this.gd, ch, clean)) {
         const wantProb = pers === 'gambler' ? 0.20 : (ch.gold >= 10000000 ? 0.15 : 0.12);
         if (rng() < wantProb) { want = true; selfNeed = true; }
@@ -3007,7 +2989,7 @@ export class WorldSimulator {
           } else if (isEnhanceScroll(clean) || isBlessPrefixScroll(clean)) {
             const maxKeep = (isBlessPrefixScroll(clean) && !needsPrefixBlessing(this.gd, ch, clean))
               ? 0
-              : (pers === 'merchant' ? 1 : 20);
+              : (pers === 'merchant' ? 6 : 20);
             const curUsable = (invIt.cnt || 1) - (invIt.sellCnt || 0);
             if (curUsable > maxKeep) {
               invIt.sellCnt = Math.max(0, (invIt.cnt || 1) - maxKeep);
