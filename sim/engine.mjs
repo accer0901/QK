@@ -2331,6 +2331,13 @@ export class WorldSimulator {
       }
     }
     const isGamblePers = ch.personality === 'merchant' || ch.personality === 'gambler' || ch.personality === 'balanced';
+    const isProtectedGambleTarget = (clean, d) => {
+      if (!isGamblePers || !d || d.noEnh || d.type === '飾品') return false;
+      if (getGearTier(this.gd, clean) === 'low') return false;
+      if ((d.sell || 0) < 1200) return false;
+      if (ch.personality === 'gambler' && d.type === '防具' && (d.sell || 0) < 2500) return false;
+      return true;
+    };
     let gambleProtected = 0;
     const seenSpareGear = new Set();
     const dupSpareIdx = [];
@@ -2341,7 +2348,7 @@ export class WorldSimulator {
       if (getMastNeed(clean) > 0) continue;
       const d = getItemDef(this.gd, clean);
       if (d?.noSell) continue;
-      if (isGamblePers && !d?.noEnh && d?.type !== '飾品' && (d?.sell || 0) >= 1200 && gambleProtected < 6) {
+      if (isProtectedGambleTarget(clean, d) && gambleProtected < 6) {
         gambleProtected++;
         continue;
       }
@@ -2376,7 +2383,7 @@ export class WorldSimulator {
           const clean = cleanItemName(it.n);
           const d = getItemDef(this.gd, clean);
           let removable = !String(it.n).startsWith('★') && !hasEquipUpgrades(it) && getMastNeed(clean) === 0 && !d?.noSell;
-          if (removable && isGamblePers && !d?.noEnh && d?.type !== '飾品' && (d?.sell || 0) >= 1200 && protectedKeep < 6) {
+          if (removable && isProtectedGambleTarget(clean, d) && protectedKeep < 6) {
             protectedKeep++;
             removable = false;
           }
