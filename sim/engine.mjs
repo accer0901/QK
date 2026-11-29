@@ -233,16 +233,15 @@ const ELEMENT_PREFIX_WEIGHTS = [
   ['火靈', 0.8333], ['水靈', 0.8333], ['風靈', 0.8333], ['地靈', 0.8333]
 ];
 
-function extractItemExtras(eq) {
+function extractItemExtras(eq, includeInternal = false) {
   if (!eq) return null;
   const ex = {};
   if (eq.en) ex.en = eq.en;
   if (eq.bl) ex.bl = eq.bl;
   if (eq.an) ex.an = eq.an;
   if (eq.at) ex.at = eq.at;
-  if (eq.flips) ex.flips = eq.flips;
-  if (eq.expCnt) ex.expCnt = eq.expCnt;
   if (Array.isArray(eq.dia) && eq.dia.length) ex.dia = eq.dia.map(d => Object.assign({}, d));
+  if (includeInternal && eq._flips > 0) ex._flips = eq._flips;
   return Object.keys(ex).length ? ex : null;
 }
 
@@ -983,23 +982,17 @@ export class WorldSimulator {
           const safe = def?.type === '飾品' ? 0 : (+def?.safe || 0);
           const estVal = this._estimateMarketPrice(listing.item);
           const sellerPers = seller?.char?.personality;
-          const isGearItem = !!(def && ['武器', '防具', '飾品'].includes(def.type));
-          const gearTier = isGearItem ? getGearTier(this.gd, listing.item.n) : 'mid';
-          const itemFlips = listing.item.flips || 0;
-          const itemExpCnt = listing.item.expCnt || 0;
+          const itemTier = getGearTier(this.gd, listing.item.n);
+          const isLowNonStar = itemTier === 'low' && !String(listing.item.n).startsWith('★') && (listing.item.en || 0) <= safe + 2;
           const keepReserve = isAnyScroll(listing.item.n)
             || String(listing.item.n).startsWith('★')
             || (listing.item.en || 0) > safe + 2
             || estVal >= 5000000
-            || (itemFlips < 2 && itemExpCnt < 1 && (!isGearItem || gearTier !== 'low') && (
-              (sellerPers === 'merchant' && (estVal >= 200000 || (listing.item.en || 0) >= 4))
-              || (sellerPers === 'gambler' && (estVal >= 300000 || (listing.item.en || 0) > safe))
-            ));
+            || (!isLowNonStar && sellerPers === 'merchant' && (estVal >= 200000 || (listing.item.en || 0) >= 4))
+            || (!isLowNonStar && sellerPers === 'gambler' && (estVal >= 300000 || (listing.item.en || 0) > safe));
           if (seller) {
             if (keepReserve) {
-              const retExtra = extractItemExtras(listing.item) || {};
-              if (isGearItem) retExtra.expCnt = itemExpCnt + 1;
-              addItemToInv(this.gd, seller.char, listing.item.n, listing.item.cnt || 1, Object.keys(retExtra).length ? retExtra : null);
+              addItemToInv(this.gd, seller.char, listing.item.n, listing.item.cnt || 1, extractItemExtras(listing.item, true));
             } else {
               const npcSell = (def?.sell && def.sell < 1000000) ? def.sell : Math.max(10, Math.round(this._estimateBaseUnitPrice(listing.item.n) * 0.3));
               seller.char.gold += npcSell * (listing.item.cnt || 1);
@@ -2141,12 +2134,11 @@ export class WorldSimulator {
           continue;
         }
         const isGear = !!(def && ['武器', '防具', '飾品'].includes(def.type));
-        const gearTierP1 = isGear ? getGearTier(this.gd, clean) : 'mid';
         const eqSafe = def?.type === '飾品' ? 0 : (+def?.safe || 0);
         const isHalfEnhanced = isGear && !def?.noEnh && eqSafe > 0 && (it.en || 0) > 0 && (it.en || 0) < eqSafe;
         const clsZh = (this.gd.classes[ch.cls] || {}).n;
         const allowedCls = String(def?.cls || '全職業');
-        const isWrongClassCraft = isGear && gearTierP1 !== 'low' && (def?.sell || 0) >= 2000 && allowedCls !== '全職業' && !allowedCls.split('／').includes(clsZh)
+        const isWrongClassCraft = isGear && (def?.sell || 0) >= 2000 && allowedCls !== '全職業' && !allowedCls.split('／').includes(clsZh)
           && !(ch.cls === 'dark' && /^(黑暗十字弓|黑暗鋼爪|黑暗雙刀)$/.test(clean));
         if (!isHalfEnhanced && (hasEquipUpgrades(it) || String(it.n).startsWith('★') || isWrongClassCraft) && canListKey(it)) {
           const batchCnt = isGear ? 1 : Math.min(it.cnt || 1, 5);
@@ -2305,12 +2297,11 @@ export class WorldSimulator {
       const candGearTier = getGearTier(this.gd, clean);
       const keepForGamble = isSuperiorSpareWpn || isDarkKupuBase || (candGearTier !== 'low' && isGear && !hasEquipUpgrades(it) && !String(it.n).startsWith('★') && isGambleResalePers && (def.sell || 0) >= 1200 && !def.noEnh && def.type !== '飾品');
 
-      const isUnupgradedLowGear = isGear && candGearTier === 'low' && !hasEquipUpgrades(it) && !String(it.n).startsWith('★');
       const isPirateOrMambo = /^(藍海賊|曼波)/.test(clean);
-      const isHighTier = isBook || isBlessPrefixScroll(clean) || it.n.startsWith('★') || /^古代.+臂甲$/.test(clean) || clean === '德雷克的戒指' || /^曼波/.test(clean) || (isGear && !isUnupgradedLowGear && (hasEquipUpgrades(it) || (def.sell || 0) >= 1500));
-      const listProb = isUnupgradedLowGear ? 0 : (keepForGamble ? 0.35 : (isHighTier ? 1.0 : (isPirateOrMambo ? 0.85 : (isGear || isScrollOrProp ? 0.55 : 0.45))));
+      const isHighTier = isBook || isBlessPrefixScroll(clean) || it.n.startsWith('★') || /^古代.+臂甲$/.test(clean) || clean === '德雷克的戒指' || /^曼波/.test(clean) || (isGear && (hasEquipUpgrades(it) || (def.sell || 0) >= 1500));
+      const listProb = keepForGamble ? 0.35 : (isHighTier ? 1.0 : (isPirateOrMambo ? 0.85 : (isGear || isScrollOrProp ? 0.55 : 0.45)));
 
-      if (!isHalfEnhanced && listProb > 0 && canListMore && canListKey(it) && rng() < listProb) {
+      if (!isHalfEnhanced && canListMore && canListKey(it) && rng() < listProb) {
         const batchCnt = isGear ? 1 : Math.min(it.cnt || 1, 5);
         markListedKey(it);
         this._createMarketListing(bot, i, batchCnt, rng);
@@ -2862,7 +2853,6 @@ export class WorldSimulator {
     }
 
     let boughtCount = 0;
-    const boughtSlotsThisTick = new Set();
     for (const listing of candidates) {
       if (!listing || listing.status !== 'open') continue;
       if (listing.targetName) continue;
@@ -2872,21 +2862,21 @@ export class WorldSimulator {
 
       let want = false;
       let selfNeed = false;
-      let buyToEquip = false;
+      let isResaleFlip = false;
       let isUrgentEmptyBuy = false;
       let boughtTargetSlot = null;
       const clean = cleanItemName(listing.item.n);
       if ((isNpcShopBaseItem(this.gd, clean) && !hasEquipUpgrades(listing.item)) || isNearlyFreeOrJunk(this.gd, listing.item)) {
         continue;
       }
+      const candDef = getItemDef(this.gd, clean);
+      const isGearItem = !!(candDef && ['武器', '防具', '飾品'].includes(candDef.type));
+      const flips = isGearItem ? Number(listing.item?._flips || 0) : 0;
       const fairPrice = this._estimateMarketPrice(listing.item);
 
       // Check weapon/armor/acc upgrade (empty/broken slot accepts any positive upgrade; else +4/+6 gain)
       const slot = getEquipSlot(this.gd, listing.item.n);
-      const candTier = slot ? getGearTier(this.gd, clean) : null;
-      const itemFlips = listing.item.flips || 0;
-      const forbidFlipsForPers = (pers === 'merchant' || pers === 'gambler') && itemFlips > 1;
-      if (slot && !forbidFlipsForPers) {
+      if (slot) {
         let targetSlot = slot;
         if (slot === 'ring') {
           const s1 = ch.eq.ring1 ? scoreItemForChar(this.gd, ch, ch.eq.ring1) : -1;
@@ -2903,23 +2893,21 @@ export class WorldSimulator {
         const curBaseScore = (slot === 'wpn' && curEq) ? scoreItemForChar(this.gd, ch, { n: curEq.n, en: 0 }) : 0;
         const candBaseScore = (slot === 'wpn') ? scoreItemForChar(this.gd, ch, { n: clean, en: 0 }) : 0;
         const candDef = getItemDef(this.gd, clean);
+        const candTier = getGearTier(this.gd, clean);
         const isSuperiorWpnEmbryo = slot === 'wpn' && pers !== 'merchant' && !hasSuperiorSpareWpn && (ch.gold || 0) >= 3000000
           && candTier !== 'low' && !candDef?.noEnh && listing.item.bl !== '詛咒的'
           && candBaseScore >= curBaseScore + 6 && askPrice <= ch.gold * 0.45;
-        if (!boughtSlotsThisTick.has(targetSlot) && listing.item.bl !== '詛咒的' && candScore > curScore + minScoreGain && askPrice <= ch.gold * wpnBudget) {
+        if ((listing.item.bl !== '詛咒的' && candScore > curScore + minScoreGain && askPrice <= ch.gold * wpnBudget) || isSuperiorWpnEmbryo) {
           want = true;
           selfNeed = true;
-          buyToEquip = true;
           if (isEmptyTargetSlot) isUrgentEmptyBuy = true;
-        } else if (isSuperiorWpnEmbryo) {
-          want = true;
-          selfNeed = true;
-          hasSuperiorSpareWpn = true;
-        } else if (pers === 'merchant' && !merchantBrake && itemFlips === 0 && !hasEquipUpgrades(listing.item) && !String(listing.item.n).startsWith('★') && gambleSpareTargets < 3 && (usableWpnScrolls + usableArmScrolls) >= 4 && ch.gold >= Math.max(askPrice * 4, 500000)) {
+          if (isSuperiorWpnEmbryo) hasSuperiorSpareWpn = true;
+        } else if (pers === 'merchant' && !merchantBrake && flips < 1 && !hasEquipUpgrades(listing.item) && !String(listing.item.n).startsWith('★') && gambleSpareTargets < 3 && (usableWpnScrolls + usableArmScrolls) >= 4 && ch.gold >= Math.max(askPrice * 4, 500000)) {
           const eqDef = getItemDef(this.gd, clean);
           if (eqDef && (eqDef.type === '武器' || eqDef.type === '防具') && candTier !== 'low' && !eqDef.noEnh && (eqDef.sell || 0) >= 1200 && askPrice <= fairPrice * 0.70) {
             want = true;
             selfNeed = true;
+            isResaleFlip = true;
             gambleSpareTargets++;
           }
         }
@@ -3024,15 +3012,9 @@ export class WorldSimulator {
         if (craftNeedSet.has(clean) && rng() < 0.72) { want = true; selfNeed = true; }
       }
 
-      // High-turnover merchant arbitrage filter (ban low-tier gear & flipped>=1 gear from merchant arbitrage; stop >=2-flip & low-tier gear for everyone)
-      const isGearBlockedFromArbitrage = !!slot && (
-        candTier === 'low'
-        || itemFlips >= 2
-        || forbidFlipsForPers
-        || (pers === 'merchant' && itemFlips >= 1)
-      );
-      const isMerchantHotArbitrage = pers !== 'merchant' || (!merchantBrake && !isGearBlockedFromArbitrage && (
-        (slot ? ((listing.item.en || 0) >= 4 && candTier !== 'low') : (listing.item.en || 0) >= 4)
+      // High-turnover merchant arbitrage filter (stop buying slow low-demand clutter; obey >=55 bag / >=12 shelf brake)
+      const isMerchantHotArbitrage = pers !== 'merchant' || (!merchantBrake && (
+        (listing.item.en || 0) >= 4
         || String(listing.item.n).startsWith('★')
         || isPanaceaItem(clean)
         || /^祝福的 對(武器|盔甲)施法的卷軸$/.test(clean)
@@ -3042,15 +3024,26 @@ export class WorldSimulator {
       ));
 
       // Check crafting/alchemy material demand
-      if (!want && !isGearBlockedFromArbitrage && isMerchantHotArbitrage && isMaterialMarketDemand(clean) && askPrice <= ch.gold * 0.25) {
+      if (!want && isMerchantHotArbitrage && isMaterialMarketDemand(clean) && askPrice <= ch.gold * 0.25) {
         const matProb = pers === 'merchant' ? 0.55 : 0.22;
         if (rng() < matProb) want = true;
       }
 
-      // General non-NPC trade / arbitrage demand (no low-tier gear, no >=2 flips, and non-merchants only buy non-gear or <=1 flip mid/high gear)
-      if (!want && !isGearBlockedFromArbitrage && isMerchantHotArbitrage && askPrice <= ch.gold * 0.22) {
+      // General non-NPC trade / arbitrage demand
+      if (!want && isMerchantHotArbitrage && askPrice <= ch.gold * 0.22) {
         const genProb = pers === 'merchant' ? 0.32 : 0.08;
         if (rng() < genProb) want = true;
+      }
+
+      // Flip-limit protection (equipment only, non-selfNeed arbitrage only; human listings never stamped)
+      if (want && !selfNeed && isGearItem && !listing.isHumanOrder) {
+        const candTierFlip = getGearTier(this.gd, clean);
+        if ((pers === 'merchant' || pers === 'gambler') && flips >= 1) {
+          want = false;
+        }
+        if (candTierFlip === 'low' && flips >= 3) {
+          want = false;
+        }
       }
 
       // Strict price protection: merchant resale <= 0.80x fairPrice; rare >= +8/★ up to 1.35x; normal <= 1.20x fairPrice
@@ -3100,26 +3093,21 @@ export class WorldSimulator {
       if (seller) seller.char.gold += net;
 
       const buyCnt = Math.max(1, listing.item.cnt || 1);
-      const buyExtra = extractItemExtras(listing.item);
-      if (buyToEquip && boughtTargetSlot && listing.item.bl !== '詛咒的' && scoreItemForChar(this.gd, ch, listing.item) > 0 && !(ch.eq[boughtTargetSlot]?.bl === '詛咒的')) {
-        const oldEq = ch.eq[boughtTargetSlot];
+      if (selfNeed && boughtTargetSlot && !ch.eq[boughtTargetSlot] && listing.item.bl !== '詛咒的' && scoreItemForChar(this.gd, ch, listing.item) > 0) {
         const equipped = Object.assign({}, listing.item);
         delete equipped.cnt;
+        delete equipped._flips;
         ch.eq[boughtTargetSlot] = equipped;
-        boughtSlotsThisTick.add(boughtTargetSlot);
         emptySlots.delete(boughtTargetSlot);
-        if (oldEq) {
-          addItemToInv(this.gd, ch, oldEq.n, 1, extractItemExtras(oldEq));
-        }
         if (buyCnt > 1) {
-          addItemToInv(this.gd, ch, listing.item.n, buyCnt - 1, buyExtra);
+          addItemToInv(this.gd, ch, listing.item.n, buyCnt - 1, extractItemExtras(listing.item, true));
         }
       } else {
-        let invExtra = buyExtra;
-        if (slot && !buyToEquip) {
-          invExtra = Object.assign({}, buyExtra || {}, { flips: (listing.item.flips || 0) + 1 });
+        const extras = extractItemExtras(listing.item, true) || {};
+        if (isGearItem && (!selfNeed || isResaleFlip)) {
+          extras._flips = flips + 1;
         }
-        addItemToInv(this.gd, ch, listing.item.n, buyCnt, invExtra);
+        addItemToInv(this.gd, ch, listing.item.n, buyCnt, Object.keys(extras).length ? extras : null);
       }
       // Self-use Panaceas/Scrolls stay marked for self-use; Merchant arbitrage buys get marked sellCnt for resale!
       if (isPanaceaItem(clean) || isEnhanceScroll(clean) || isBlessPrefixScroll(clean)) {
