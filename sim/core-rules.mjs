@@ -799,6 +799,27 @@ function pickWeightedZone(candidates, weightFn, rng) {
   return candidates[0].zone;
 }
 
+export function isCapableForZone(gd, ch, zone) {
+  if (!zone || !isZoneUnlockedForChar(zone.id, ch)) return false;
+  const lv = ch.level || 1;
+  const ac = ch.ac ?? 10;
+  if (lv < (zone.recLv || 1)) return false;
+  if (zone.acReq != null && ac > zone.acReq) return false;
+  const mobs = (zone.mobs || []).map(n => Object.assign({ n }, gd.mons?.[n])).filter(m => m && m.hp);
+  if (!mobs.length) return false;
+  let avgTtk = 0;
+  let avgInDps = 0;
+  for (const m of mobs) {
+    const dps = expectedMonsterDPS(gd, ch, m);
+    avgTtk += Math.max(1.2, (m.hp || 50) / dps);
+    avgInDps += expectedIncomingDPS(gd, ch, m, zone.id);
+  }
+  avgTtk /= mobs.length;
+  avgInDps /= mobs.length;
+  const netDmgPerSec = Math.max(0, avgInDps - (ch.hpRegen || 12) / 5);
+  return avgTtk <= 15 && netDmgPerSec <= (ch.maxHp || 100) * 0.14 && netDmgPerSec <= 32;
+}
+
 export function chooseHuntingTask(gd, ch, rng, personality = 'balanced', marketNeeds = null) {
   const lv = ch.level || 1;
   const ac = ch.ac ?? 10;
@@ -909,7 +930,7 @@ export function chooseHuntingTask(gd, ch, rng, personality = 'balanced', marketN
     (p.acReq == null || ac <= p.acReq + 26)
   );
 
-  // Dedicated farmers (伐伐伐木工01~04): 40% basic materials, 40% Elmore Battlefield (zone_04), 20% other hunting zones
+  // Dedicated farmers (伐伐伐木工01~04): 40% basic materials, 40% Elmore Battlefield (only when capable), 20% other hunting zones
   if (ch.basicMatFarmer) {
     const fRoll = rng();
     if (fRoll < 0.40) {
@@ -925,22 +946,22 @@ export function chooseHuntingTask(gd, ch, rng, personality = 'balanced', marketN
         return { zone: picked, mode: 'material' };
       }
     } else if (fRoll < 0.80) {
-      const elmore = survivable.find(p => p.zone.id === 'zone_04');
+      const elmore = survivable.find(p => p.zone.id === 'zone_04' && isCapableForZone(gd, ch, p.zone));
       if (elmore) return { zone: elmore.zone, mode: 'level' };
     }
     return { zone: chooseHuntingZone(gd, ch), mode: 'level' };
   }
 
-  // Adventurers (balanced) & Farmers (conservative): 10% Dragon Valley Dungeon 5F/6F (zone_30/31) + 10% Elmore / Dream Island
+  // Adventurers (balanced) & Farmers (conservative): 10% Dragon Valley Dungeon 5F/6F + 10% Elmore / Dream Island (only when capable)
   if (personality === 'balanced' || personality === 'conservative') {
     const spotRoll = rng();
     if (spotRoll < 0.10) {
-      const dv56 = survivable.filter(p => p.zone.id === 'zone_30' || p.zone.id === 'zone_31');
+      const dv56 = survivable.filter(p => (p.zone.id === 'zone_30' || p.zone.id === 'zone_31') && isCapableForZone(gd, ch, p.zone));
       if (dv56.length) {
         return { zone: dv56[Math.floor(rng() * dv56.length)].zone, mode: 'level' };
       }
     } else if (spotRoll < 0.20) {
-      const elDream = survivable.filter(p => p.zone.id === 'zone_04' || p.zone.id === 'dream_island');
+      const elDream = survivable.filter(p => (p.zone.id === 'zone_04' || p.zone.id === 'dream_island') && isCapableForZone(gd, ch, p.zone));
       if (elDream.length) {
         return { zone: elDream[Math.floor(rng() * elDream.length)].zone, mode: 'level' };
       }
