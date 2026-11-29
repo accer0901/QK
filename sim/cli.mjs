@@ -224,6 +224,62 @@ export function applyMultiplierOverrides(cfg, args, gd = null) {
   return changed;
 }
 
+function reportActiveMultipliers(sim, cfg, summary) {
+  const m = cfg?.multipliers || {};
+  const expMul = Number(m.exp_mul ?? 1);
+  const dropMul = Number(m.drop_mul ?? 1);
+  const goldMul = Number(m.gold_mul ?? 1);
+  const wbDropMul = Number(m.wb_drop_mul ?? 1);
+  const equipMul = Number(m.equip_drop_mul ?? 1);
+  const scrollMul = Number(m.scroll_drop_mul ?? 1);
+  const itemMuls = (m.scroll_item_muls && typeof m.scroll_item_muls === 'object') ? m.scroll_item_muls : {};
+  const itemEntries = Object.entries(itemMuls).filter(([, v]) => Number(v) !== 1);
+  const equipEff = Number((dropMul * equipMul).toFixed(4));
+  const scrollEff = Number((dropMul * scrollMul).toFixed(4));
+
+  console.log(`[sim] Active Multipliers @ Tick ${sim.tick}:`);
+  console.log(`  - exp_mul=${expMul}x, drop_mul=${dropMul}x, gold_mul=${goldMul}x, wb_drop_mul=${wbDropMul}x`);
+  console.log(`  - equip_drop_mul=${equipMul}x (總=${equipEff}x), scroll_drop_mul=${scrollMul}x (總=${scrollEff}x)`);
+  if (itemEntries.length) {
+    const desc = itemEntries.map(([k, v]) => `${k}=${v}x(總${Number((scrollEff * Number(v)).toFixed(4))}x)`).join(', ');
+    console.log(`  - scroll_item_muls: ${desc}`);
+  } else {
+    console.log('  - scroll_item_muls: (無)');
+  }
+
+  const summaryPath = process.env.GITHUB_STEP_SUMMARY;
+  if (summaryPath) {
+    const lines = [
+      `## 🎮 世界模擬目前狀態（Tick ${sim.tick} / 第 ${(sim.tick / 24).toFixed(2)} 天）`,
+      '',
+      `- **平均等級**：Lv.${summary.avgLevel}｜**最高**：Lv.${summary.maxLevel}（${summary.topPlayer} ${summary.topClass}）`,
+      `- **拍賣場**：在架 ${summary.openListings} 筆｜累計成交 ${summary.totalTrades} 筆｜總金幣 ${summary.totalGold.toLocaleString()}`,
+      '',
+      '### 📊 目前生效倍率細況（已寫入 `sim/config.json`）',
+      '',
+      '| 項目 | 設定倍率 | 實際總倍率（含整體掉寶） |',
+      '| --- | --- | --- |',
+      `| 整體經驗（\`exp_mul\`） | **${expMul}x** | ${expMul}x |`,
+      `| 整體掉寶（\`drop_mul\`） | **${dropMul}x** | ${dropMul}x |`,
+      `| 整體金幣（\`gold_mul\`） | **${goldMul}x** | ${goldMul}x |`,
+      `| 世界王掉寶（\`wb_drop_mul\`） | **${wbDropMul}x** | ${wbDropMul}x |`,
+      `| 裝備額外加成（\`equip_drop_mul\`） | **${equipMul}x** | **${equipEff}x** |`,
+      `| 卷軸額外加成（\`scroll_drop_mul\`） | **${scrollMul}x** | **${scrollEff}x** |`
+    ];
+    if (itemEntries.length) {
+      lines.push('', '### 📜 個別卷軸指定倍率', '', '| 道具名稱 | 指定倍率 | 實際總倍率（含整體 × 卷軸） |', '| --- | --- | --- |');
+      for (const [k, v] of itemEntries) {
+        const eff = Number((scrollEff * Number(v)).toFixed(4));
+        lines.push(`| ${k} | **${v}x** | **${eff}x** |`);
+      }
+    } else {
+      lines.push('', '> 目前無個別卷軸指定倍率（`scroll_item_muls` 為空）。');
+    }
+    lines.push('');
+    fs.appendFileSync(summaryPath, lines.join('\n'), 'utf8');
+  }
+}
+
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const args = parseArgs(process.argv.slice(2));
@@ -281,4 +337,5 @@ if (isMain) {
 
   const summary = sim.getStatsSummary();
   console.log(`[sim] Summary: avgLv=${summary.avgLevel}, maxLv=${summary.maxLevel} (${summary.topPlayer} ${summary.topClass}), totalTrades=${summary.totalTrades}, openListings=${summary.openListings}, totalGold=${summary.totalGold.toLocaleString()}`);
+  reportActiveMultipliers(sim, cfg, summary);
 }
