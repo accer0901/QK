@@ -123,6 +123,7 @@ function buildApiPayload(sim, lbKind = 'power') {
     ticksPerHour: cfg.ticks_per_hour || 1,
     snapshotInterval: INTERVAL,
     multipliers: cfg.multipliers,
+    dailyEvent: sim.dailyEvent || null,
     leaderboard: {
       power: sim.getLeaderboard('power'),
       level: sim.getLeaderboard('level'),

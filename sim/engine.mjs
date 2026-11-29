@@ -22,6 +22,11 @@ import {
   TRIAL_QUESTS,
   MASTERY_DEFS
 } from './core-rules.mjs';
+import {
+  rollDailyEvent,
+  refreshDailyEventWithLiveSignals,
+  getDailyEventItemMult
+} from './daily-event.mjs';
 
 const CLASSES = ['knight', 'elf', 'mage', 'dark'];
 const PERSONALITY_COUNTS = {
@@ -566,6 +571,8 @@ export class WorldSimulator {
       this.events = state.events || [];
       this.levelLogs = state.levelLogs || [];
       this.bossState = state.bossState || { nextMidTick: Math.max(8, this.tick + 6), nextHighTick: Math.max(18, this.tick + 12), totalKills: 0 };
+      this.dailyEvent = state.dailyEvent || null;
+      this.recentEventIds = Array.isArray(state.recentEventIds) ? state.recentEventIds : [];
       // Normalize any legacy open auction listings into buyout-only listings
       for (const l of (this.market.list || [])) {
         if (l && l.auc) {
@@ -601,8 +608,11 @@ export class WorldSimulator {
       this.events = [];
       this.levelLogs = [];
       this.bossState = { nextMidTick: 8, nextHighTick: 18, totalKills: 0 };
+      this.dailyEvent = null;
+      this.recentEventIds = [];
       this._initBots();
     }
+    this._liveSignals = null;
     this._unitPriceCache = new Map();
     this._itemMeta = this._buildItemMarketMeta();
     this.resolvedHumanOrders = [];
@@ -858,13 +868,34 @@ export class WorldSimulator {
       },
       events: (this.events || []).slice(0, 80),
       levelLogs: (this.levelLogs || []).slice(0, 1500),
-      bossState: this.bossState
+      bossState: this.bossState,
+      dailyEvent: this.dailyEvent,
+      recentEventIds: (this.recentEventIds || []).slice(-12)
     };
+  }
+
+  setLiveSignals(signals) {
+    this._liveSignals = signals || null;
+  }
+
+  _getActiveTaxRate() {
+    if (this.dailyEvent && this.dailyEvent.taxRate != null) {
+      return Number(this.dailyEvent.taxRate);
+    }
+    return this.cfg.multipliers.market_tax ?? 0.1;
   }
 
   stepOneTick() {
     this.tick += 1;
     const rng = mulberry32(hashSeed(this.cfg.world_seed, 'tick', this.tick));
+    if (!this.dailyEvent || this.tick > (this.dailyEvent.untilTick || 0)) {
+      this.dailyEvent = rollDailyEvent(this.recentEventIds, rng, this.tick, this._liveSignals);
+      this.recentEventIds.push(this.dailyEvent.id);
+      if (this.recentEventIds.length > 12) this.recentEventIds = this.recentEventIds.slice(-12);
+      this._pushEvent(`【市場風向】${this.dailyEvent.title}（有效 T${this.dailyEvent.startTick}~T${this.dailyEvent.untilTick}）— ${this.dailyEvent.desc}`);
+    } else if (this._liveSignals) {
+      refreshDailyEventWithLiveSignals(this.dailyEvent, this._liveSignals);
+    }
     const tickTrades = [];
     this._unitPriceCache?.clear();
     this._econCtx = this._computeEconomyContext();
@@ -1120,7 +1151,7 @@ export class WorldSimulator {
         if (listing.auc && listing.bid > 0 && listing.bidderName) {
           // Resolve auction to highest bidder
           const seller = this._findBotByName(listing.sellerName);
-          const tax = Math.floor(listing.bid * (this.cfg.multipliers.market_tax ?? 0.1));
+          const tax = Math.floor(listing.bid * this._getActiveTaxRate());
           const net = listing.bid - tax;
           if (seller) seller.char.gold += net;
           const buyer = this._findBotByName(listing.bidderName);
@@ -1357,6 +1388,7 @@ export class WorldSimulator {
       const minRatio = en > safe ? 1.50 : 1.03;
       marketUnit = Math.max(marketUnit, prevStepFloor * minRatio);
     }
+    marketUnit *= getDailyEventItemMult(this.gd, this.dailyEvent, clean);
 
     return Math.max(100, Math.min(2000000000, Math.round(marketUnit))) * cnt;
   }
@@ -2866,7 +2898,8 @@ export class WorldSimulator {
 
     const est = this._estimateMarketPrice(itemCopy);
     const persSpec = PERSONALITY_SPECS[bot.char.personality] || PERSONALITY_SPECS.balanced;
-    const factor = persSpec.priceMin + rng() * (persSpec.priceMax - persSpec.priceMin);
+    const urgencyMul = Number(this.dailyEvent?.sellUrgency ?? 1.0);
+    const factor = (persSpec.priceMin + rng() * (persSpec.priceMax - persSpec.priceMin)) * urgencyMul;
     const price = Math.max(100, Math.round((est * factor) / 100) * 100);
     const isAuc = false;
 
@@ -3296,10 +3329,11 @@ export class WorldSimulator {
         }
       }
 
-      // Strict price protection: merchant resale <= 0.80x fairPrice; rare >= +8/★ up to 1.35x; normal <= 1.20x fairPrice
+      // Strict price protection: merchant resale <= scalperBuyMax (default 0.80x) fairPrice; rare >= +8/★ up to 1.35x; normal <= 1.20x fairPrice
       if (want) {
         if (!selfNeed && pers === 'merchant') {
-          if (askPrice > fairPrice * 0.80) want = false;
+          const scalperBuyMax = Number(this.dailyEvent?.scalperBuyMax ?? 0.80);
+          if (askPrice > fairPrice * scalperBuyMax) want = false;
         } else {
           const isRareHighEnh = String(listing.item.n).startsWith('★') || (listing.item.en || 0) >= 8;
           const maxFairMul = (isRareHighEnh || isUrgentEmptyBuy) ? 1.35 : 1.20;
@@ -3338,7 +3372,7 @@ export class WorldSimulator {
 
       ch.gold -= finalPrice;
       const seller = this._findBotByName(listing.sellerName);
-      const tax = Math.floor(finalPrice * (this.cfg.multipliers.market_tax ?? 0.1));
+      const tax = Math.floor(finalPrice * this._getActiveTaxRate());
       const net = finalPrice - tax;
       if (seller) seller.char.gold += net;
 
@@ -3817,6 +3851,7 @@ export class WorldSimulator {
       totalVolume: this.market.totalVolume || 0,
       openListings: (this.market.list || []).length,
       worldBossKills: this.bossState?.totalKills || 0,
+      dailyEvent: this.dailyEvent || null,
       recentTrades: (this.market.log || []).slice(0, 12),
       recentEvents: (this.events || []).slice(0, 12),
       recentLevelUps: (this.levelLogs || []).slice(0, 15)

@@ -843,6 +843,85 @@
       border-block-end: 1px solid var(--border);
     }
 
+    /* Daily Market Event Banner */
+    .event-banner {
+      background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+      border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--border));
+      border-radius: 10px;
+      padding: 12px 15px;
+      margin-block-end: 14px;
+    }
+
+    .event-banner-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-block-end: 6px;
+    }
+
+    .event-banner-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .event-banner-meta {
+      font-size: 0.79rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .event-banner-desc {
+      margin: 0 0 6px;
+      font-size: 0.87rem;
+      line-height: 1.5;
+      color: var(--text);
+    }
+
+    .event-banner-source {
+      font-size: 0.79rem;
+      color: var(--muted);
+      margin-block-end: 8px;
+    }
+
+    .event-banner-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .ev-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .ev-pill.up {
+      color: var(--ok);
+      border-color: color-mix(in srgb, var(--ok) 45%, var(--border));
+      background: color-mix(in srgb, var(--ok) 12%, var(--surface));
+    }
+
+    .ev-pill.down {
+      color: var(--warn);
+      border-color: color-mix(in srgb, var(--warn) 45%, var(--border));
+      background: color-mix(in srgb, var(--warn) 12%, var(--surface));
+    }
+
+    .ev-pill.flat {
+      color: var(--muted);
+    }
+
     @media (max-width: 640px) {
       .wrap { padding: 10px 10px max(18px, env(safe-area-inset-bottom, 0px)); }
       .actions { inline-size: 100%; }
@@ -930,6 +1009,16 @@
         <div class="kpi-sub">含材料／寶石／捲軸／技能書／裝備</div>
       </div>
     </section>
+
+    <article id="dailyEventBox" class="event-banner" hidden aria-live="polite">
+      <header class="event-banner-hdr">
+        <div class="event-banner-title" id="evTitle">📊 今日市場風向</div>
+        <div class="event-banner-meta" id="evMeta"></div>
+      </header>
+      <p class="event-banner-desc" id="evDesc"></p>
+      <div class="event-banner-source" id="evSource"></div>
+      <div class="event-banner-pills" id="evBadges"></div>
+    </article>
 
     <details class="ticker-box" open>
       <summary id="mulSummaryTitle">⚙️ 目前世界完整加倍數值（共 12 項設定 · 可一鍵複製貼至 GitHub Action）</summary>
@@ -1157,6 +1246,7 @@
         <input type="search" id="qEvents" placeholder="搜尋玩家名稱或事件內容…" aria-label="搜尋世界事件">
         <select id="fEventKind" aria-label="篩選事件類型">
           <option value="all">全部事件類型</option>
+          <option value="市場風向">市場風向</option>
           <option value="升級">升級</option>
           <option value="強化成功">強化成功</option>
           <option value="衝裝爆裂">衝裝爆裂</option>
@@ -2346,9 +2436,60 @@
         document.getElementById('mulCopyCode').textContent = JSON.stringify(canonicalObj);
       }
 
+      function renderDailyEvent(ev) {
+        const box = document.getElementById('dailyEventBox');
+        if (!box) return;
+        if (!ev || !ev.title) {
+          box.hidden = true;
+          return;
+        }
+        box.hidden = false;
+        const CAT_ZH = {
+          wpn: '武器', arm: '防具', acc: '飾品', gem: '寶石',
+          scroll: '卷軸', book: '技能書', material: '材料', potion: '藥水/雜項'
+        };
+        const dayNum = Math.floor((ev.startTick ?? 0) / 24) + 1;
+        document.getElementById('evTitle').textContent = `📊 第 ${dayNum} 日市場風向：${ev.title}`;
+        const taxText = ev.taxRate != null ? `交易稅 ${Math.round(ev.taxRate * 100)}%` : '交易稅依世界設定';
+        const sTick = ev.startTick ?? 0;
+        const uTick = ev.untilTick ?? (sTick + 23);
+        document.getElementById('evMeta').textContent = `T${sTick} ~ T${uTick} 生效 · ${taxText} · 浮動區間 0.90~1.10×`;
+        document.getElementById('evDesc').textContent = ev.desc || '';
+
+        const srcParts = [];
+        if (ev.source) {
+          srcParts.push(`📈 ${ev.source}`);
+        } else if (ev.twLabel || ev.usLabel || ev.weatherLabel) {
+          const stkPct = ev.stockMult != null ? `大盤輔 ${ev.stockMult >= 1 ? '+' : ''}${((ev.stockMult - 1) * 100).toFixed(1)}%` : '';
+          srcParts.push(`📈 台股 ${ev.twLabel || '--'} · 美股 ${ev.usLabel || '--'}${stkPct ? ` (${stkPct})` : ''}`);
+          if (ev.weatherLabel) srcParts.push(`🌦️ ${ev.weatherLabel}`);
+        }
+        if (ev.sellUrgency && ev.sellUrgency < 1) {
+          srcParts.push(`急售折價 ${ev.sellUrgency}×`);
+        }
+        if (ev.scalperBuyMax && ev.scalperBuyMax !== 0.78) {
+          srcParts.push(`商人收購線 ${Math.round(ev.scalperBuyMax * 100)}%`);
+        }
+        document.getElementById('evSource').textContent = srcParts.join('　｜　');
+
+        const mults = ev.mults || {};
+        const nodes = Object.keys(CAT_ZH).map((k) => {
+          const v = Number(mults[k] ?? 1);
+          const diffPct = Math.round((v - 1) * 1000) / 10;
+          const cls = diffPct > 0.05 ? 'up' : diffPct < -0.05 ? 'down' : 'flat';
+          const sign = diffPct > 0 ? '+' : '';
+          const span = document.createElement('span');
+          span.className = `ev-pill ${cls}`;
+          span.textContent = `${CAT_ZH[k]} ${v.toFixed(2)}× (${sign}${diffPct.toFixed(1)}%)`;
+          return span;
+        });
+        document.getElementById('evBadges').replaceChildren(...nodes);
+      }
+
       function updateSummaryDom(statusData) {
         const s = statusData.summary || {};
         const bots = STATE.bots;
+        renderDailyEvent(STATE.dailyEvent || statusData.dailyEvent || s.dailyEvent || null);
         renderMultipliers(STATE.multipliers || statusData.multipliers || STATIC_CFG?.multipliers || {});
         document.getElementById('mTick').textContent = `Tick ${STATE.tick}${STATE.tick === STATE.latestTick ? ' (最新)' : ` / 最新 T${STATE.latestTick}`}`;
         document.getElementById('mDays').textContent = `${(STATE.tick / 24).toFixed(2)} 天`;
@@ -2474,6 +2615,7 @@
             STATE.latestTick = statusData.latestTick;
             STATE.autoEnabled = !!statusData.autoEnabled;
             STATE.multipliers = statusData.multipliers || STATIC_CFG?.multipliers || null;
+            STATE.dailyEvent = statusData.dailyEvent || statusData.summary?.dailyEvent || null;
           } catch {
             // Static GitHub Pages fallback: strictly read latest.json pushed by GitHub Actions
             const idx = await fetchJson('./world/index.json');
@@ -2484,10 +2626,12 @@
             STATE.tick = snap.tick;
             STATE.latestTick = idx.latestTick || snap.tick;
             STATE.multipliers = STATIC_CFG?.multipliers || snap.configSummary?.multipliers || idx.multipliers || null;
+            STATE.dailyEvent = snap.dailyEvent || idx.dailyEvent || null;
             statusData = {
               viewingTick: snap.tick,
               latestTick: STATE.latestTick,
               multipliers: STATE.multipliers,
+              dailyEvent: STATE.dailyEvent,
               summary: { recentEvents: snap.events || [] },
               market: snap.market || { list: [], log: [], totalTrades: 0, totalVolume: 0 },
               levelLogs: snap.levelLogs || [],

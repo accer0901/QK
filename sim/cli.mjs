@@ -3,6 +3,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { WorldSimulator } from './engine.mjs';
 import { syncBeforeSimStep, syncAfterSimStep } from './supabase-market.mjs';
+import { fetchLiveWorldSignals } from './daily-event.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -356,6 +357,9 @@ function reportActiveMultipliers(sim, cfg, summary) {
   } else {
     console.log('  - scroll_item_muls: (無)');
   }
+  if (sim.dailyEvent?.title) {
+    console.log(`  - dailyEvent: ${sim.dailyEvent.title} (T${sim.dailyEvent.startTick}~T${sim.dailyEvent.untilTick}) | ${sim.dailyEvent.source || ''}`);
+  }
 
   const summaryPath = process.env.GITHUB_STEP_SUMMARY;
   if (summaryPath) {
@@ -423,6 +427,12 @@ if (isMain) {
     sim = loadLatestSimulator();
     sim.cfg = cfg;
     if (steps > 0) {
+      try {
+        const liveSignals = await fetchLiveWorldSignals(4500);
+        if (liveSignals) sim.setLiveSignals(liveSignals);
+      } catch (e) {
+        console.warn('[sim] Live market signal fetch skipped:', e.message);
+      }
       try {
         const pre = await syncBeforeSimStep(sim);
         if (pre.enabled) console.log(`[sim] Loaded ${pre.openCount} open human market orders from Supabase.`);
