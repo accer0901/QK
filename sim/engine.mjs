@@ -293,6 +293,15 @@ function getScrollMasteryNeed(ch, cleanScrollName) {
   return needTotal;
 }
 
+function needsKristaScrollReserve(gd, ch, cleanScrollName) {
+  if (cleanScrollName !== '對武器施法的卷軸' && cleanScrollName !== '對盔甲施法的卷軸') return false;
+  if ((ch.level || 1) < 45 || (ch.personality || 'balanced') === 'merchant' || (ch.gold || 0) < 2500000) return false;
+  const targetBless = cleanScrollName === '對武器施法的卷軸' ? '賦予武器祝福卷軸' : '賦予盔甲祝福卷軸';
+  if (!needsPrefixBlessing(gd, ch, targetBless)) return false;
+  const usableBless = (ch.inv || []).reduce((s, x) => cleanItemName(x?.n) === targetBless ? s + Math.max(0, (x.cnt || 1) - (x.sellCnt || 0)) : s, 0);
+  return usableBless < 5;
+}
+
 function getScrollMaxKeep(gd, ch, scrollName) {
   const clean = cleanItemName(scrollName);
   const pers = ch.personality || 'balanced';
@@ -304,6 +313,9 @@ function getScrollMaxKeep(gd, ch, scrollName) {
   const baseKeep = enhNeeded
     ? (pers === 'merchant' ? 6 : 20)
     : ((clean === '對武器施法的卷軸' || clean === '對盔甲施法的卷軸') ? 2 : 0);
+  if (needsKristaScrollReserve(gd, ch, clean)) {
+    return Math.max(baseKeep, 100) + mastNeed;
+  }
   return Math.max(baseKeep, mastNeed);
 }
 
@@ -394,11 +406,11 @@ const REFINE_RECIPES = [
   { out: '高品質綠寶石', outQty: 1, gold: 50000, mats: { '品質綠寶石': 10 }, cap: 3, minLv: 35, prob: 0.35, keepSrcMin: { '品質綠寶石': 20 } }
 ];
 
-// 象牙塔「克里斯特」兌換（模擬世界限定：卷軸需求減半）
+// 象牙塔「克里斯特」兌換（比照真人版配方）
 const KRISTA_EXCHANGE_RECIPES = [
-  { out: '賦予武器祝福卷軸', gold: 1000000, mats: { '對武器施法的卷軸': 50 } },
-  { out: '賦予盔甲祝福卷軸', gold: 1000000, mats: { '對盔甲施法的卷軸': 50 } },
-  { out: '賦予飾品祝福卷軸', gold: 1000000, mats: { '對飾品施法的卷軸': 3 } },
+  { out: '賦予武器祝福卷軸', gold: 1000000, mats: { '對武器施法的卷軸': 100 } },
+  { out: '賦予盔甲祝福卷軸', gold: 1000000, mats: { '對盔甲施法的卷軸': 100 } },
+  { out: '賦予飾品祝福卷軸', gold: 1000000, mats: { '對飾品施法的卷軸': 5 } },
   { out: '解除詛咒的卷軸', gold: 1000000, mats: { '祝福的 對武器施法的卷軸': 1, '祝福的 對盔甲施法的卷軸': 1 } }
 ];
 
@@ -1425,7 +1437,7 @@ export class WorldSimulator {
       }
     }
 
-    // 2c. Ivory Tower Krista exchange (象牙塔克里斯特：模擬玩家卷軸需求減半)
+    // 2c. Ivory Tower Krista exchange (象牙塔克里斯特兌換)
     if ((ch.level || 1) >= 45 && ch.personality !== 'merchant' && (ch.gold || 0) >= 2500000) {
       const invCountUsable = (name) => ch.inv.reduce((s, x) => cleanItemName(x?.n) === name ? s + Math.max(0, (x.cnt || 1) - (x.sellCnt || 0)) : s, 0);
       const hasHighCursedEq = Object.values(ch.eq || {}).some(eq => {
@@ -2093,7 +2105,7 @@ export class WorldSimulator {
       if (def.type !== '飾品') {
         const blessPrefixName = slotKey === 'wpn' ? '賦予武器祝福卷軸' : '賦予盔甲祝福卷軸';
         const powIdx = ch.inv.findIndex(x => cleanItemName(x.n) === blessPrefixName && ((x.cnt || 1) - (x.sellCnt || 0)) > 0);
-        if (powIdx >= 0 && curEn <= safe + 2 && eq.bl !== '詛咒的' && getPrefixCount(eq) < prefixCap && rng() < 0.10) {
+        if (powIdx >= 0 && curEn <= safe + 2 && eq.bl !== '詛咒的' && getPrefixCount(eq) < prefixCap && rng() < 0.40) {
           removeItemFromInv(ch, powIdx, 1, false);
           const res = rollPrefix(eq);
           if (res && res.val === '詛咒的') {
@@ -2211,7 +2223,7 @@ export class WorldSimulator {
       }
       // Accessory prefix-blessing scroll (Lv.53+ 賭徒目標 3 字首，其餘最多洗到 1 字首)
       const accIdx = ch.inv.findIndex(x => cleanItemName(x.n) === '賦予飾品祝福卷軸' && ((x.cnt || 1) - (x.sellCnt || 0)) > 0);
-      if (accIdx >= 0 && rng() < 0.10) {
+      if (accIdx >= 0 && rng() < 0.40) {
         const accPrefixCap = getDesiredPrefixCap(ch);
         const accSlots = ['neck', 'belt', 'ring1', 'ring2'].filter(s => {
           const eq = ch.eq[s];
@@ -2823,9 +2835,11 @@ export class WorldSimulator {
     const totalPanaUsed = Object.values(ch.pana || {}).reduce((a, b) => a + b, 0);
     const needPanaceaMastery = (ch.level || 1) >= 45 && ((ch.mastery?.m_panacea?.lv) || 0) < 5;
 
-    // Count self-use (non-sellCnt) per scroll type (< 6 buys, > 20 excess is listed on Exchange)
+    // Count self-use (non-sellCnt) & total per scroll type (< 6 buys, > 20 excess listed unless reserving 100 for Krista)
     const usableScrollMap = new Map();
+    const totalScrollMap = new Map();
     const getUsableScroll = (n) => usableScrollMap.get(n) || 0;
+    const getTotalScroll = (n) => totalScrollMap.get(n) || 0;
     let gambleSpareTargets = 0;
     for (const x of (ch.inv || [])) {
       if (!x) continue;
@@ -2833,6 +2847,7 @@ export class WorldSimulator {
       const u = Math.max(0, (x.cnt || 1) - (x.sellCnt || 0));
       if (isEnhanceScroll(c) || isBlessPrefixScroll(c)) {
         if (u > 0) usableScrollMap.set(c, (usableScrollMap.get(c) || 0) + u);
+        totalScrollMap.set(c, (totalScrollMap.get(c) || 0) + (x.cnt || 1));
       } else if (!hasEquipUpgrades(x) && !String(x.n).startsWith('★')) {
         const gdDef = getItemDef(this.gd, c);
         if (gdDef && (gdDef.type === '武器' || gdDef.type === '防具') && !gdDef.noEnh && getGearTier(this.gd, c) !== 'low' && (gdDef.sell || 0) >= 1200) {
@@ -2940,10 +2955,18 @@ export class WorldSimulator {
         for (const st of prefs) desiredNames.add(`萬能藥(${st.toUpperCase()})`);
       }
     }
+    const wantsKristaExchangeScroll = (cleanScroll) => {
+      if (cleanScroll !== '對武器施法的卷軸' && cleanScroll !== '對盔甲施法的卷軸') return false;
+      if ((ch.level || 1) < 45 || pers === 'merchant' || (ch.gold || 0) < 3500000) return false;
+      const targetBless = cleanScroll === '對武器施法的卷軸' ? '賦予武器祝福卷軸' : '賦予盔甲祝福卷軸';
+      if (!needsPrefixBlessing(this.gd, ch, targetBless) || getUsableScroll(targetBless) >= 5) return false;
+      const mastNeed = getScrollMasteryNeed(ch, cleanScroll);
+      return (getTotalScroll(cleanScroll) - mastNeed) < 100;
+    };
     const ownsAncientArmguard = /^古代.+臂甲$/.test(cleanItemName(ch.eq?.shield?.n || ''))
       || (ch.inv || []).some(x => /^古代.+臂甲$/.test(cleanItemName(x?.n || '')));
-    if (usableWpnScrolls < scrollBuyCap) desiredNames.add('對武器施法的卷軸');
-    if (usableArmScrolls < scrollBuyCap) desiredNames.add('對盔甲施法的卷軸');
+    if (usableWpnScrolls < scrollBuyCap || wantsKristaExchangeScroll('對武器施法的卷軸')) desiredNames.add('對武器施法的卷軸');
+    if (usableArmScrolls < scrollBuyCap || wantsKristaExchangeScroll('對盔甲施法的卷軸')) desiredNames.add('對盔甲施法的卷軸');
     if (usableAccScrolls < scrollBuyCap) desiredNames.add('對飾品施法的卷軸');
     if (ownsAncientArmguard && getUsableScroll('臂甲強化卷軸') < scrollBuyCap) desiredNames.add('臂甲強化卷軸');
     if (getUsableScroll('祝福的 對武器施法的卷軸') < scrollBuyCap) desiredNames.add('祝福的 對武器施法的卷軸');
@@ -3124,6 +3147,9 @@ export class WorldSimulator {
         if (curScrollHeld < scrollBuyCap && rng() < wantProb && needsEnhanceScroll(this.gd, ch, clean)) {
           want = true;
           selfNeed = true;
+        } else if (wantsKristaExchangeScroll(clean) && askPrice <= fairPrice * 1.15 && rng() < 0.65) {
+          want = true;
+          selfNeed = true;
         }
       }
 
@@ -3269,6 +3295,7 @@ export class WorldSimulator {
           }
           if (isEnhanceScroll(clean) || isBlessPrefixScroll(clean)) {
             usableScrollMap.set(clean, Math.max(0, (invIt.cnt || 1) - (invIt.sellCnt || 0)));
+            totalScrollMap.set(clean, invIt.cnt || 1);
           }
         }
       }
