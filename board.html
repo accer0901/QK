@@ -1992,7 +1992,9 @@
         const bots = STATE.bots;
         document.getElementById('mTick').textContent = `Tick ${STATE.tick}${STATE.tick === STATE.latestTick ? ' (最新)' : ` / 最新 T${STATE.latestTick}`}`;
         document.getElementById('mDays').textContent = `${(STATE.tick / 24).toFixed(2)} 天`;
-        document.getElementById('mTime').textContent = new Date().toLocaleTimeString('zh-Hant', { hour12: false });
+        document.getElementById('mTime').textContent = STATE.updatedAt
+          ? new Date(STATE.updatedAt).toLocaleString('zh-Hant', { hour12: false })
+          : new Date().toLocaleTimeString('zh-Hant', { hour12: false });
         document.getElementById('inpTick').value = STATE.tick;
         document.querySelectorAll('.tick-card.js-jump-tick').forEach(btn => {
           const active = Number(btn.dataset.tick) === STATE.tick;
@@ -2116,6 +2118,7 @@
             const idx = await fetchJson('./world/index.json');
             const snap = await fetchJson('./world/latest.json');
             STATE.mode = 'static';
+            STATE.updatedAt = idx.updatedAt || snap.updatedAt || null;
             document.querySelectorAll('.tick-ctrl, .tick-cards').forEach(el => { el.style.display = 'none'; });
             STATE.tick = snap.tick;
             STATE.latestTick = idx.latestTick || snap.tick;
