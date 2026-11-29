@@ -17865,14 +17865,14 @@
           _0x50a763 = _0x59e0fe => Math.max(0, ((_0x339509.bcd || {})[_0x59e0fe] || 0) - _0x99b6df()) / 1000;
         return {
           'name': _0x456279.n,
-          'players': _0x457c01 && _0x457c01.b === _0x456279 ? _0x457c01.players : 1,
+          'players': _0x457c01 && _0x457c01.b === _0x456279 ? _0x457c01.players : !_0x2ed84e() && window.__wbSim && typeof window.__wbSim.getPlayerCount === "function" ? window.__wbSim.getPlayerCount(_0x456279.id) : 1,
           'img': _0x17549a[0].img,
           'hp': _0x17549a[0].hp,
           'maxHp': _0x17549a[0].maxHp,
           'list': _0x17549a.length > 1 ? _0x17549a : null,
           'targetIdx': _0x272651 ? _0x272651.slot : 0,
           'stunned': !!_0x272651 && !!((_0x272651.stun || 0) > _0x99b6df()),
-          'rank': _0x457c01 && _0x457c01.b === _0x456279 ? _0x457c01.rank : _0x41e933 && _0x41e933.b === _0x456279 ? _0x41e933.rank : _0x5eef7d ? [{
+          'rank': _0x457c01 && _0x457c01.b === _0x456279 ? _0x457c01.rank : _0x41e933 && _0x41e933.b === _0x456279 ? _0x41e933.rank : !_0x2ed84e() && window.__wbSim && typeof window.__wbSim.getRank === "function" ? window.__wbSim.getRank(_0x456279.id, _0x339509.name, _0x5eef7d) : _0x5eef7d ? [{
             'name': _0x339509.name,
             'dmg': _0x5eef7d
           }] : [],
@@ -19319,7 +19319,7 @@
         function _0x5c262a(_0x50417b, _0x5ec5af) {
           return _0x2172(_0x50417b - -782, _0x5ec5af);
         }
-        _0x2ed84e() && _0x457c01 ? _0x3d9095() : _0x4dfe2b(_0x1edec2, _0x2f5d9d(_0x4f288a.wb), _0x4f288a, !_0x412d79.some(_0x438751 => _0x438751 && _0x438751 !== _0x4f288a && _0x438751.hp > 0), _0x5eef7d ? [{
+        _0x2ed84e() && _0x457c01 ? _0x3d9095() : _0x4dfe2b(_0x1edec2, _0x2f5d9d(_0x4f288a.wb), _0x4f288a, !_0x412d79.some(_0x438751 => _0x438751 && _0x438751 !== _0x4f288a && _0x438751.hp > 0), !_0x2ed84e() && window.__wbSim && typeof window.__wbSim.getRank === "function" ? window.__wbSim.getRank(_0x4f288a.wb, _0x1edec2.name, _0x5eef7d) : _0x5eef7d ? [{
           'name': _0x1edec2.name,
           'dmg': _0x5eef7d
         }] : []);
@@ -20249,6 +20249,7 @@
           const _0x3e8fe9 = _0x4167d7(_0x72611d.home) || _0x4167d7(_0x4345b7);
           _0xbe0b42("你被擊倒了，" + (_0x26bd5c ? "損失經驗 " + _0x26bd5c.toLocaleString() + "（5%）" : "沒有損失經驗") + "，回到" + _0x3e8fe9.name), _0x59a96b(_0x72611d, '因為你倒下');
           _0x113bbf && (_0x113bbf.died = true);
+          _0x4fecf8 && window.__wbSim && typeof window.__wbSim.stopRaid === "function" && window.__wbSim.stopRaid();
           _0x72611d.hp = _0x72611d.maxHp, _0x24c05e = "lobby", _0x497ad9 = _0x3e8fe9.id, _0x412d79 = [];
           if (_0x2134e9) try {
             _0x12d6f4("death", {
@@ -20353,7 +20354,25 @@
             });
             return true;
           }(_0x5612d4, _0x398934, _0x395650, _0x28d4a0))) {
-            if (_0x398934.spell && !((_0x398934.seal || 0) > _0xcaf23c) && Math.random() * 100 < _0x2ced39()) return _0xe192da(_0x5612d4, _0x398934, _0x395650, _0x28d4a0);
+            const _0xwbIsMagic = !!(_0x398934.spell && !((_0x398934.seal || 0) > _0xcaf23c) && Math.random() * 100 < _0x2ced39());
+            if (!_0x2ed84e() && _0x398934.wb && window.__wbSim && typeof window.__wbSim.routeBossAttack === "function") {
+              if (window.__wbSim.routeBossAttack({
+                'bossId': _0x398934.wb,
+                'slot': _0x395650,
+                'n': _0x398934.n,
+                'lv': _0x398934.lv,
+                'el': _0x398934.el || '無',
+                'spell': _0x398934.spell || null,
+                'isMagic': _0xwbIsMagic,
+                'sick': (_0x398934.sick || 0) > _0xcaf23c,
+                'wbAtk': _0x3e1f09(),
+                'wbHit': _0x1ab527(),
+                'bossAtkMul': _0x4e1ad4(_0x398934.wb),
+                'mobAtkMul': _0x5741b3(_0x398934.n),
+                'magMul': _0x218cf8()
+              })) return;
+            }
+            if (_0xwbIsMagic) return _0xe192da(_0x5612d4, _0x398934, _0x395650, _0x28d4a0);
             _0x2ab882(_0x5612d4, _0x398934, _0x395650, _0x28d4a0), /魔狼$/.test(_0x398934.n) && _0x5612d4.hp > 0 && Math.random() < (_0x398934.rage ? _0x3fc9a2.rage : _0x3fc9a2[2]) && _0x2ab882(_0x5612d4, _0x398934, _0x395650, _0x28d4a0);
           }
         }
@@ -20386,7 +20405,7 @@
             const _0x3b78a6 = [];
             _0x50b18a(_0x29e19e, _0x3b78a6), _0x29e19e.hp <= 0 && _0x441e59(_0x29e19e), _0x3b78a6.length && _0x27779d(_0x3b78a6);
           }
-          _0x24c05e === 'combat' && !_0x106d82.guest && _0x412d79.some((_0x109186, _0x56ffd0) => !_0x109186 && _0x1c163d[_0x56ffd0] && _0x1c163d[_0x56ffd0] <= _0x99b6df()) && (_0x239930(), _0x27779d()), _0x24c05e === "combat" && (_0x520f8f += 0.1 * (_0x24c05e === 'combat' ? window.__wbSpeedMultiplier || 1 : 1)) >= _0x29e19e.aspd - 1e-9 && !((_0x29e19e.stunUntil || 0) > _0x99b6df() && (_0x520f8f = 0, true)) && (_0x520f8f = Math.max(0, Math.min(_0x520f8f - _0x29e19e.aspd, 0.1)), _0x5898ff()), _0x24c05e === "combat" && _0x29e19e.hp > 0 && function (_0x4d3705) {
+          _0x24c05e === 'combat' && !_0x106d82.guest && !_0x4fecf8 && _0x412d79.some((_0x109186, _0x56ffd0) => !_0x109186 && _0x1c163d[_0x56ffd0] && _0x1c163d[_0x56ffd0] <= _0x99b6df()) && (_0x239930(), _0x27779d()), _0x24c05e === "combat" && (_0x520f8f += 0.1 * (_0x24c05e === 'combat' ? window.__wbSpeedMultiplier || 1 : 1)) >= _0x29e19e.aspd - 1e-9 && !((_0x29e19e.stunUntil || 0) > _0x99b6df() && (_0x520f8f = 0, true)) && (_0x520f8f = Math.max(0, Math.min(_0x520f8f - _0x29e19e.aspd, 0.1)), _0x5898ff()), _0x24c05e === "combat" && _0x29e19e.hp > 0 && function (_0x4d3705) {
             const _0x59fbda = _0x4d3705.auto;
             function _0x149dc7(_0x358002, _0x4d0e5a) {
               return _0x1be5b1(_0x358002 - -558, _0x4d0e5a);
@@ -21054,7 +21073,7 @@
         'name': _0x5dbca2.n,
         'lv': _0x5dbca2.lv,
         'alive': _0x14191d(_0x5dbca2),
-        'players': _0x2ed84e() ? _0x457c01 && _0x457c01.b === _0x5dbca2 ? _0x457c01.players : (_0x2947d5[_0x5dbca2.id] || {}).players || 0 : _0x4fecf8 === _0x5dbca2 ? 1 : 0,
+        'players': _0x2ed84e() ? _0x457c01 && _0x457c01.b === _0x5dbca2 ? _0x457c01.players : (_0x2947d5[_0x5dbca2.id] || {}).players || 0 : _0x4fecf8 === _0x5dbca2 ? window.__wbSim && typeof window.__wbSim.getPlayerCount === "function" ? window.__wbSim.getPlayerCount(_0x5dbca2.id) : 1 : 0,
         'respawnAt': _0x2235fe(_0x5dbca2)
       }));
     let _0x41e933 = null;
@@ -21262,7 +21281,7 @@
       function _0xf8c557(_0x3bd58c, _0xc6c85f) {
         return _0x56e5ca(_0x3bd58c - -255, _0xc6c85f);
       }
-      const _0x55716a = ((_0x457c01 && _0x457c01.b === _0x4fecf8 ? _0x457c01.rank : _0x5eef7d ? [{
+      const _0x55716a = ((_0x457c01 && _0x457c01.b === _0x4fecf8 ? _0x457c01.rank : !_0x2ed84e() && window.__wbSim && typeof window.__wbSim.getRank === "function" ? window.__wbSim.getRank(_0x4fecf8.id, _0x2aa34a.name, _0x5eef7d) : _0x5eef7d ? [{
         'name': _0x2aa34a.name,
         'dmg': _0x5eef7d
       }] : []) || []).slice(0, 10).map(_0x42e041 => _0x42e041.name);
@@ -21281,6 +21300,14 @@
             'bl': _0x4bc3d6.bl
           };
         }
+        const _0xwbSimSt = !_0x2ed84e() && window.__wbSim && typeof window.__wbSim.getMemberState === "function" ? window.__wbSim.getMemberState(_0x3ab04f) : null;
+        if (_0xwbSimSt) return {
+          'name': _0x3ab04f,
+          'hp': _0xwbSimSt.hp,
+          'maxHp': _0xwbSimSt.maxHp,
+          'sh': _0xwbSimSt.sh ? 1 : 0,
+          'bl': _0xwbSimSt.bl ? 1 : 0
+        };
         function _0x54f281(_0x47fcec, _0x41bfdc) {
           return _0xf8c557(_0x47fcec - -1095, _0x41bfdc);
         }
@@ -21373,6 +21400,7 @@
           'winner': _0x357067.name
         }],
         'wbGacha': true,
+        'healerMvp': !_0x2ed84e() && window.__wbSim && typeof window.__wbSim.getHealerMvp === "function" ? window.__wbSim.getHealerMvp() : null,
         'ranking': _0x4b307a,
         'drops': _0x3606f0.drops.map(_0x5b6f43 => ({
           'n': _0x5b6f43.replace(/^★/, ''),
@@ -21380,7 +21408,10 @@
           'winner': _0x357067.name
         }))
       };
-      if (!_0x5a5e33) return setTimeout(() => _0x954f70.fire("bossKill", _0x1e7eac), 300);
+      if (!_0x5a5e33) {
+        !_0x2ed84e() && window.__wbSim && typeof window.__wbSim.stopRaid === "function" && window.__wbSim.stopRaid();
+        return setTimeout(() => _0x954f70.fire("bossKill", _0x1e7eac), 300);
+      }
       setTimeout(() => {
         function _0x49e0e2(_0x3b58bf, _0x523563) {
           return _0x1ca02a(_0x3b58bf - -767, _0x523563);
@@ -21528,7 +21559,7 @@
       function _0x54f0bb(_0x509165, _0x1a1089) {
         return _0x56e5ca(_0x509165 - -1091, _0x1a1089);
       }
-      if (_0x36f59b && _0x4fecf8 && _0x4fecf8.id === _0x2f0c94.b && _0x24c05e === "combat" && _0x457c01 && _0x457c01.epoch === _0x2f0c94.e && !(_0x36f59b.hp <= 0)) {
+      if (_0x36f59b && _0x4fecf8 && _0x4fecf8.id === _0x2f0c94.b && _0x24c05e === "combat" && (_0x457c01 ? _0x457c01.epoch === _0x2f0c94.e : !_0x2ed84e() && _0x2f0c94.e === "sim") && !(_0x36f59b.hp <= 0)) {
         if (_0x2f0c94.k === "heal") {
           const _0x348169 = Math.max(0, Math.min(5000, +_0x2f0c94.v || 0));
           _0x36f59b.hp = Math.min(_0x36f59b.maxHp, _0x36f59b.hp + _0x348169), _0x36f59b.blAt = _0x99b6df() + 8000, _0x36f59b.blFrom = String(_0x2f0c94.from || '').slice(0, 20), _0x59989a(_0x348169), _0xbe0b42(_0x2f0c94.from + " 施放 生命的祝福，你恢復 " + _0x348169 + '\x20HP'), _0x5e552e(_0x2f0c94.from + " 對你使用 生命的祝福", "#7bd14a", false);
@@ -21537,6 +21568,72 @@
           _0x36f59b.buffs.sk_聖結界 = Math.max(_0x36f59b.buffs.sk_聖結界 || 0, _0x99b6df() + 32000), _0x5bfd98('聖結界'), _0xbe0b42(_0x2f0c94.from + '\x20施放\x20聖結界：受到的傷害\x20×0.5（32\x20秒）'), _0x5e552e(_0x2f0c94.from + " 幫你施放了 聖結界", "#6aa8ff", true);
         }
         _0x27779d();
+      }
+    };
+    window.__wbSimBridge = {
+      'getBossContext'() {
+        if (!_0x4fecf8 || !_0x29e19e || _0x2ed84e()) return null;
+        return {
+          'id': _0x4fecf8.id,
+          'name': _0x4fecf8.n,
+          'lv': _0x4fecf8.lv,
+          'req': _0x4fecf8.req,
+          'baseHp': _0x4fecf8.hp,
+          'membersCount': _0x4fecf8.members.length,
+          'inCombat': _0x24c05e === "combat",
+          'humanName': _0x29e19e.name,
+          'humanDmg': _0x5eef7d,
+          'humanAlive': _0x29e19e.hp > 0 && !_0x29e19e.coDead,
+          'humanHp': Math.max(0, Math.round(_0x29e19e.hp || 0)),
+          'humanMaxHp': Math.max(1, _0x29e19e.maxHp || 1),
+          'bossAtkMul': _0x4e1ad4(_0x4fecf8.id),
+          'wbAtk': _0x3e1f09(),
+          'wbHit': _0x1ab527(),
+          'aliveSlots': _0x412d79.map((_0xm, _0xi) => _0xm && _0xm.hp > 0 ? {
+            'slot': _0xi,
+            'n': _0xm.n,
+            'lv': _0xm.lv,
+            'ac': _0xm.ac,
+            'mr': _0xm.mr,
+            'hp': _0xm.hp,
+            'maxHp': _0xm.maxHp,
+            'el': _0xm.el || '無',
+            'mobAtkMul': _0x5741b3(_0xm.n)
+          } : null).filter(Boolean)
+        };
+      },
+      'applyBotDamage'(_0xbid, _0xslot, _0xdmg) {
+        if (_0x2ed84e() || !_0x4fecf8 || _0x4fecf8.id !== _0xbid || _0x24c05e !== "combat" || !_0x29e19e || _0x29e19e.hp <= 0) {
+          return { 'dealt': 0, 'killed': false };
+        }
+        const _0xm = _0x412d79[_0xslot];
+        if (!_0xm || _0xm.hp <= 0) return { 'dealt': 0, 'killed': false };
+        let _0xamt = Math.max(0, Math.round(_0xdmg));
+        if (_0x5eef7d <= 0) {
+          const _0xtot = _0x412d79.reduce((_0xs, _0xx) => _0xs + (_0xx && _0xx.hp > 0 ? _0xx.hp : 0), 0);
+          if (_0xamt >= _0xtot) _0xamt = Math.max(0, Math.floor(_0xtot - 1));
+        }
+        const _0xdealt = Math.min(_0xm.hp, _0xamt);
+        if (_0xdealt <= 0) return { 'dealt': 0, 'killed': false };
+        _0xm.hp -= _0xdealt;
+        if (_0xm.hp <= 0) {
+          _0x412d79[_0xslot] = null;
+          _0x1c163d[_0xslot] = 0;
+          _0x3b761e = _0x5b54af();
+          _0x2348ee(_0x29e19e, _0xm);
+          _0x27779d();
+          return { 'dealt': _0xdealt, 'killed': true };
+        }
+        return { 'dealt': _0xdealt, 'killed': false };
+      },
+      'pushState'() {
+        _0x4fecf8 && _0x29e19e && _0x27779d();
+      },
+      'feed'(_0xt, _0xc, _0xr) {
+        _0x5e552e(_0xt, _0xc || '#f5c451', !!_0xr);
+      },
+      'log'(_0xt) {
+        _0xbe0b42(_0xt);
       }
     };
     const _0x57110d = {

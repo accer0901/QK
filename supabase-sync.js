@@ -28,6 +28,7 @@ const state = {
   pushInFlight: false,
   openOrders: [],
   ordersTableAvailable: true,
+  marketSyncedOnce: false,
   internalMarketWrite: false,
   marketMutateInFlight: false,
   marketMutateDirty: false
@@ -145,7 +146,7 @@ async function pushSaveToCloud(key, rawJson, { keepalive = false } = {}) {
             Prefer: 'resolution=merge-duplicates,return=minimal'
           },
           body: bodyStr
-        });
+        }).catch(() => {});
         state.lastPushAt = Date.now();
         state.lastPushedRaw = normalizedRaw;
         return true;
@@ -428,6 +429,7 @@ async function syncMarketFromCloud() {
     }
 
     state.openOrders = orders;
+    state.marketSyncedOnce = true;
 
     let delivered = 0;
     if (state.user) {

@@ -1,5 +1,5 @@
 import { WorldSimulator } from './sim/engine.mjs';
-import { calcPower, getVillageForZone } from './sim/core-rules.mjs';
+import { calcPower, getVillageForZone, expectedMonsterDPS, recalcCharStats } from './sim/core-rules.mjs';
 
 const nativeFetch = window.__simNativeFetch || window.fetch.bind(window);
 const nativeSetItem = Storage.prototype.setItem;
@@ -82,22 +82,26 @@ async function ensureStaticAssets() {
 async function loadStaticTick(targetTick) {
   await ensureStaticAssets();
   const idx = await apiJson('./world/index.json');
-  const t = targetTick == null ? idx.latestTick : Math.max(0, Math.floor(Number(targetTick)));
-  const snapTicks = (idx.snapshots || [0]).slice().sort((a, b) => a - b);
+  const t = targetTick == null ? idx.latestTick : Math.max(1, Math.floor(Number(targetTick) || 1));
+  const snapTicks = Array.isArray(idx.snapshots) ? idx.snapshots.slice().sort((a, b) => a - b) : [];
 
   let baseTick = 0;
   for (const st of snapTicks) {
     if (st <= t && st >= baseTick) baseTick = st;
   }
 
-  let snapData = simState.staticSnapshots.get(baseTick);
+  let snapData = baseTick > 0 ? simState.staticSnapshots.get(baseTick) : null;
   if (!snapData) {
-    // Load latest.json directly if target === latestTick and latest isn't on a snapshot boundary
-    if (t === idx.latestTick && t !== baseTick) {
-      snapData = await apiJson('./world/latest.json');
+    // Load snapshot boundary when available; otherwise fall back cleanly to latest.json (GitHub Pages omits snapshots/)
+    if (baseTick > 0 && t !== idx.latestTick) {
+      try {
+        snapData = await apiJson(`./world/snapshots/tick_${baseTick}.json`);
+        simState.staticSnapshots.set(baseTick, snapData);
+      } catch {
+        snapData = await apiJson('./world/latest.json');
+      }
     } else {
-      snapData = await apiJson(`./world/snapshots/tick_${baseTick}.json`);
-      simState.staticSnapshots.set(baseTick, snapData);
+      snapData = await apiJson('./world/latest.json');
     }
   }
 
@@ -311,10 +315,12 @@ function buildSimulatedMarketRows() {
   }
 
   // 2. Append all 100-bot simulation open listings
+  const cloudState = window.__qkCloud?.getState?.();
+  const cloudAuthoritative = !!(cloudState?.ordersTableAvailable && cloudState?.marketSyncedOnce);
   for (const l of (simState.market?.list || [])) {
     if (!l || l.status !== 'open' || simState.boughtSimIds.has(l.id)) continue;
     const lMk = l.item?.mk ? String(l.item.mk) : '';
-    if (l.isHumanOrder && (seenCloudIds.has(Number(l.cloudOrderId)) || (lMk && seenMks.has(lMk)) || cloudOrders.length > 0)) continue;
+    if (l.isHumanOrder && (cloudAuthoritative || seenCloudIds.has(Number(l.cloudOrderId)) || (lMk && seenMks.has(lMk)) || cloudOrders.length > 0)) continue;
     const itemName = l.item?.n || l.view?.n || '';
     const clean = itemName.replace(/^★/, '');
     const def = gd?.items?.[itemName] || gd?.items?.[clean] || {};
@@ -661,6 +667,30 @@ function installSocketHooks() {
     }
 
     return origEmit.call(this, ev, ...args);
+  };
+
+  // Hook World Boss combat lifecycle for simulated raid assistance
+  const afterEmit = GS.prototype.emit;
+  GS.prototype.emit = function (ev, ...args) {
+    const res = afterEmit.call(this, ev, ...args);
+    if (ev === 'attack') {
+      const ctx = window.__wbSimBridge?.getBossContext?.();
+      if (ctx && ctx.inCombat) {
+        window.__wbSim?.onHumanAttack?.(ctx);
+      } else {
+        window.__wbSim?.stopRaid?.();
+      }
+    } else if (ev === 'stop') {
+      window.__wbSim?.pauseRaid?.();
+    } else if (ev === 'toLobby' || ev === 'setZone' || ev === 'joinBoss') {
+      const ctx = window.__wbSimBridge?.getBossContext?.();
+      if (!ctx || !ctx.inCombat) {
+        if (!ctx || ev !== 'joinBoss' || ctx.id !== wbRaidState.raid?.bossId) {
+          window.__wbSim?.stopRaid?.();
+        }
+      }
+    }
+    return res;
   };
 
   // Patch /api/mkt/history and /api/mktprices fetch for Exchange history & market prices
@@ -1301,6 +1331,509 @@ async function handleCancelCloudOrder(sock, orderId) {
   sock.fire('toast', '已下架，物品放到「領取」頁');
   sock.fire('market', buildSimulatedMarketRows());
   sock.emit('mailList');
+}
+
+const WB_CLS_NAMES = { knight: '騎士', elf: '妖精', mage: '法師', dark: '黑妖' };
+const wbRaidState = {
+  seq: 0,
+  raid: null,
+  tickTimer: null
+};
+
+function shuffleInPlace(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function calcBossHelperCount(ctx) {
+  const isStrong = ctx.lv >= 56 || (ctx.membersCount || 1) >= 3 || (ctx.baseHp || 0) >= 1000000;
+  if (isStrong) return 40 + Math.floor(Math.random() * 11); // 40~50
+  const isMid = ctx.lv >= 48 || (ctx.membersCount || 1) >= 2 || (ctx.baseHp || 0) >= 500000;
+  if (isMid) return 34 + Math.floor(Math.random() * 12); // 34~45
+  return 30 + Math.floor(Math.random() * 11); // 30~40
+}
+
+async function ensureRaidBotsPool() {
+  if (!simState.gd) await ensureStaticAssets();
+  if (Array.isArray(simState.botsFull) && simState.botsFull.length) return simState.botsFull;
+
+  if (simState.mode === 'server') {
+    try {
+      const q = simState.viewingTick > 0 ? `?tick=${simState.viewingTick}` : '';
+      const data = await apiJson(`/sim-api/bots${q}`);
+      if (Array.isArray(data?.bots) && data.bots.length) {
+        simState.botsFull = data.bots;
+        return simState.botsFull;
+      }
+    } catch {}
+  }
+
+  try {
+    const snap = await apiJson('./world/latest.json');
+    if (Array.isArray(snap?.bots) && snap.bots.length) {
+      simState.botsFull = snap.bots;
+      return simState.botsFull;
+    }
+  } catch {}
+
+  if (simState.mode === 'static' || !simState.botsBrief.length) {
+    await loadStaticTick(simState.viewingTick > 0 ? simState.viewingTick : null);
+    if (Array.isArray(simState.botsFull) && simState.botsFull.length) return simState.botsFull;
+  }
+
+  if (simState.botsBrief.length) {
+    const picks = shuffleInPlace(simState.botsBrief.slice()).slice(0, 50);
+    const loaded = await Promise.all(picks.map(b => fetchSingleBot(b.account).catch(() => null)));
+    return loaded.filter(Boolean);
+  }
+  return [];
+}
+
+function selectRaidBots(pool, ctx, count) {
+  const seenNames = new Set([ctx.humanName].filter(Boolean));
+  const cleanPool = [];
+  for (const b of (pool || [])) {
+    if (!b?.char?.name || seenNames.has(b.char.name)) continue;
+    seenNames.add(b.char.name);
+    cleanPool.push(b);
+  }
+  const reqLv = ctx.req || 1;
+  const fightersReq = shuffleInPlace(cleanPool.filter(b => b.char.personality !== 'merchant' && (b.char.level || 1) >= reqLv));
+  const fightersOther = shuffleInPlace(cleanPool.filter(b => b.char.personality !== 'merchant' && (b.char.level || 1) < reqLv));
+  const merchants = shuffleInPlace(cleanPool.filter(b => b.char.personality === 'merchant'));
+  const ordered = [...fightersReq, ...fightersOther, ...merchants];
+  const targetN = Math.min(ordered.length, Math.max(30, Math.min(50, count)));
+  const picked = ordered.slice(0, targetN);
+  const rest = ordered.slice(targetN);
+
+  const hasSkill = (b, sk) => {
+    const s = new Set([...(b.char.skills || []), ...(b.char.spells || [])]);
+    return s.has(sk);
+  };
+  for (const supportSk of ['sk_聖結界', 'sk_生命的祝福']) {
+    if (!picked.some(b => hasSkill(b, supportSk))) {
+      const candidate = rest.find(b => hasSkill(b, supportSk));
+      if (candidate) {
+        const swapIdx = picked.findLastIndex(b => !hasSkill(b, 'sk_聖結界') && !hasSkill(b, 'sk_生命的祝福'));
+        if (swapIdx >= 0) picked[swapIdx] = candidate;
+      }
+    }
+  }
+  return picked;
+}
+
+function buildRaidParticipant(bot, ctx, idx, total) {
+  const ch = JSON.parse(JSON.stringify(bot.char));
+  recalcCharStats(simState.gd, ch);
+  const skSet = new Set([...(ch.skills || []), ...(ch.spells || [])]);
+  const hasHoly = skSet.has('sk_聖結界');
+  const hasBless = skSet.has('sk_生命的祝福');
+  const healTier = skSet.has('sk_全部治癒術') ? 260
+    : skSet.has('sk_高級治癒術') ? 200
+    : skSet.has('sk_中級治癒術') ? 130
+    : skSet.has('sk_初級治癒術') ? 70
+    : 0;
+  const mstKey = ch.cls === 'knight' ? 'm_mine' : (ch.cls === 'dark' ? 'm_darkpot' : null);
+  const mstSt = mstKey && ch.mastery ? ch.mastery[mstKey] : null;
+  const potMastery = (mstSt && mstSt.on && mstSt.lv > 0) ? ([5, 10, 15, 20, 40][Math.min(4, mstSt.lv - 1)] || 0) : 0;
+  const potBoost = Math.max(0, Number(ch.potBoost) || 0, potMastery);
+  const delayMs = Math.max(1000, Math.min(10000, Math.round(1000 + ((idx + 0.1 + Math.random() * 0.8) / Math.max(1, total)) * 9000)));
+  const maxHp = Math.max(150, Math.round(ch.maxHp || 800));
+  return {
+    account: bot.account || ch.name,
+    name: ch.name,
+    cls: ch.cls,
+    clsName: WB_CLS_NAMES[ch.cls] || ch.cls || '',
+    level: ch.level || 50,
+    char: ch,
+    maxHp,
+    hp: maxHp,
+    ac: ch.ac ?? -40,
+    mr: ch.mr ?? 30,
+    er: ch.er ?? 5,
+    dr: ch.dr ?? 0,
+    pveDr: ch.pveDr ?? 0,
+    sp: ch.sp ?? 1,
+    potBoost,
+    dpsCache: {},
+    hasHoly,
+    hasBless,
+    healTier,
+    potsLeft: 200,
+    nextPotAt: 0,
+    nextSelfHealAt: 0,
+    holyUntil: 0,
+    blUntil: 0,
+    dmg: 0,
+    healScore: 0,
+    arrived: false,
+    dead: false,
+    respawnAt: 0,
+    respawnRemainingMs: 0,
+    delayMs,
+    remainingMs: delayMs,
+    scheduledAt: 0,
+    timerId: null,
+    targetBias: idx
+  };
+}
+
+function getParticipantDps(p, slot) {
+  if (!simState.gd) return 40;
+  const key = `${slot.n}|${slot.lv}|${slot.ac}|${slot.mr}`;
+  if (p.dpsCache[key] == null) {
+    const mon = { name: slot.n, n: slot.n, lv: slot.lv, ac: slot.ac, mr: slot.mr, hp: slot.maxHp, maxHp: slot.maxHp };
+    const dps = expectedMonsterDPS(simState.gd, p.char, mon);
+    p.dpsCache[key] = Math.max(5, Number.isFinite(dps) ? dps : 35);
+  }
+  return p.dpsCache[key];
+}
+
+function scheduleBotArrival(raid, p) {
+  if (p.arrived || p.timerId || raid.paused) return;
+  const delay = Math.max(50, Math.round(p.remainingMs));
+  p.scheduledAt = Date.now() + delay;
+  p.timerId = setTimeout(() => {
+    p.timerId = null;
+    if (wbRaidState.raid !== raid || !raid.active || raid.paused) return;
+    const ctx = window.__wbSimBridge?.getBossContext?.();
+    if (!ctx || !ctx.inCombat || ctx.id !== raid.bossId || !ctx.aliveSlots.length) {
+      stopWbSimRaid();
+      return;
+    }
+    const isFirstArrival = !raid.loggedFirstArrived;
+    p.arrived = true;
+    p.remainingMs = 0;
+    if (!document.hidden) {
+      window.__wbSimBridge?.feed?.(`${p.name}（Lv.${p.level} ${p.clsName}）加入討伐！`, '#f5c451', false);
+    }
+    if (isFirstArrival) {
+      raid.loggedFirstArrived = true;
+      if (!document.hidden) window.__wbSimBridge?.pushState?.();
+    }
+    if (!raid.loggedAllArrived && raid.bots.every(x => x.arrived)) {
+      raid.loggedAllArrived = true;
+      const aliveNow = 1 + raid.bots.filter(x => x.arrived && !x.dead).length;
+      window.__wbSimBridge?.log?.(`👥 共 ${raid.bots.length} 名模擬玩家已陸續趕到支援討伐 ${raid.bossName}（目前在場 ${aliveNow} 人）`);
+      if (!document.hidden) window.__wbSimBridge?.pushState?.();
+    }
+  }, delay);
+}
+
+function stepWbSimRaid() {
+  const raid = wbRaidState.raid;
+  if (!raid || !raid.active || raid.paused) return;
+  const ctx = window.__wbSimBridge?.getBossContext?.();
+  if (!ctx || ctx.id !== raid.bossId || !ctx.aliveSlots.length) {
+    stopWbSimRaid();
+    return;
+  }
+  if (!ctx.inCombat) {
+    pauseWbSimRaid();
+    return;
+  }
+
+  const now = Date.now();
+  const speedMul = Math.max(1, Math.min(5, Number(window.__wbSpeedMultiplier) || 1));
+  const dtSec = 1.0 * speedMul;
+
+  for (const b of raid.bots) {
+    if (b.arrived && b.dead && b.respawnAt > 0 && now >= b.respawnAt) {
+      b.dead = false;
+      b.hp = b.maxHp;
+      b.potsLeft = 200;
+      b.nextPotAt = 0;
+      b.nextSelfHealAt = 0;
+      b.holyUntil = 0;
+      b.blUntil = 0;
+      b.respawnAt = 0;
+      b.respawnRemainingMs = 0;
+      if (!document.hidden) {
+        window.__wbSimBridge?.feed?.(`${b.name} 滿血重返討伐！`, '#86efac', false);
+      }
+    }
+  }
+
+  const aliveBots = raid.bots.filter(b => b.arrived && !b.dead && b.hp > 0);
+  if (!aliveBots.length) return;
+
+  // Periodic Mage 聖結界 & Elf 生命的祝福
+  if (now >= raid.nextHolyReadyAt) {
+    const caster = aliveBots.find(b => b.hasHoly);
+    if (caster && typeof window.__mockRaid === 'function') {
+      for (const b of aliveBots) b.holyUntil = Math.max(b.holyUntil, now + 32000);
+      window.__mockRaid({ k: 'holy', b: raid.bossId, e: 'sim', from: caster.name });
+      caster.healScore += 300;
+      raid.nextHolyReadyAt = now + Math.max(12000, Math.round(28000 / speedMul));
+    }
+  }
+  if (now >= raid.nextBlessReadyAt) {
+    const healer = aliveBots.find(b => b.hasBless);
+    const someoneHurt = ctx.humanHp < ctx.humanMaxHp * 0.88 || aliveBots.some(b => b.hp < b.maxHp * 0.8);
+    if (healer && someoneHurt && typeof window.__mockRaid === 'function') {
+      const amt = Math.round(140 + (healer.sp || 1) * 8);
+      for (const b of aliveBots) {
+        b.hp = Math.min(b.maxHp, b.hp + amt);
+        b.blUntil = now + 8000;
+      }
+      window.__mockRaid({ k: 'heal', b: raid.bossId, e: 'sim', from: healer.name, v: amt });
+      healer.healScore += amt;
+      raid.nextBlessReadyAt = now + Math.max(4000, Math.round(9000 / speedMul));
+    }
+  }
+
+  let aliveSlots = ctx.aliveSlots;
+  const slotHits = new Map();
+  for (const b of aliveBots) {
+    // Bot self-sustain (natural regen + high-heal White Potions + self-heal)
+    if (b.hp < b.maxHp) {
+      b.hp = Math.min(b.maxHp, b.hp + 3 * dtSec);
+    }
+    if (b.hp < b.maxHp * 0.90 && b.potsLeft > 0 && now >= b.nextPotAt) {
+      let drank = 0;
+      const maxDrinks = Math.min(b.potsLeft, Math.max(1, Math.round(dtSec)));
+      const boostMul = 1 + (b.potBoost || 0) / 100;
+      while (drank < maxDrinks && b.hp < b.maxHp * 0.90) {
+        const potAmt = Math.round((95 + Math.random() * 30) * boostMul);
+        b.hp = Math.min(b.maxHp, b.hp + potAmt);
+        drank++;
+      }
+      if (drank > 0) {
+        b.potsLeft -= drank;
+        b.nextPotAt = now + 900;
+      }
+    }
+    if (b.healTier > 0 && b.hp < b.maxHp * 0.72 && now >= b.nextSelfHealAt) {
+      const selfAmt = Math.round(b.healTier + (b.sp || 1) * 4);
+      b.hp = Math.min(b.maxHp, b.hp + selfAmt);
+      b.nextSelfHealAt = now + Math.max(600, Math.round(2000 / speedMul));
+    }
+
+    const slot = aliveSlots[b.targetBias % aliveSlots.length];
+    const baseDps = getParticipantDps(b, slot);
+    const dmg = Math.max(1, Math.round(baseDps * dtSec * (0.85 + Math.random() * 0.30)));
+    let entry = slotHits.get(slot.slot);
+    if (!entry) {
+      entry = { totalDmg: 0, contributors: [] };
+      slotHits.set(slot.slot, entry);
+    }
+    entry.totalDmg += dmg;
+    entry.contributors.push({ bot: b, dmg });
+  }
+
+  for (const [slotIdx, entry] of slotHits) {
+    if (!aliveSlots.some(s => s.slot === slotIdx)) continue;
+    const hitRes = window.__wbSimBridge?.applyBotDamage?.(raid.bossId, slotIdx, entry.totalDmg);
+    if (hitRes?.dealt > 0) {
+      const ratio = entry.totalDmg > 0 ? Math.min(1, hitRes.dealt / entry.totalDmg) : 0;
+      for (const c of entry.contributors) {
+        c.bot.dmg += Math.round(c.dmg * ratio);
+      }
+    }
+    if (hitRes?.killed) {
+      const fresh = window.__wbSimBridge?.getBossContext?.();
+      if (!fresh || !fresh.inCombat || !fresh.aliveSlots.length) {
+        stopWbSimRaid();
+        return;
+      }
+      aliveSlots = fresh.aliveSlots;
+    }
+  }
+
+  if (!document.hidden) {
+    window.__wbSimBridge?.pushState?.();
+  }
+}
+
+function pauseWbSimRaid() {
+  const raid = wbRaidState.raid;
+  if (!raid || raid.paused) return;
+  raid.paused = true;
+  const now = Date.now();
+  for (const p of raid.bots) {
+    if (p.timerId) {
+      clearTimeout(p.timerId);
+      p.timerId = null;
+      p.remainingMs = Math.max(50, p.scheduledAt - now);
+    }
+    if (p.dead && p.respawnAt > 0) {
+      p.respawnRemainingMs = Math.max(200, p.respawnAt - now);
+    }
+  }
+  if (wbRaidState.tickTimer) {
+    clearInterval(wbRaidState.tickTimer);
+    wbRaidState.tickTimer = null;
+  }
+}
+
+function resumeWbSimRaid() {
+  const raid = wbRaidState.raid;
+  if (!raid || !raid.active) return;
+  raid.paused = false;
+  const now = Date.now();
+  for (const p of raid.bots) {
+    if (!p.arrived) scheduleBotArrival(raid, p);
+    if (p.dead && p.respawnRemainingMs > 0) {
+      p.respawnAt = now + p.respawnRemainingMs;
+    }
+  }
+  if (!wbRaidState.tickTimer) {
+    wbRaidState.tickTimer = setInterval(stepWbSimRaid, 1000);
+  }
+}
+
+function stopWbSimRaid() {
+  wbRaidState.seq++;
+  const raid = wbRaidState.raid;
+  wbRaidState.raid = null;
+  if (wbRaidState.tickTimer) {
+    clearInterval(wbRaidState.tickTimer);
+    wbRaidState.tickTimer = null;
+  }
+  if (raid) {
+    raid.active = false;
+    for (const p of raid.bots) {
+      if (p.timerId) {
+        clearTimeout(p.timerId);
+        p.timerId = null;
+      }
+    }
+  }
+}
+
+async function onHumanWorldBossAttack(ctx) {
+  if (!ctx || !ctx.id || !ctx.inCombat) return;
+  const existing = wbRaidState.raid;
+  if (existing && existing.active && existing.bossId === ctx.id) {
+    if (existing.paused) resumeWbSimRaid();
+    return;
+  }
+
+  stopWbSimRaid();
+  const seq = wbRaidState.seq;
+  const pool = await ensureRaidBotsPool();
+  if (seq !== wbRaidState.seq || !pool.length) return;
+  const freshCtx = window.__wbSimBridge?.getBossContext?.();
+  if (!freshCtx || !freshCtx.inCombat || freshCtx.id !== ctx.id || !freshCtx.aliveSlots.length) return;
+
+  const targetCount = calcBossHelperCount(freshCtx);
+  const picked = selectRaidBots(pool, freshCtx, targetCount);
+  if (!picked.length) return;
+
+  const participants = picked.map((b, i) => buildRaidParticipant(b, freshCtx, i, picked.length));
+  const raid = {
+    bossId: freshCtx.id,
+    bossName: freshCtx.name,
+    active: true,
+    paused: false,
+    loggedFirstArrived: false,
+    loggedAllArrived: false,
+    startedAt: Date.now(),
+    nextHolyReadyAt: Date.now() + 2500,
+    nextBlessReadyAt: Date.now() + 3500,
+    bots: participants
+  };
+  wbRaidState.raid = raid;
+  window.__wbSimBridge?.log?.(`📣 正在號召模擬玩家趕來支援討伐 ${freshCtx.name}（預計 1~10 秒內陸續到場 ${participants.length} 人）`);
+  for (const p of participants) scheduleBotArrival(raid, p);
+  wbRaidState.tickTimer = setInterval(stepWbSimRaid, 1000);
+}
+
+const WB_CLS_HURT_MUL = { knight: 0.7, elf: 1.2, dark: 1.2, mage: 1.5 };
+
+function routeBossAttackToRaid(atk) {
+  const raid = wbRaidState.raid;
+  if (!raid || !raid.active || raid.paused || !atk || atk.bossId !== raid.bossId) return false;
+
+  const now = Date.now();
+  const baseLv = atk.lv * 1.2 + atk.lv * atk.lv / 40;
+  const hitOffset = (atk.wbHit || 85) / 100 - (atk.sick ? 0.1 : 0);
+  const physBase = baseLv * (atk.mobAtkMul || 1) * (atk.wbAtk || 3) * (atk.bossAtkMul || 1);
+  const magBase = baseLv * (atk.magMul || 1);
+
+  for (const bot of raid.bots) {
+    if (!bot.arrived || bot.dead || bot.hp <= 0) continue;
+    const clsMul = WB_CLS_HURT_MUL[bot.cls] || 1;
+    const holyFactor = bot.holyUntil > now ? 0.5 : 1;
+
+    let dmg = 0;
+    if (atk.isMagic) {
+      const mr = Math.max(0, bot.mr || 0);
+      const raw = magBase * (0.7 + Math.random() * 0.6) * (1 - mr / (mr + 100)) * holyFactor * clsMul;
+      dmg = Math.max(1, Math.floor(raw) - (bot.dr || 0) - (bot.pveDr || 0));
+    } else {
+      const hitProb = Math.max(0.5, Math.min(0.95, hitOffset + Math.min(0, bot.ac) * 0.002));
+      if (Math.random() > hitProb || Math.random() * 100 < (bot.er || 0) * 0.5) continue;
+      const acFactor = bot.ac < 0 ? 1 - (-bot.ac) / (50 - bot.ac) : 1;
+      const acHard = 1 - Math.min(0.6, Math.max(0, -bot.ac - 80) * 0.025);
+      const raw = physBase * (0.7 + Math.random() * 0.6) * acFactor * acHard * holyFactor * clsMul;
+      dmg = Math.max(1, Math.floor(raw) - (bot.dr || 0) - (bot.pveDr || 0));
+    }
+
+    bot.hp = Math.max(0, bot.hp - dmg);
+    if (bot.hp <= 0 && !bot.dead) {
+      bot.dead = true;
+      bot.respawnRemainingMs = 5000;
+      bot.respawnAt = now + 5000;
+      if (!document.hidden) window.__wbSimBridge?.feed?.(`${bot.name} 被 ${atk.n} 擊倒了（5秒後重返）！`, '#f87171', false);
+    }
+  }
+  // Always return false so the boss also attacks the human player individually, matching the original online version.
+  return false;
+}
+
+if (typeof window !== 'undefined') {
+  window.__wbSim = {
+    onHumanAttack: onHumanWorldBossAttack,
+    pauseRaid: pauseWbSimRaid,
+    stopRaid: stopWbSimRaid,
+    routeBossAttack: routeBossAttackToRaid,
+    getPlayerCount(bossId) {
+      const raid = wbRaidState.raid;
+      if (!raid || !raid.active || raid.bossId !== bossId) return 1;
+      return 1 + raid.bots.filter(b => b.arrived && !b.dead).length;
+    },
+    getRank(bossId, humanName, humanDmg) {
+      const raid = wbRaidState.raid;
+      if (!raid || raid.bossId !== bossId) {
+        return humanDmg ? [{ name: humanName, dmg: Math.round(humanDmg) }] : [];
+      }
+      const list = [];
+      if (humanDmg > 0 || raid.bots.some(b => b.dmg > 0)) {
+        list.push({ name: humanName, dmg: Math.round(humanDmg || 0) });
+      }
+      for (const b of raid.bots) {
+        if (b.dmg > 0) list.push({ name: b.name, dmg: Math.round(b.dmg) });
+      }
+      list.sort((a, b) => b.dmg - a.dmg);
+      return list;
+    },
+    getMemberState(name) {
+      const raid = wbRaidState.raid;
+      if (!raid || !raid.active) return null;
+      const b = raid.bots.find(x => x.name === name && x.arrived);
+      if (!b) return null;
+      const now = Date.now();
+      return {
+        hp: Math.max(0, Math.round(b.hp)),
+        maxHp: b.maxHp,
+        sh: b.holyUntil > now ? 1 : 0,
+        bl: b.blUntil > now ? 1 : 0
+      };
+    },
+    getHealerMvp() {
+      const raid = wbRaidState.raid;
+      if (!raid) return null;
+      let best = null;
+      for (const b of raid.bots) {
+        if (b.healScore > 0 && (!best || b.healScore > best.healScore)) best = b;
+      }
+      return best ? best.name : null;
+    }
+  };
 }
 
 if (document.readyState === 'loading') {

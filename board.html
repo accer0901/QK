@@ -1109,6 +1109,7 @@
           <option value="level">⚔️ 練功衝等</option>
           <option value="material">⛏️ 打材料做裝</option>
           <option value="scroll">📜 刷卷軸賺錢</option>
+          <option value="panacea">🧪 農萬能藥</option>
           <option value="town">🏘️ 村莊休整</option>
         </select>
         <select id="sTickLogs" aria-label="近100 Tick 排序">
@@ -1174,7 +1175,7 @@
         if (/^(silver_knight|zone_34|zone_35|zone_36)/.test(id)) return 'town_silver_knight';
         if (/^(zone_01|elf_forest|zone_15|zone_16|zone_17)/.test(id)) return 'town_elf';
         if (/^(gludio|windwood|kent|desert|zone_0[6-9]|zone_1[0-2]|zone_2[2-5]|zone_32|zone_33)/.test(id)) return 'town_gludio';
-        if (/^(heine|mirror_forest|eva_kingdom|oblivion_island)/.test(id)) return 'town_heine';
+        if (/^(heine|mirror_forest|eva_kingdom|oblivion_island|pirate_)/.test(id)) return 'town_heine';
         if (/^(zone_0[2-5]|crystal_cave)/.test(id)) return 'town_oren';
         if (/^(zone_3[7-9]|zone_40|zone_41|dream_island)/.test(id)) return 'town_ivory_tower';
         if (/^fire_dragon/.test(id)) return 'town_witon';
@@ -1434,7 +1435,7 @@
         const homeName = ZONE_NAMES[homeId] || homeId || '說話之島';
         const huntId = ch.huntZone || (!String(ch.zone || '').startsWith('town_') ? ch.zone : homeId);
         const huntName = ZONE_NAMES[huntId] || huntId || '-';
-        const modeMap = { level: '⚔️ 練功衝等', material: '⛏️ 打材料(做/試煉裝)', scroll: '📜 刷卷軸賺錢' };
+        const modeMap = { level: '⚔️ 練功衝等', material: '⛏️ 打材料(做/試煉裝)', scroll: '📜 刷卷軸賺錢', panacea: '🧪 農萬能藥' };
         const huntModeText = modeMap[ch.huntMode || brief.huntMode || 'level'] || '⚔️ 練功衝等';
         const inVillage = ch.zone === homeId;
         const place = ZONE_NAMES[ch.zone] || ch.zone || '大陸荒野';
@@ -1588,7 +1589,7 @@
           const huntId = ch.huntZone || (!String(zoneId).startsWith('town_') ? zoneId : '');
           const huntName = huntId ? (ZONE_NAMES[huntId] || huntId) : '';
           const huntMode = ch.huntMode || brief.huntMode || 'level';
-          const modeBadge = huntMode === 'material' ? '<span class="badge collector">⛏️ 打材料</span>' : huntMode === 'scroll' ? '<span class="badge gambler">📜 刷卷軸</span>' : '<span class="badge">⚔️ 練功</span>';
+          const modeBadge = huntMode === 'material' ? '<span class="badge collector">⛏️ 打材料</span>' : huntMode === 'scroll' ? '<span class="badge gambler">📜 刷卷軸</span>' : huntMode === 'panacea' ? '<span class="badge">🧪 萬能藥</span>' : '<span class="badge">⚔️ 練功</span>';
           const inVillage = zoneId === homeId;
           const wpn = ch.eq?.wpn ? ((ch.eq.wpn.en > 0 ? '+' + ch.eq.wpn.en + ' ' : '') + ch.eq.wpn.n) : '空手';
           const invText = (ch.inv || []).map(x => x.n).join(' ');
@@ -1860,7 +1861,7 @@
         });
 
         // First 100 ticks per-bot activity logs
-        const actLabelMap = { level: '⚔️ 練功衝等', material: '⛏️ 打材料做裝', scroll: '📜 刷卷軸賺錢', town: '🏘️ 村莊休整' };
+        const actLabelMap = { level: '⚔️ 練功衝等', material: '⛏️ 打材料做裝', scroll: '📜 刷卷軸賺錢', panacea: '🧪 農萬能藥', town: '🏘️ 村莊休整' };
         const flatTicks = [];
         for (const b of bots) {
           const nm = b.char.name || '';
