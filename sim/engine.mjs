@@ -3145,7 +3145,7 @@ export class WorldSimulator {
         if ((pers === 'merchant' || pers === 'gambler') && flips >= 1) {
           want = false;
         }
-        if (flips >= 3) {
+        if (flips >= 2) {
           want = false;
         }
       }
