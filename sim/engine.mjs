@@ -198,6 +198,105 @@ function needsPrefixBlessing(gd, ch, blessScrollName) {
   return false;
 }
 
+function needsEnhanceScroll(gd, ch, scrollName) {
+  const clean = cleanItemName(scrollName);
+  const pers = ch.personality || 'balanced';
+  const slots = (clean === '對武器施法的卷軸' || clean === '祝福的 對武器施法的卷軸')
+    ? ['wpn']
+    : (clean === '對盔甲施法的卷軸' || clean === '祝福的 對盔甲施法的卷軸')
+      ? ['armor', 'helm', 'cloak', 'shield', 'glove', 'boots', 'shirt']
+      : clean === '臂甲強化卷軸'
+        ? ['shield']
+        : clean === '對飾品施法的卷軸'
+          ? ['neck', 'belt', 'ring1', 'ring2']
+          : [];
+  const isBlessed = /^祝福的 /.test(clean);
+  for (const s of slots) {
+    const eq = ch.eq?.[s];
+    if (!eq) continue;
+    const def = getItemDef(gd, eq.n);
+    if (!def || def.noEnh) continue;
+    const eqClean = cleanItemName(eq.n);
+    const isAncientArm = /^古代.+臂甲$/.test(eqClean);
+    if (clean === '臂甲強化卷軸' && !isAncientArm) continue;
+    if (clean === '對盔甲施法的卷軸' && isAncientArm) continue;
+    if (eq.bl === '詛咒的') {
+      const safe = (isAncientArm || def.type === '飾品') ? 0 : (+def.safe || 0);
+      if (!isBlessed && (eq.en || 0) <= safe + 3) return true;
+      continue;
+    }
+    const tier = getGearTier(gd, eq.n);
+    if (isBlessed && tier === 'low') continue;
+    const safe = (isAncientArm || def.type === '飾品') ? 0 : (+def.safe || 0);
+    const maxTarget = isAncientArm
+      ? (pers === 'gambler' ? 9 : pers === 'conservative' ? 3 : 7)
+      : ((pers === 'gambler' && def.type === '防具')
+        ? (tier === 'low' ? safe : safe + 1)
+        : getGearMaxEnhance(gd, eq.n, pers, safe));
+    if ((eq.en || 0) < maxTarget) return true;
+  }
+  if (clean === '臂甲強化卷軸' && (ch.inv || []).some(x => /^古代.+臂甲$/.test(cleanItemName(x?.n || '')))) return true;
+  if (clean === '對武器施法的卷軸' && (ch.level || 1) >= 40) {
+    const curWpnBase = ch.eq?.wpn ? scoreItemForChar(gd, ch, { n: ch.eq.wpn.n, en: 0 }) : 0;
+    if ((ch.inv || []).some(x => {
+      if (!x || x.lock || x.bl === '詛咒的') return false;
+      const d = getItemDef(gd, x.n);
+      return d?.type === '武器' && !d?.noEnh && getGearTier(gd, x.n) !== 'low'
+        && scoreItemForChar(gd, ch, { n: cleanItemName(x.n), en: 0 }) >= curWpnBase + 6;
+    })) return true;
+  }
+  if ((clean === '對武器施法的卷軸' || clean === '對盔甲施法的卷軸') && (ch.level || 1) >= 45
+    && (pers === 'merchant' || pers === 'gambler' || pers === 'balanced')) {
+    if ((ch.inv || []).some(x => {
+      if (!x || x.lock || x.bl === '詛咒的') return false;
+      const d = getItemDef(gd, x.n);
+      return d && (d.type === '武器' || d.type === '防具') && !d.noEnh && getGearTier(gd, x.n) !== 'low' && (d.sell || 0) >= 1200;
+    })) return true;
+  }
+  return false;
+}
+
+function getScrollMasteryNeed(ch, cleanScrollName) {
+  if ((ch.level || 1) < 15) return 0;
+  const mstMap = ch.mastery || {};
+  const skills = new Set(ch.skills || []);
+  let needTotal = 0;
+  for (const m of MASTERY_DEFS) {
+    if (m.cls !== ch.cls && m.cls !== 'all') continue;
+    if (m.minLv && (ch.level || 1) < m.minLv) continue;
+    if (m.need) {
+      const reqDef = MASTERY_DEFS.find(x => x.key === m.need);
+      if (reqDef && (mstMap[m.need]?.lv || 0) < reqDef.cap) continue;
+    }
+    if (m.needSkill && !skills.has(m.needSkill)) continue;
+    const st = mstMap[m.key];
+    const mLv = st?.lv || 0;
+    if (mLv >= m.cap) continue;
+    if (m.acc?.[mLv]) {
+      for (const [mn, q] of m.acc[mLv]) {
+        if (mn === cleanScrollName) {
+          needTotal += Math.max(0, q - (st?.got?.[mn] || 0));
+        }
+      }
+    }
+  }
+  return needTotal;
+}
+
+function getScrollMaxKeep(gd, ch, scrollName) {
+  const clean = cleanItemName(scrollName);
+  const pers = ch.personality || 'balanced';
+  if (isBlessPrefixScroll(clean)) {
+    return needsPrefixBlessing(gd, ch, clean) ? (pers === 'merchant' ? 6 : 20) : 0;
+  }
+  const mastNeed = getScrollMasteryNeed(ch, clean);
+  const enhNeeded = needsEnhanceScroll(gd, ch, clean);
+  const baseKeep = enhNeeded
+    ? (pers === 'merchant' ? 6 : 20)
+    : ((clean === '對武器施法的卷軸' || clean === '對盔甲施法的卷軸') ? 2 : 0);
+  return Math.max(baseKeep, mastNeed);
+}
+
 function isNearlyFreeOrJunk(gd, itemObj) {
   const c = cleanItemName(itemObj?.n || itemObj);
   if (/^(肉|箭|銀箭|米索莉箭|瞬間移動卷軸)$/.test(c)) return true;
@@ -1342,8 +1441,8 @@ export class WorldSimulator {
 
       // Prevent Exchange oversupply for cross-class crafting; phase out cross-class 十字弓 in late game so 尤米弓 takes over
       const marketOpen = openMarketCounts.get(r.out) || 0;
-      const marketCap = (outTier === 'high' || r.out === '尤米弓') ? 6 : (r.out === '十字弓' && this.tick > 450 ? 1 : 4);
-      if (!isOwnCls && marketOpen >= marketCap) continue;
+      const marketCap = (outTier === 'high' || r.out === '尤米弓') ? 4 : (r.out === '十字弓' && this.tick > 450 ? 1 : 2);
+      if (!isOwnCls && (marketOpen >= marketCap || (this.market?.list?.length || 0) >= 420)) continue;
 
       const outSlot = getEquipSlot(this.gd, r.out);
       const isPureNpcMats = Object.keys(r.mats).every(mn => npcBuyCost(mn) > 0);
@@ -1688,7 +1787,7 @@ export class WorldSimulator {
     const enhMul = this.cfg.multipliers.enhance_mul ?? 1;
     if (!ch.inv) ch.inv = [];
 
-    // 0a. Allocate Panaceas & Scrolls: Panaceas split 60/40; Scrolls only sell excess over 20 (0 if prefix blessing done, 1 for merchants)
+    // 0a. Allocate Panaceas & Scrolls: Panaceas split 60/40; Scrolls keep dynamically by enhance/prefix/mastery need
     for (const it of ch.inv) {
       if (!it) continue;
       const clean = cleanItemName(it.n);
@@ -1698,9 +1797,7 @@ export class WorldSimulator {
       if (!isPana && !isEnh && !isBlessPre) continue;
       const cnt = Math.max(1, it.cnt || 1);
       if (isEnh || isBlessPre) {
-        const maxKeep = (isBlessPre && !needsPrefixBlessing(this.gd, ch, clean))
-          ? 0
-          : (ch.personality === 'merchant' ? 6 : 20);
+        const maxKeep = getScrollMaxKeep(this.gd, ch, clean);
         it.decidedCnt = cnt;
         it.sellCnt = Math.max(0, cnt - maxKeep);
       } else {
@@ -2095,7 +2192,8 @@ export class WorldSimulator {
     const itemKeyOf = (it) => `${cleanItemName(it.n)}#${hasEquipUpgrades(it) ? (it.en || 0) : 0}`;
     const canListKey = (it) => {
       const k = itemKeyOf(it);
-      const maxSame = (hasEquipUpgrades(it) || String(it.n).startsWith('★')) ? 2 : 1;
+      const clean = cleanItemName(it.n);
+      const maxSame = (hasEquipUpgrades(it) || String(it.n).startsWith('★') || (ch.personality === 'merchant' && isEnhanceScroll(clean))) ? 2 : 1;
       return (sellerItemCount.get(k) || 0) < maxSame;
     };
     const markListedKey = (it) => {
@@ -2126,7 +2224,7 @@ export class WorldSimulator {
         if (isEnhanceScroll(clean) || isBlessPrefixScroll(clean)) {
           const avail = it.sellCnt || 0;
           if (avail > 0 && canListKey(it)) {
-            const maxBatch = isBlessPrefixScroll(clean) ? 3 : (/祝福的/.test(clean) ? 5 : 50);
+            const maxBatch = isBlessPrefixScroll(clean) ? 3 : (/祝福的/.test(clean) ? 5 : 200);
             const batchCnt = Math.min(avail, maxBatch);
             markListedKey(it);
             this._createMarketListing(bot, i, batchCnt, rng, true);
@@ -3042,13 +3140,12 @@ export class WorldSimulator {
         if (rng() < genProb) want = true;
       }
 
-      // Flip-limit protection (equipment only, non-selfNeed arbitrage only; human listings never stamped)
+      // Flip-limit protection (all equipment tiers, non-selfNeed arbitrage only; human listings never stamped)
       if (want && !selfNeed && isGearItem && !listing.isHumanOrder) {
-        const candTierFlip = getGearTier(this.gd, clean);
         if ((pers === 'merchant' || pers === 'gambler') && flips >= 1) {
           want = false;
         }
-        if (candTierFlip === 'low' && flips >= 3) {
+        if (flips >= 3) {
           want = false;
         }
       }
@@ -3125,9 +3222,7 @@ export class WorldSimulator {
           if (!selfNeed && pers === 'merchant') {
             invIt.sellCnt = Math.min(invIt.cnt || 1, (invIt.sellCnt || 0) + addedCnt);
           } else if (isEnhanceScroll(clean) || isBlessPrefixScroll(clean)) {
-            const maxKeep = (isBlessPrefixScroll(clean) && !needsPrefixBlessing(this.gd, ch, clean))
-              ? 0
-              : (pers === 'merchant' ? 6 : 20);
+            const maxKeep = getScrollMaxKeep(this.gd, ch, clean);
             const curUsable = (invIt.cnt || 1) - (invIt.sellCnt || 0);
             if (curUsable > maxKeep) {
               invIt.sellCnt = Math.max(0, (invIt.cnt || 1) - maxKeep);
