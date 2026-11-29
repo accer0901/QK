@@ -178,6 +178,31 @@ function isAnyScroll(itemName) {
   return isEnhanceScroll(c) || isBlessPrefixScroll(c) || /卷軸/.test(c);
 }
 
+function rollEquipPrefix(eq, rng) {
+  if (!eq || eq.bl === '詛咒的') return null;
+  const roll = Math.floor(rng() * 3);
+  let key, val;
+  if (roll === 0) {
+    key = 'bl';
+    val = rng() < 0.5 ? '祝福的' : '詛咒的';
+  } else if (roll === 1) {
+    key = 'an';
+    val = ANCIENT_PREFIXES[Math.floor(rng() * ANCIENT_PREFIXES.length)];
+  } else {
+    key = 'at';
+    let tot = ELEMENT_PREFIX_WEIGHTS.reduce((s, x) => s + x[1], 0);
+    let r = rng() * tot;
+    val = ELEMENT_PREFIX_WEIGHTS[0][0];
+    for (const [k, w] of ELEMENT_PREFIX_WEIGHTS) {
+      r -= w;
+      if (r <= 0) { val = k; break; }
+    }
+  }
+  if (eq[key] === val) delete eq[key];
+  else eq[key] = val;
+  return { key, val };
+}
+
 function getPrefixCount(eq) {
   if (!eq) return 0;
   return (eq.bl ? 1 : 0) + (eq.an ? 1 : 0) + (eq.at ? 1 : 0);
@@ -2027,30 +2052,7 @@ export class WorldSimulator {
     equipBestFromInv();
 
     // 2. Enhancement, Blessed Scrolls (+1~+3 & prefix rolling), and Cursed Gear Break/Keep Rule
-    const rollPrefix = (eq) => {
-      if (!eq || eq.bl === '詛咒的') return;
-      const roll = Math.floor(rng() * 3);
-      let key, val;
-      if (roll === 0) {
-        key = 'bl';
-        val = rng() < 0.5 ? '祝福的' : '詛咒的';
-      } else if (roll === 1) {
-        key = 'an';
-        val = ANCIENT_PREFIXES[Math.floor(rng() * ANCIENT_PREFIXES.length)];
-      } else {
-        key = 'at';
-        let tot = ELEMENT_PREFIX_WEIGHTS.reduce((s, x) => s + x[1], 0);
-        let r = rng() * tot;
-        val = ELEMENT_PREFIX_WEIGHTS[0][0];
-        for (const [k, w] of ELEMENT_PREFIX_WEIGHTS) {
-          r -= w;
-          if (r <= 0) { val = k; break; }
-        }
-      }
-      if (eq[key] === val) delete eq[key];
-      else eq[key] = val;
-      return { key, val };
-    };
+    const rollPrefix = (eq) => rollEquipPrefix(eq, rng);
 
     let gearBroke = false;
     const tryEnhance = (slotKey, normalScroll) => {
@@ -2724,13 +2726,22 @@ export class WorldSimulator {
       const maxEx = isAncientArm ? 5 : ((pers === 'gambler' && isArm) ? 1 : Math.min(tierMaxEx, spec.maxExtra));
       const extra = rng() < spec.overProb ? maxEx : minEx;
       const targetEn = safe + extra;
-      if (curItemEn >= targetEn) continue;
+      const canEnh = curItemEn < targetEn;
+      const blessPrefixName = def.type === '武器' ? '賦予武器祝福卷軸' : '賦予盔甲祝福卷軸';
+      const needsSelfBless = pers === 'gambler' && needsPrefixBlessing(this.gd, ch, blessPrefixName);
+      const countBlessAvail = () => ch.inv.reduce((s, x) => {
+        if (!x || cleanItemName(x.n) !== blessPrefixName) return s;
+        return s + (needsSelfBless ? Math.max(0, (x.cnt || 1) - (x.sellCnt || 0)) : (x.cnt || 1));
+      }, 0);
+      const blessReserve = needsSelfBless ? 6 : 1;
+      const canWashSparePre = pers === 'gambler' && curItemEn <= safe + 2 && getPrefixCount(it) < 3 && countBlessAvail() >= (blessReserve + 2);
+      if (!canEnh && !canWashSparePre) continue;
 
       const normalScroll = isAncientArm ? '臂甲強化卷軸' : (def.type === '武器' ? '對武器施法的卷軸' : '對盔甲施法的卷軸');
-      const needToSafe = Math.max(0, safe - curItemEn);
+      const needToSafe = canEnh ? Math.max(0, safe - curItemEn) : 0;
       if (needToSafe > 0) {
         const bagUsableScrolls = ch.inv.reduce((s, x) => cleanItemName(x?.n) === normalScroll ? s + Math.max(0, (x.cnt || 1) - (x.sellCnt || 0)) : s, 0);
-        if (bagUsableScrolls < needToSafe) continue;
+        if (bagUsableScrolls < needToSafe && !canWashSparePre) continue;
       }
       const consumeBagScroll = () => {
         const sIdx = ch.inv.findIndex(x => cleanItemName(x.n) === normalScroll && ((x.cnt || 1) - (x.sellCnt || 0)) > 0);
@@ -2744,33 +2755,54 @@ export class WorldSimulator {
       // Step 1: bring inside safe zone straight up to +safe
       let guard = 0;
       let broken = false;
-      while ((it.en || 0) < safe && guard++ < 12) {
-        if (!consumeBagScroll()) break;
-        it.en = (it.en || 0) + 1;
-      }
+      let didWork = false;
+      if (canEnh) {
+        while ((it.en || 0) < safe && guard++ < 12) {
+          if (!consumeBagScroll()) break;
+          it.en = (it.en || 0) + 1;
+          didWork = true;
+        }
 
-      // Step 2: attempt over-safe upgrade towards targetEn (1 risky tap per tick above safe)
-      if ((it.en || 0) >= safe && (it.en || 0) < targetEn) {
-        if (consumeBagScroll()) {
-          const curSpareEn = it.en || 0;
-          const prob = calcEnhanceProb(this.gd, it.n, curSpareEn, false, enhMul);
-          if (prob) {
-            if (rng() < prob[0]) {
-              it.en = curSpareEn + 1;
-              if (it.en >= safe + 2) {
-                this._pushEvent(`【商賭衝裝】${ch.name} 將備品 ${it.n} 衝到 +${it.en} 準備上架！`);
+        // Step 2: attempt over-safe upgrade towards targetEn (1 risky tap per tick above safe)
+        if ((it.en || 0) >= safe && (it.en || 0) < targetEn) {
+          if (consumeBagScroll()) {
+            didWork = true;
+            const curSpareEn = it.en || 0;
+            const prob = calcEnhanceProb(this.gd, it.n, curSpareEn, false, enhMul);
+            if (prob) {
+              if (rng() < prob[0]) {
+                it.en = curSpareEn + 1;
+                if (it.en >= safe + 2) {
+                  this._pushEvent(`【商賭衝裝】${ch.name} 將備品 ${it.n} 衝到 +${it.en} 準備上架！`);
+                }
+              } else if (isAncientArm && curSpareEn <= 3) {
+                it.en = Math.max(0, curSpareEn - 1);
+              } else {
+                const curInvIdx = ch.inv.indexOf(it);
+                if (curInvIdx >= 0) ch.inv.splice(curInvIdx, 1);
+                broken = true;
               }
-            } else if (isAncientArm && curSpareEn <= 3) {
-              it.en = Math.max(0, curSpareEn - 1);
-            } else {
-              const curInvIdx = ch.inv.indexOf(it);
-              if (curInvIdx >= 0) ch.inv.splice(curInvIdx, 1);
-              broken = true;
             }
           }
         }
       }
-      if (!broken) processed++;
+
+      // Step 3: Gamblers with abundant prefix-blessing scrolls also wash spare gear prefixes (up to 3) before listing
+      if (!broken && pers === 'gambler' && it.bl !== '詛咒的' && (it.en || 0) <= safe + 2 && getPrefixCount(it) < 3) {
+        let washTries = 0;
+        while (washTries++ < 3 && it.bl !== '詛咒的' && getPrefixCount(it) < 3 && countBlessAvail() > blessReserve) {
+          if (rng() >= 0.60) continue;
+          const bIdx = ch.inv.findIndex(x => cleanItemName(x?.n) === blessPrefixName && (needsSelfBless ? ((x.cnt || 1) - (x.sellCnt || 0)) > 0 : (x.cnt || 1) > 0));
+          if (bIdx < 0) break;
+          removeItemFromInv(ch, bIdx, 1, !needsSelfBless);
+          didWork = true;
+          const res = rollEquipPrefix(it, rng);
+          if (res && getPrefixCount(it) === 3) {
+            this._pushEvent(`【賭徒備品三字首】${ch.name} 順手幫待售「${it.n}」洗滿了 3 個字首準備上架！`);
+          }
+        }
+      }
+      if (!broken && didWork) processed++;
     }
   }
 
