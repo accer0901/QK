@@ -2067,11 +2067,35 @@
         }
       }
 
+      function calcBotPower(ch) {
+        let p = 11 + (ch.level || 1) * 20;
+        for (const eq of Object.values(ch.eq || {})) {
+          if (!eq) continue;
+          const en = eq.en || 0;
+          p += 10 + en * en * 10;
+          if (eq.bl === '祝福的') p += 30;
+          if (eq.an) p += 50;
+          if (eq.at && GD?.equipMods?.at?.[eq.at]) p += GD.equipMods.at[eq.at][1] * 20;
+          if (Array.isArray(eq.dia)) p += eq.dia.length * 15;
+        }
+        return p;
+      }
+
       function computeAggregates(statusData, botsData) {
         const bots = botsData.bots || [];
         STATE.bots = bots;
         STATE.botsByName = new Map(bots.map(b => [b.char.name, b]));
         STATE.briefMap = new Map((statusData.botsBrief || []).map(b => [b.name, b]));
+        for (const b of bots) {
+          const nm = b.char?.name;
+          if (!nm) continue;
+          const prev = STATE.briefMap.get(nm);
+          if (!prev) {
+            STATE.briefMap.set(nm, { name: nm, power: calcBotPower(b.char) });
+          } else if (prev.power == null) {
+            prev.power = calcBotPower(b.char);
+          }
+        }
         STATE.market = statusData.market || { list: [], log: [], totalTrades: 0, totalVolume: 0 };
         STATE.events = (statusData.summary && statusData.summary.recentEvents) || statusData.events || [];
         let rawLevels = statusData.levelLogs;

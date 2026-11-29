@@ -2768,7 +2768,7 @@ export class WorldSimulator {
         if (u > 0) usableScrollMap.set(c, (usableScrollMap.get(c) || 0) + u);
       } else if (!hasEquipUpgrades(x) && !String(x.n).startsWith('★')) {
         const gdDef = getItemDef(this.gd, c);
-        if (gdDef && (gdDef.type === '武器' || gdDef.type === '防具') && !gdDef.noEnh && (gdDef.sell || 0) >= 1200) {
+        if (gdDef && (gdDef.type === '武器' || gdDef.type === '防具') && !gdDef.noEnh && getGearTier(this.gd, c) !== 'low' && (gdDef.sell || 0) >= 1200) {
           gambleSpareTargets++;
         }
       }
@@ -2890,13 +2890,15 @@ export class WorldSimulator {
     const curEqWpn = ch.eq?.wpn;
     const curWpnBaseSc = curEqWpn ? scoreItemForChar(this.gd, ch, { n: curEqWpn.n, en: 0 }) : 0;
     let hasSuperiorSpareWpn = (ch.inv || []).some(x => {
-      if (!x || x.bl === '詛咒的') return false;
-      const d = getItemDef(this.gd, cleanItemName(x.n));
-      return d?.type === '武器' && !d?.noEnh && scoreItemForChar(this.gd, ch, { n: cleanItemName(x.n), en: 0 }) >= curWpnBaseSc + 6;
+      if (!x || x.lock || x.bl === '詛咒的') return false;
+      const cn = cleanItemName(x.n);
+      if (getGearTier(this.gd, cn) === 'low') return false;
+      const d = getItemDef(this.gd, cn);
+      return d?.type === '武器' && !d?.noEnh && scoreItemForChar(this.gd, ch, { n: cn, en: 0 }) >= curWpnBaseSc + 6;
     });
     if (pers !== 'merchant' && !hasSuperiorSpareWpn && (ch.gold || 0) >= 3000000) {
       const upgTargets = {
-        elf: ['沙哈之弓', '熾炎天使弓', '幽暗十字弓', '古老的弩槍', '獵人之弓', '十字弓'],
+        elf: ['沙哈之弓', '熾炎天使弓', '幽暗十字弓', '古老的弩槍', '尤米弓', '十字弓'],
         knight: ['惡魔王雙手劍', '雷雨之劍', '瑟魯基之劍', '血色巨劍'],
         dark: ['惡魔王雙刀', '幽暗鋼爪', '幽暗雙刀', '銀光鋼爪', '銀光雙刀'],
         mage: ['鋼鐵瑪那魔杖', '瑪那魔杖', '水晶魔杖']
@@ -3048,43 +3050,13 @@ export class WorldSimulator {
         }
       }
 
-      // Check enhance scroll demand (< 6 self-use per scroll type; rich non-merchants also seek blessed scrolls; ancient armguards seek 臂甲強化卷軸)
+      // Check enhance scroll demand (< 6 self-use per scroll type; unified with needsEnhanceScroll so buy/keep agree)
       if (!want && isEnhanceScroll(clean) && ch.gold >= askPrice * 2) {
-        const wpn = ch.eq.wpn;
-        const wpnTier = wpn ? getGearTier(this.gd, wpn.n) : 'low';
-        const targetWpnEn = wpn ? getGearMaxEnhance(this.gd, wpn.n, pers) : 0;
-        const armSlots = ['armor', 'helm', 'cloak', 'shield', 'glove', 'boots', 'shirt'];
-        let anyArmNeeds = false;
-        let hasMidHighArm = false;
-        for (const s of armSlots) {
-          const ae = ch.eq[s];
-          if (!ae) continue;
-          const aDef = getItemDef(this.gd, ae.n);
-          if (!aDef || aDef.noEnh || /^古代.+臂甲$/.test(cleanItemName(ae.n))) continue;
-          const aSafe = +aDef.safe || 0;
-          const aTier = getGearTier(this.gd, ae.n);
-          if (aTier !== 'low') hasMidHighArm = true;
-          const aTarget = pers === 'gambler' ? (aTier === 'low' ? aSafe : aSafe + 1) : getGearMaxEnhance(this.gd, ae.n, pers, aSafe);
-          if ((ae.en || 0) < aTarget || ae.bl === '詛咒的') anyArmNeeds = true;
-        }
-        const accSlots = ['neck', 'belt', 'ring1', 'ring2'];
-        let anyAccNeeds = false;
-        for (const s of accSlots) {
-          const ae = ch.eq[s];
-          if (!ae) continue;
-          const aDef = getItemDef(this.gd, ae.n);
-          if (!aDef || aDef.noEnh) continue;
-          const aTarget = getGearMaxEnhance(this.gd, ae.n, pers, 0);
-          if ((ae.en || 0) < aTarget || ae.bl === '詛咒的') anyAccNeeds = true;
-        }
         const wantProb = pers === 'gambler' ? 0.45 : (ch.gold >= 10000000 ? 0.45 : 0.4);
         const curScrollHeld = getUsableScroll(clean);
-        if (/^祝福的 對(武器|盔甲)施法的卷軸$/.test(clean) && curScrollHeld < scrollBuyCap && (wpnTier !== 'low' || hasMidHighArm || hasSuperiorSpareWpn) && rng() < wantProb) { want = true; selfNeed = true; }
-        else if (rng() < wantProb) {
-          if (clean === '對武器施法的卷軸' && curScrollHeld < scrollBuyCap && ((wpn && ((wpn.en || 0) < targetWpnEn || wpn.bl === '詛咒的')) || hasSuperiorSpareWpn || pers === 'gambler')) { want = true; selfNeed = true; }
-          if (clean === '對盔甲施法的卷軸' && curScrollHeld < scrollBuyCap && (anyArmNeeds || (pers === 'gambler' && gambleSpareTargets > 0))) { want = true; selfNeed = true; }
-          if (clean === '對飾品施法的卷軸' && curScrollHeld < scrollBuyCap && anyAccNeeds) { want = true; selfNeed = true; }
-          if (clean === '臂甲強化卷軸' && curScrollHeld < scrollBuyCap && ownsAncientArmguard) { want = true; selfNeed = true; }
+        if (curScrollHeld < scrollBuyCap && rng() < wantProb && needsEnhanceScroll(this.gd, ch, clean)) {
+          want = true;
+          selfNeed = true;
         }
       }
 
@@ -3128,14 +3100,14 @@ export class WorldSimulator {
         || ((getItemDef(this.gd, clean)?.sell || 0) >= 2000 && !!extractSkillName(clean))
       ));
 
-      // Check crafting/alchemy material demand
-      if (!want && isMerchantHotArbitrage && isMaterialMarketDemand(clean) && askPrice <= ch.gold * 0.25) {
+      // Check crafting/alchemy material demand (non-merchants skip scrolls here; trials/mastery/enhance already handle scroll needs)
+      if (!want && isMerchantHotArbitrage && !(pers !== 'merchant' && isAnyScroll(clean)) && isMaterialMarketDemand(clean) && askPrice <= ch.gold * 0.25) {
         const matProb = pers === 'merchant' ? 0.55 : 0.22;
         if (rng() < matProb) want = true;
       }
 
-      // General non-NPC trade / arbitrage demand
-      if (!want && isMerchantHotArbitrage && askPrice <= ch.gold * 0.22) {
+      // General non-NPC trade / arbitrage demand (non-merchants do not blindly sweep scrolls here)
+      if (!want && isMerchantHotArbitrage && !(pers !== 'merchant' && isAnyScroll(clean)) && askPrice <= ch.gold * 0.22) {
         const genProb = pers === 'merchant' ? 0.32 : 0.08;
         if (rng() < genProb) want = true;
       }
