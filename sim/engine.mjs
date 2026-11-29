@@ -394,6 +394,14 @@ const REFINE_RECIPES = [
   { out: '高品質綠寶石', outQty: 1, gold: 50000, mats: { '品質綠寶石': 10 }, cap: 3, minLv: 35, prob: 0.35, keepSrcMin: { '品質綠寶石': 20 } }
 ];
 
+// 象牙塔「克里斯特」兌換（模擬世界限定：卷軸需求減半）
+const KRISTA_EXCHANGE_RECIPES = [
+  { out: '賦予武器祝福卷軸', gold: 1000000, mats: { '對武器施法的卷軸': 50 } },
+  { out: '賦予盔甲祝福卷軸', gold: 1000000, mats: { '對盔甲施法的卷軸': 50 } },
+  { out: '賦予飾品祝福卷軸', gold: 1000000, mats: { '對飾品施法的卷軸': 3 } },
+  { out: '解除詛咒的卷軸', gold: 1000000, mats: { '祝福的 對武器施法的卷軸': 1, '祝福的 對盔甲施法的卷軸': 1 } }
+];
+
 const CRAFT_RECIPES = [
   // Sealed / Ancient equipment (Ivory Tower)
   { out: '古老的劍', kind: '製作', cls: ['knight', 'elf', 'dark'], minLv: 30, gold: 0, mats: { '受封印 被遺忘的劍': 1, '古代的卷軸': 1 } },
@@ -644,6 +652,9 @@ export class WorldSimulator {
     recipeMap.set('四級黑魔石', { out: '四級黑魔石', gold: 31250, mats: {} });
     recipeMap.set('海賊寶箱', { out: '海賊寶箱', gold: 300000, mats: { '海賊藏寶圖碎片': 20 } });
     recipeMap.set('臂甲強化卷軸', { out: '臂甲強化卷軸', gold: 0, mats: { '對盔甲施法的卷軸': 200 } });
+    for (const kr of KRISTA_EXCHANGE_RECIPES) {
+      recipeMap.set(kr.out, kr);
+    }
     for (const t of TRIAL_QUESTS) {
       for (const rwItem of t.rw) {
         if (!recipeMap.has(rwItem)) {
@@ -1411,6 +1422,53 @@ export class WorldSimulator {
           addItemToInv(this.gd, ch, '臂甲強化卷軸', 1);
           this._pushEvent(`【阿肥提煉】${ch.name} 耗費 10 張防卷成功提煉「臂甲強化卷軸」！`);
         }
+      }
+    }
+
+    // 2c. Ivory Tower Krista exchange (象牙塔克里斯特：模擬玩家卷軸需求減半)
+    if ((ch.level || 1) >= 45 && ch.personality !== 'merchant' && (ch.gold || 0) >= 2500000) {
+      const invCountUsable = (name) => ch.inv.reduce((s, x) => cleanItemName(x?.n) === name ? s + Math.max(0, (x.cnt || 1) - (x.sellCnt || 0)) : s, 0);
+      const hasHighCursedEq = Object.values(ch.eq || {}).some(eq => {
+        if (!eq || eq.bl !== '詛咒的') return false;
+        const d = getItemDef(this.gd, eq.n);
+        const safe = d?.type === '飾品' ? 0 : (+d?.safe || 0);
+        return (eq.en || 0) >= safe + 2;
+      });
+      const consumeScrollForKrista = (name, need) => {
+        let rem = need;
+        for (let i = ch.inv.length - 1; i >= 0 && rem > 0; i--) {
+          const x = ch.inv[i];
+          if (!x || cleanItemName(x.n) !== name) continue;
+          const take = Math.min(rem, x.cnt || 1);
+          removeItemFromInv(ch, i, take, true);
+          rem -= take;
+        }
+      };
+
+      for (const kr of KRISTA_EXCHANGE_RECIPES) {
+        if ((ch.gold || 0) < kr.gold + 1500000) break;
+        if (kr.out === '解除詛咒的卷軸') {
+          if (!hasHighCursedEq || invCountAll('解除詛咒的卷軸') > 0) continue;
+        } else {
+          if (!needsPrefixBlessing(this.gd, ch, kr.out) || invCountUsable(kr.out) >= 5) continue;
+          if (kr.out === '賦予飾品祝福卷軸' && needsEnhanceScroll(this.gd, ch, '對飾品施法的卷軸')) {
+            const accAvail = invCountAll('對飾品施法的卷軸') - getScrollMasteryNeed(ch, '對飾品施法的卷軸');
+            if (accAvail < kr.mats['對飾品施法的卷軸'] + 3) continue;
+          }
+        }
+        const canAffordMats = Object.entries(kr.mats).every(([mn, need]) => {
+          const mastKeep = getScrollMasteryNeed(ch, mn);
+          return (invCountAll(mn) - mastKeep) >= need;
+        });
+        if (!canAffordMats) continue;
+
+        ch.gold -= kr.gold;
+        for (const [mn, need] of Object.entries(kr.mats)) consumeScrollForKrista(mn, need);
+        addItemToInv(this.gd, ch, kr.out, 1);
+        const outItem = ch.inv.find(x => cleanItemName(x?.n) === kr.out);
+        if (outItem) outItem.decidedCnt = Math.max(outItem.decidedCnt || 0, outItem.cnt || 1);
+        const matDesc = Object.entries(kr.mats).map(([mn, need]) => `${mn}×${need}`).join('、');
+        this._pushEvent(`【克里斯特兌換】${ch.name} 花費 ${kr.gold.toLocaleString()} 金幣與 ${matDesc}，兌換了「${kr.out}」！`);
       }
     }
 
