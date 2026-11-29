@@ -28,8 +28,11 @@ const state = {
   pushInFlight: false,
   openOrders: [],
   ordersTableAvailable: true,
-  internalMarketWrite: false
+  internalMarketWrite: false,
+  marketMutateInFlight: false,
+  marketMutateDirty: false
 };
+const uploadedMarketKeys = new Map();
 
 let modalEl = null;
 
@@ -269,74 +272,110 @@ function writeLocalMockMarketQuiet(mm) {
 
 async function onLocalMarketMutated(rawJson) {
   if (state.internalMarketWrite || !state.user || !state.ordersTableAvailable) return;
-  let mm;
-  try {
-    mm = typeof rawJson === 'string' ? JSON.parse(rawJson) : rawJson;
-  } catch {
+  if (state.marketMutateInFlight) {
+    state.marketMutateDirty = true;
     return;
   }
-  if (!mm || !Array.isArray(mm.list)) return;
+  state.marketMutateInFlight = true;
+  try {
+    do {
+      state.marketMutateDirty = false;
+      const mm = readLocalMockMarket();
+      if (!mm || !Array.isArray(mm.list)) break;
 
-  let dirtyLocal = false;
-  for (const r of mm.list) {
-    if (!r) continue;
-    if (r.status === 'open' && !r._cloudId && !r._cloudUploading) {
-      r._cloudUploading = true;
-      const cid = Date.now() * 100 + Math.floor(Math.random() * 100);
-      try {
-        const { error } = await supabase.from(ORDERS_TABLE).insert({
-          id: cid,
-          seller_user_id: state.user.id,
-          seller_name: r.seller_name || '玩家',
-          target_name: r.target_name || null,
-          item: r.item,
-          view: r.view,
-          price: Math.floor(Number(r.price) || 100),
-          auc: !!r.auc,
-          buyout: r.buyout != null ? Math.floor(Number(r.buyout)) : null,
-          bid: 0,
-          bidder_name: null,
-          status: 'open'
-        });
-        if (error) {
-          if (/does not exist|42P01|PGRST205/i.test(error.message)) {
-            state.ordersTableAvailable = false;
-            return;
+      const resolvedIds = new Map();
+      const cancelledIds = new Set();
+
+      for (const r of mm.list) {
+        if (!r) continue;
+        const mk = r.item?.mk ? String(r.item.mk) : '';
+        const localKey = mk ? ('mk:' + mk) : ('id:' + r.id);
+
+        if (r.status === 'open' && !r._cloudId) {
+          let existingCid = uploadedMarketKeys.get(localKey) || null;
+          if (!existingCid && mk) {
+            const openHit = (state.openOrders || []).find(o =>
+              o.seller_user_id === state.user.id && o.item?.mk === mk
+            );
+            if (openHit) existingCid = Number(openHit.id);
           }
-          delete r._cloudUploading;
-          console.warn('[market-sync] insert failed:', error.message);
-        } else {
-          r._cloudId = cid;
-          delete r._cloudUploading;
-          dirtyLocal = true;
-        }
-      } catch {
-        delete r._cloudUploading;
-      }
-    } else if (r.status === 'cancelled' && r._cloudId && !r._cloudCancelSent) {
-      r._cloudCancelSent = true;
-      dirtyLocal = true;
-      await supabase
-        .from(ORDERS_TABLE)
-        .update({ status: 'cancelled', updated_at: new Date().toISOString() })
-        .eq('id', r._cloudId)
-        .eq('seller_user_id', state.user.id)
-        .eq('status', 'open')
-        .then(() => {}).catch(() => {});
-    }
-  }
+          if (!existingCid && mk) {
+            try {
+              const { data: qRows } = await supabase
+                .from(ORDERS_TABLE)
+                .select('id,status')
+                .eq('seller_user_id', state.user.id)
+                .eq('status', 'open')
+                .contains('item', { mk })
+                .limit(1);
+              if (qRows && qRows.length) existingCid = Number(qRows[0].id);
+            } catch {}
+          }
+          if (existingCid) {
+            uploadedMarketKeys.set(localKey, existingCid);
+            resolvedIds.set(r.id, existingCid);
+            continue;
+          }
 
-  if (dirtyLocal) {
-    const latest = readLocalMockMarket();
-    for (const r of mm.list) {
-      const target = (latest.list || []).find(x => x.id === r.id);
-      if (target) {
-        if (r._cloudId) target._cloudId = r._cloudId;
-        if (r._cloudCancelSent) target._cloudCancelSent = r._cloudCancelSent;
+          const cid = Date.now() * 100 + Math.floor(Math.random() * 100);
+          uploadedMarketKeys.set(localKey, cid);
+          try {
+            const { error } = await supabase.from(ORDERS_TABLE).insert({
+              id: cid,
+              seller_user_id: state.user.id,
+              seller_name: r.seller_name || '玩家',
+              target_name: r.target_name || null,
+              item: r.item,
+              view: r.view,
+              price: Math.floor(Number(r.price) || 100),
+              auc: !!r.auc,
+              buyout: r.buyout != null ? Math.floor(Number(r.buyout)) : null,
+              bid: 0,
+              bidder_name: null,
+              status: 'open'
+            });
+            if (error) {
+              uploadedMarketKeys.delete(localKey);
+              if (/does not exist|42P01|PGRST205/i.test(error.message)) {
+                state.ordersTableAvailable = false;
+                return;
+              }
+              console.warn('[market-sync] insert failed:', error.message);
+            } else {
+              resolvedIds.set(r.id, cid);
+            }
+          } catch {
+            uploadedMarketKeys.delete(localKey);
+          }
+        } else if (r.status === 'cancelled' && !r._cloudCancelSent) {
+          const cid = r._cloudId || uploadedMarketKeys.get(localKey)
+            || (mk ? (state.openOrders || []).find(o => o.seller_user_id === state.user.id && o.item?.mk === mk)?.id : null);
+          if (cid) {
+            cancelledIds.add(r.id);
+            if (!r._cloudId) resolvedIds.set(r.id, Number(cid));
+            await supabase
+              .from(ORDERS_TABLE)
+              .update({ status: 'cancelled', updated_at: new Date().toISOString() })
+              .eq('id', Number(cid))
+              .eq('seller_user_id', state.user.id)
+              .eq('status', 'open')
+              .then(() => {}).catch(() => {});
+          }
+        }
       }
-    }
-    writeLocalMockMarketQuiet(latest);
-    await syncMarketFromCloud();
+
+      if (resolvedIds.size > 0 || cancelledIds.size > 0) {
+        const latest = readLocalMockMarket();
+        for (const x of (latest.list || [])) {
+          if (resolvedIds.has(x.id)) x._cloudId = resolvedIds.get(x.id);
+          if (cancelledIds.has(x.id)) x._cloudCancelSent = true;
+        }
+        writeLocalMockMarketQuiet(latest);
+        await syncMarketFromCloud();
+      }
+    } while (state.marketMutateDirty);
+  } finally {
+    state.marketMutateInFlight = false;
   }
 }
 
@@ -358,7 +397,37 @@ async function syncMarketFromCloud() {
       return { openOrders: state.openOrders, delivered: 0 };
     }
 
-    state.openOrders = openData || [];
+    let orders = openData || [];
+
+    // Clean up any legacy duplicate open rows belonging to the current user that share identical item.mk
+    if (state.user && orders.length > 1) {
+      const seenUserMks = new Set();
+      const dupCloudIds = [];
+      const cleaned = [];
+      for (const o of orders) {
+        const mk = o.item?.mk ? String(o.item.mk) : '';
+        if (o.seller_user_id === state.user.id && mk) {
+          if (seenUserMks.has(mk)) {
+            dupCloudIds.push(o.id);
+            continue;
+          }
+          seenUserMks.add(mk);
+        }
+        cleaned.push(o);
+      }
+      orders = cleaned;
+      if (dupCloudIds.length) {
+        await supabase
+          .from(ORDERS_TABLE)
+          .update({ status: 'cancelled', updated_at: new Date().toISOString() })
+          .in('id', dupCloudIds)
+          .eq('seller_user_id', state.user.id)
+          .eq('status', 'open')
+          .then(() => {}).catch(() => {});
+      }
+    }
+
+    state.openOrders = orders;
 
     let delivered = 0;
     if (state.user) {
@@ -412,8 +481,14 @@ async function syncMarketFromCloud() {
             });
           }
 
-          const localEntry = (mm.list || []).find(x => Number(x._cloudId) === Number(row.id));
-          if (localEntry) localEntry.status = row.status;
+          const rowMk = row.item?.mk ? String(row.item.mk) : '';
+          const localEntry = (mm.list || []).find(x =>
+            Number(x._cloudId) === Number(row.id) || (rowMk && x.item?.mk === rowMk)
+          );
+          if (localEntry) {
+            localEntry.status = row.status;
+            if (!localEntry._cloudId) localEntry._cloudId = Number(row.id);
+          }
           mmChanged = true;
           delivered++;
         }
@@ -455,6 +530,24 @@ async function buyCloudOrder(orderId, buyerCharName) {
 
   state.openOrders = state.openOrders.filter(o => Number(o.id) !== Number(orderId));
   return { ok: true, row: data[0] };
+}
+
+async function cancelCloudOrder(orderId) {
+  if (!state.user) return { error: '請先登入雲端帳號' };
+  const { data, error } = await supabase
+    .from(ORDERS_TABLE)
+    .update({
+      status: 'cancelled',
+      updated_at: new Date().toISOString()
+    })
+    .eq('id', Number(orderId))
+    .eq('seller_user_id', state.user.id)
+    .eq('status', 'open')
+    .select('*');
+
+  if (error) return { error: error.message };
+  state.openOrders = state.openOrders.filter(o => Number(o.id) !== Number(orderId));
+  return { ok: true, row: (data && data[0]) || null };
 }
 
 async function bidCloudOrder(orderId, bidAmt, bidderCharName) {
@@ -726,6 +819,7 @@ window.__qkCloud = {
   onLocalMarketMutated,
   syncMarketFromCloud,
   buyCloudOrder,
+  cancelCloudOrder,
   bidCloudOrder,
   triggerInstantOfflineAfk
 };

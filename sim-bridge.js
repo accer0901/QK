@@ -247,11 +247,13 @@ function buildSimulatedMarketRows() {
   // 1. Keep any player-created local mockMarket listings
   const combined = [];
   const seenCloudIds = new Set();
+  const seenMks = new Set();
   try {
     const mm = JSON.parse(localStorage.getItem('mockMarket') || '{}');
     for (const r of (mm.list || [])) {
       if (r && r.status === 'open') {
         if (r._cloudId) seenCloudIds.add(Number(r._cloudId));
+        if (r.item?.mk) seenMks.add(String(r.item.mk));
         const mine = r.seller_name === selfName;
         const rName = r.view?.n || r.item?.n || '';
         combined.push(Object.assign({}, r.view, {
@@ -280,9 +282,11 @@ function buildSimulatedMarketRows() {
   const myUserId = window.__qkCloud?.getState?.()?.user?.id || null;
   for (const o of cloudOrders) {
     const cid = Number(o.id);
-    if (seenCloudIds.has(cid)) continue;
+    const oMk = o.item?.mk ? String(o.item.mk) : '';
+    if (seenCloudIds.has(cid) || (oMk && seenMks.has(oMk))) continue;
     if (o.target_name && o.seller_name !== selfName && o.target_name !== selfName) continue;
     seenCloudIds.add(cid);
+    if (oMk) seenMks.add(oMk);
     const oName = o.view?.n || o.item?.n || '';
     const mine = (myUserId && o.seller_user_id === myUserId) || o.seller_name === selfName;
     combined.push(Object.assign({}, o.view, {
@@ -309,7 +313,8 @@ function buildSimulatedMarketRows() {
   // 2. Append all 100-bot simulation open listings
   for (const l of (simState.market?.list || [])) {
     if (!l || l.status !== 'open' || simState.boughtSimIds.has(l.id)) continue;
-    if (l.isHumanOrder && (seenCloudIds.has(Number(l.cloudOrderId)) || cloudOrders.length > 0)) continue;
+    const lMk = l.item?.mk ? String(l.item.mk) : '';
+    if (l.isHumanOrder && (seenCloudIds.has(Number(l.cloudOrderId)) || (lMk && seenMks.has(lMk)) || cloudOrders.length > 0)) continue;
     const itemName = l.item?.n || l.view?.n || '';
     const clean = itemName.replace(/^★/, '');
     const def = gd?.items?.[itemName] || gd?.items?.[clean] || {};
@@ -605,6 +610,11 @@ function installSocketHooks() {
 
     if (ev === 'buyMarket' && Number(args[0]) >= 100000000000) {
       handleBuyCloudOrder(this, args[0]);
+      return;
+    }
+
+    if (ev === 'cancelMarket' && Number(args[0]) >= 100000000000) {
+      handleCancelCloudOrder(this, args[0]);
       return;
     }
 
@@ -1239,6 +1249,58 @@ async function handleBidCloudOrder(sock, orderId, amount) {
   }
   sock.fire('toast', `已對「${order.item?.n || ''}」出價 ${bidAmt.toLocaleString()} 金幣`);
   sock.fire('market', buildSimulatedMarketRows());
+}
+
+async function handleCancelCloudOrder(sock, orderId) {
+  const db = window.__mockDB?.get?.();
+  const sel = window.__mockSel?.();
+  const ch = db && sel >= 0 ? db.chars?.[sel] : null;
+  if (!ch) return;
+  const openOrders = window.__qkCloud?.getOpenOrders?.() || [];
+  const order = openOrders.find(o => Number(o.id) === Number(orderId));
+  const res = await window.__qkCloud?.cancelCloudOrder?.(orderId);
+  if (!res || res.error) {
+    sock.fire('toast', res?.error || '下架失敗，請再試一次');
+    sock.fire('market', buildSimulatedMarketRows());
+    return;
+  }
+
+  const cancelledRow = res.row || order;
+  const orderMk = cancelledRow?.item?.mk ? String(cancelledRow.item.mk) : '';
+  if (!simState.inspectingBotAccount) {
+    try {
+      const mm = JSON.parse(localStorage.getItem('mockMarket') || 'null') || { seq: 100, list: [], mail: [], log: [] };
+      const localMatch = (mm.list || []).find(x =>
+        x && x.status === 'open' && (Number(x._cloudId) === Number(orderId) || (orderMk && x.item?.mk === orderMk))
+      );
+      const alreadyHandledSameMk = orderMk && (mm.list || []).some(x => x && x.status !== 'open' && x.item?.mk === orderMk);
+      if (localMatch) {
+        localMatch.status = 'cancelled';
+        localMatch._cloudCancelSent = true;
+        mm.mail.push({
+          id: ++mm.seq,
+          kind: 'item',
+          item: localMatch.item,
+          view: localMatch.view,
+          note: '下架退回',
+          char_name: localMatch.seller_name || ch.name
+        });
+      } else if (!alreadyHandledSameMk && cancelledRow?.item) {
+        mm.mail.push({
+          id: ++mm.seq,
+          kind: 'item',
+          item: cancelledRow.item,
+          view: cancelledRow.view || { id: cancelledRow.item.n, n: cancelledRow.item.n, cnt: cancelledRow.item.cnt || 1, en: cancelledRow.item.en || 0 },
+          note: '下架退回',
+          char_name: cancelledRow.seller_name || ch.name
+        });
+      }
+      localStorage.setItem('mockMarket', JSON.stringify(mm));
+    } catch {}
+  }
+  sock.fire('toast', '已下架，物品放到「領取」頁');
+  sock.fire('market', buildSimulatedMarketRows());
+  sock.emit('mailList');
 }
 
 if (document.readyState === 'loading') {
