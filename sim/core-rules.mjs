@@ -804,7 +804,7 @@ export function isCapableForZone(gd, ch, zone) {
   const lv = ch.level || 1;
   const ac = ch.ac ?? 10;
   if (lv < (zone.recLv || 1)) return false;
-  if (zone.acReq != null && ac > zone.acReq) return false;
+  if (zone.acReq != null && ac > zone.acReq + 16) return false;
   const mobs = (zone.mobs || []).map(n => Object.assign({ n }, gd.mons?.[n])).filter(m => m && m.hp);
   if (!mobs.length) return false;
   let avgTtk = 0;
@@ -817,7 +817,7 @@ export function isCapableForZone(gd, ch, zone) {
   avgTtk /= mobs.length;
   avgInDps /= mobs.length;
   const netDmgPerSec = Math.max(0, avgInDps - (ch.hpRegen || 12) / 5);
-  return avgTtk <= 15 && netDmgPerSec <= (ch.maxHp || 100) * 0.14 && netDmgPerSec <= 32;
+  return avgTtk <= 30 && netDmgPerSec <= (ch.maxHp || 100) * 0.14 && netDmgPerSec <= 32;
 }
 
 export function chooseHuntingTask(gd, ch, rng, personality = 'balanced', marketNeeds = null) {
