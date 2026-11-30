@@ -66,17 +66,38 @@
       </div>
 
       <div class="toolbar-group">
-        <label class="select-wrap" for="sel-pop">
-          <span class="sr-only">模擬人數</span>
-          <select id="sel-pop" aria-label="模擬玩家與怪物人數">
-            <option value="30">30 人</option>
-            <option value="104" selected>104 人</option>
-            <option value="220">220 人壓測</option>
-          </select>
-        </label>
+        <button type="button" class="btn-ctl" id="btn-pop" aria-label="自訂模擬人數與光點大小">104 人 ▾</button>
         <button type="button" class="btn-ctl" id="btn-help" aria-label="操作說明">？</button>
       </div>
     </nav>
+
+    <!-- Custom population & dot-size popover -->
+    <section class="help-sheet hidden" id="pop-sheet" role="dialog" aria-modal="false" aria-label="人數與光點設定">
+      <div class="help-head">
+        <h2>自訂人數與遠景光點</h2>
+        <button type="button" class="icon-btn" id="pop-close" aria-label="關閉人數設定">✕</button>
+      </div>
+      <div class="pop-presets" role="group" aria-label="快速人數預設">
+        <button type="button" class="btn-chip pop-preset" data-pop="30">30</button>
+        <button type="button" class="btn-chip pop-preset" data-pop="104">104</button>
+        <button type="button" class="btn-chip pop-preset" data-pop="300">300</button>
+        <button type="button" class="btn-chip pop-preset" data-pop="800">800</button>
+        <button type="button" class="btn-chip pop-preset" data-pop="1500">1500</button>
+        <button type="button" class="btn-chip pop-preset" data-pop="3000">3000</button>
+      </div>
+      <form class="pop-custom-row" id="pop-form">
+        <label for="inp-pop" class="pop-label">自訂玩家數 (1~5000)</label>
+        <div class="pop-input-group">
+          <input id="inp-pop" type="number" min="1" max="5000" step="1" value="104" inputmode="numeric">
+          <button type="submit" class="btn-ctl active">套用</button>
+        </div>
+      </form>
+      <div class="pop-slider-row">
+        <label for="rng-dot" class="pop-label">遠景光點半徑：<b id="lbl-dot">4</b> px</label>
+        <input id="rng-dot" type="range" min="1.5" max="8" step="0.5" value="4">
+      </div>
+      <p class="pop-note">縮遠進入「遠景圓點」時改用職業色分批繪製，千人同框也只花幾次繪圖呼叫；拉近時同框精靈上限 150 隻，超出自動以圓點補位保護幀率。</p>
+    </section>
 
     <!-- Lightweight help popover -->
     <section class="help-sheet hidden" id="help-sheet" role="dialog" aria-modal="false" aria-label="操作說明">

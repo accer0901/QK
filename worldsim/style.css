@@ -337,6 +337,56 @@ select {
   margin-top: 6px;
 }
 
+.pop-presets {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.pop-custom-row,
+.pop-slider-row {
+  margin-top: 10px;
+}
+
+.pop-label {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+
+.pop-input-group {
+  display: flex;
+  gap: 8px;
+}
+
+.pop-input-group input[type="number"] {
+  flex: 1;
+  min-width: 0;
+  min-block-size: var(--target-size);
+  padding: 4px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font: inherit;
+}
+
+.pop-slider-row input[type="range"] {
+  width: 100%;
+  min-block-size: var(--target-size);
+  accent-color: var(--accent);
+}
+
+.pop-note {
+  margin: 8px 0 0;
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
 @media (max-width: 600px) {
   .hud-brand h1 {
     display: none;

@@ -143,6 +143,8 @@
     paused: false,
     speed: 1,
     popCount: 104,
+    dotScreenRadius: 4,
+    simFrame: 0,
     players: [],
     mobs: [],
     projectiles: [],
@@ -496,9 +498,11 @@
   function stepSimulation(dt) {
     const scaledDt = dt * state.speed;
     state.simTime += scaledDt;
+    state.simFrame += 1;
     rebuildMobGrid();
 
     const lod = getLodTier();
+    const searchStride = state.players.length > 900 ? 4 : state.players.length > 350 ? 2 : 1;
 
     // Update players
     for (let i = 0; i < state.players.length; i++) {
@@ -527,7 +531,7 @@
       // Passive HP regen
       p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.015 * scaledDt);
 
-      if (!p.targetMob || p.targetMob.hp <= 0) {
+      if ((!p.targetMob || p.targetMob.hp <= 0) && (searchStride === 1 || (i + state.simFrame) % searchStride === 0)) {
         p.targetMob = findNearestMob(p, 540);
       }
 
@@ -814,39 +818,62 @@
     const cBottom = bounds.bottom + pad;
 
     if (lod === "far") {
-      // Ultra-fast Far LOD: zero drawImage calls for entities!
-      ctx.fillStyle = "rgba(248, 113, 113, 0.75)";
+      // Batched Far LOD: 1 draw call for mobs + 4 calls for player classes + 1 for sparks
+      const pRadius = clamp(state.dotScreenRadius / cam.zoom, 4, 34);
+      const mRadius = Math.max(3.5, pRadius * 0.72);
+
+      ctx.fillStyle = "rgba(248, 113, 113, 0.78)";
       ctx.beginPath();
       for (let i = 0; i < state.mobs.length; i++) {
         const m = state.mobs[i];
         if (m.hp <= 0 || m.x < cLeft || m.x > cRight || m.y < cTop || m.y > cBottom) continue;
-        ctx.moveTo(m.x + 11, m.y);
-        ctx.arc(m.x, m.y, 11, 0, Math.PI * 2);
+        ctx.moveTo(m.x + mRadius, m.y);
+        ctx.arc(m.x, m.y, mRadius, 0, Math.PI * 2);
       }
       ctx.fill();
 
+      const buckets = { knight: [], elf: [], mage: [], dark: [] };
+      let selPlayer = null;
       for (let i = 0; i < state.players.length; i++) {
         const p = state.players[i];
         if (p.x < cLeft || p.x > cRight || p.y < cTop || p.y > cBottom) continue;
-        const isSel = p.id === state.selectedId;
-        ctx.fillStyle = CLASS_META[p.cls].color;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, isSel ? 24 : 15, 0, Math.PI * 2);
-        ctx.fill();
-        if (isSel) {
-          ctx.strokeStyle = "#ffffff";
-          ctx.lineWidth = 6;
-          ctx.stroke();
-        }
+        if (p.id === state.selectedId) selPlayer = p;
+        buckets[p.cls].push(p);
       }
 
-      // Combat sparks
-      ctx.fillStyle = "#fde047";
-      for (let i = 0; i < state.sparks.length; i++) {
-        const s = state.sparks[i];
-        const r = 20 * (1 - s.t / s.dur);
+      for (const [cls, list] of Object.entries(buckets)) {
+        if (!list.length) continue;
+        ctx.fillStyle = CLASS_META[cls].color;
         ctx.beginPath();
-        ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
+        for (let i = 0; i < list.length; i++) {
+          const p = list[i];
+          ctx.moveTo(p.x + pRadius, p.y);
+          ctx.arc(p.x, p.y, pRadius, 0, Math.PI * 2);
+        }
+        ctx.fill();
+      }
+
+      if (selPlayer) {
+        const sr = pRadius * 1.65;
+        ctx.fillStyle = CLASS_META[selPlayer.cls].color;
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = Math.max(2.5, 2.5 / cam.zoom);
+        ctx.beginPath();
+        ctx.arc(selPlayer.x, selPlayer.y, sr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Batched combat sparks
+      if (state.sparks.length) {
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        for (let i = 0; i < state.sparks.length; i++) {
+          const s = state.sparks[i];
+          const r = pRadius * 1.45 * (1 - s.t / s.dur);
+          ctx.moveTo(s.x + r, s.y);
+          ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
+        }
         ctx.fill();
       }
     } else {
@@ -866,9 +893,22 @@
       drawables.sort((a, b) => a.y - b.y);
 
       const fpsRate = lod === "near" ? 8 : 3;
+      const MAX_SPRITES = 150;
+      let spriteCount = 0;
 
       for (let i = 0; i < drawables.length; i++) {
         const item = drawables[i];
+        const isSelectedItem = item.kind === "player" && item.ref.id === state.selectedId;
+        if (spriteCount >= MAX_SPRITES && !isSelectedItem) {
+          // Crowd fallback: draw lightweight dot when too many entities are in one zoomed-in frame
+          const e = item.ref;
+          ctx.fillStyle = item.kind === "mob" ? "rgba(248, 113, 113, 0.8)" : CLASS_META[e.cls].color;
+          ctx.beginPath();
+          ctx.arc(e.x, e.y - 12, item.kind === "mob" ? 7 : 9, 0, Math.PI * 2);
+          ctx.fill();
+          continue;
+        }
+        spriteCount++;
         if (item.kind === "mob") {
           const m = item.ref;
           const pack = mobCache.get(m.name);
@@ -1185,8 +1225,38 @@
     btnPause.classList.toggle("active", state.paused);
   });
 
-  document.getElementById("sel-pop").addEventListener("change", (e) => {
-    populateWorld(Number(e.target.value) || 104);
+  const btnPop = document.getElementById("btn-pop");
+  const popSheet = document.getElementById("pop-sheet");
+  const inpPop = document.getElementById("inp-pop");
+  const rngDot = document.getElementById("rng-dot");
+  const lblDot = document.getElementById("lbl-dot");
+
+  function applyPopCount(raw) {
+    const n = clamp(Math.round(Number(raw) || 104), 1, 5000);
+    inpPop.value = String(n);
+    btnPop.textContent = `${n} 人 ▾`;
+    populateWorld(n);
+  }
+
+  btnPop.addEventListener("click", () => {
+    helpSheet.classList.add("hidden");
+    popSheet.classList.toggle("hidden");
+  });
+  document.getElementById("pop-close").addEventListener("click", () => popSheet.classList.add("hidden"));
+  document.querySelectorAll(".pop-preset").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      applyPopCount(btn.dataset.pop);
+      popSheet.classList.add("hidden");
+    });
+  });
+  document.getElementById("pop-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    applyPopCount(inpPop.value);
+    popSheet.classList.add("hidden");
+  });
+  rngDot.addEventListener("input", () => {
+    state.dotScreenRadius = Number(rngDot.value) || 4;
+    lblDot.textContent = String(state.dotScreenRadius);
   });
 
   document.getElementById("ins-close").addEventListener("click", () => selectPlayer(null));
@@ -1209,7 +1279,10 @@
   });
 
   const helpSheet = document.getElementById("help-sheet");
-  document.getElementById("btn-help").addEventListener("click", () => helpSheet.classList.toggle("hidden"));
+  document.getElementById("btn-help").addEventListener("click", () => {
+    popSheet.classList.add("hidden");
+    helpSheet.classList.toggle("hidden");
+  });
   document.getElementById("help-close").addEventListener("click", () => helpSheet.classList.add("hidden"));
 
   // Main Animation Loop + FPS Metrics
