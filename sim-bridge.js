@@ -991,8 +991,8 @@ function buildBotReactionsForNotice(noticeObj, stablePool) {
 
   const seed = `${ts}|${cleanText.length}|${cleanText}`;
   const countBucket = fnv1a32(`${seed}#count`) % 100;
-  // 0 (35%) and 1 (35%) most frequent, 2 (20%) next, 3 (10%) rarest
-  const replyCount = countBucket < 35 ? 0 : countBucket < 70 ? 1 : countBucket < 90 ? 2 : 3;
+  // 0 (30%) and 1 (30%) most frequent, 2 (25%) next, 3 (15%) rarest
+  const replyCount = countBucket < 30 ? 0 : countBucket < 60 ? 1 : countBucket < 85 ? 2 : 3;
   if (replyCount <= 0) return [];
 
   const pool = NOTICE_REACT_TEMPLATES[kind] || NOTICE_REACT_TEMPLATES.win;
@@ -1027,12 +1027,10 @@ function buildBotReactionsForNotice(noticeObj, stablePool) {
   return out;
 }
 
-function shouldTriggerBotReaction(kind, ts, lastAtMap) {
-  const cooldown = kind === 'fail' ? 60000 : 30000;
+function isReactionOffCooldown(kind, ts, lastAtMap) {
+  const cooldown = kind === 'fail' ? 25000 : 15000;
   const prev = lastAtMap.get(kind) || 0;
-  if (ts - prev < cooldown) return false;
-  lastAtMap.set(kind, ts);
-  return true;
+  return (ts - prev) >= cooldown;
 }
 
 function computeTodayReactionsState() {
@@ -1048,8 +1046,13 @@ function computeTodayReactionsState() {
     if (!cleanText) continue;
     const kind = classifyNoticeReaction(cleanText);
     const ts = Number(nObj.ts) || 0;
-    if (!shouldTriggerBotReaction(kind, ts, lastAtMap)) continue;
-    if (pool.length) reacted.push(buildBotReactionsForNotice(nObj, pool));
+    if (!isReactionOffCooldown(kind, ts, lastAtMap)) continue;
+    const res = pool.length ? buildBotReactionsForNotice(nObj, pool) : [];
+    // Only start cooldown when at least 1 bot actually replied
+    if (res.length) {
+      lastAtMap.set(kind, ts);
+      reacted.push(res);
+    }
   }
   return { msgs: reacted.slice(-12).flat(), lastAtMap };
 }
@@ -1119,16 +1122,11 @@ function installSocketHooks() {
       const st = getJoinedBotPledgeId() ? buildJoinedBotPledgeState() : { inPledge: false, list: buildSimPledgeListItems() };
       return origFire.call(this, 'pledgeState', st);
     }
-    if (simState.botsBrief.length) {
-      if (ev === 'serverLevel') {
-        const avg = getSimServerLevel();
-        if (avg != null) payload = avg;
-      } else if (ev === 'onlineCount') {
-        payload = getSimOnlineCount();
-      } else if (ev === 'chatHistory' && Array.isArray(payload)) {
+    if (ev === 'chatHistory' && Array.isArray(payload)) {
+      const humanMsgs = payload.filter(m => m && !m._simReact && m.name !== '世界動態' && m.name !== '交易所');
+      cachedHumanChatMsgs = humanMsgs.slice(-60);
+      if (simState.botsBrief.length) {
         const simMsgs = getSimChatMessages();
-        const humanMsgs = payload.filter(m => m && !m._simReact && m.name !== '世界動態' && m.name !== '交易所');
-        cachedHumanChatMsgs = humanMsgs.slice(-60);
         const reactMsgs = buildTodayNoticeChatReactions();
         const todayTimeline = [...humanMsgs, ...reactMsgs].sort((a, b) => {
           const ta = Number(a.ts) || 0;
@@ -1136,40 +1134,57 @@ function installSocketHooks() {
           return (ta && tb) ? (ta - tb) : 0;
         });
         payload = [...simMsgs, ...todayTimeline];
-      } else if (ev === 'noticeHistory' && Array.isArray(payload)) {
+      }
+    } else if (ev === 'noticeHistory' && Array.isArray(payload)) {
+      const humanNotices = payload.filter(isTodayHumanNotice);
+      cachedHumanNoticeMsgs = humanNotices.slice(-60);
+      if (simState.botsBrief.length) {
         const simNotices = getSimNoticeMessages();
-        const humanNotices = payload.filter(isTodayHumanNotice);
-        cachedHumanNoticeMsgs = humanNotices.slice(-60);
-        // Sync live cooldown map using exact same trigger rules so live & reload match
         const { lastAtMap } = computeTodayReactionsState();
         lastLiveReactAt.clear();
         for (const [k, v] of lastAtMap) lastLiveReactAt.set(k, v);
         payload = [...simNotices, ...humanNotices];
-      } else if (ev === 'pledgeChatHistory' && Array.isArray(payload)) {
-        const simPledgeMsgs = getSimPledgeChatMessages();
-        const humanPledge = payload.filter(m => m && m.name !== '血盟動態');
-        cachedHumanPledgeMsgs = humanPledge.slice(-60);
-        payload = [...simPledgeMsgs, ...humanPledge];
-      } else if (ev === 'chat' && payload && !payload._simReact && payload.name !== '世界動態' && payload.name !== '全服通知' && payload.name !== '血盟動態') {
-        if (payload.chan === 'notice') {
-          if (isTodayHumanNotice(payload)) {
-            cachedHumanNoticeMsgs = [...cachedHumanNoticeMsgs.filter(isTodayHumanNotice), payload].slice(-60);
+      } else {
+        payload = humanNotices;
+      }
+    } else if (ev === 'pledgeChatHistory' && Array.isArray(payload)) {
+      const humanPledge = payload.filter(m => m && m.name !== '血盟動態');
+      cachedHumanPledgeMsgs = humanPledge.slice(-60);
+      if (simState.botsBrief.length) {
+        payload = [...getSimPledgeChatMessages(), ...humanPledge];
+      }
+    } else if (ev === 'chat' && payload && !payload._simReact && payload.name !== '世界動態' && payload.name !== '全服通知' && payload.name !== '血盟動態') {
+      if (payload.chan === 'notice') {
+        if (isTodayHumanNotice(payload)) {
+          cachedHumanNoticeMsgs = [...cachedHumanNoticeMsgs.filter(isTodayHumanNotice), payload].slice(-60);
+          if (simState.botsBrief.length) {
             const cleanText = stripHtmlText(payload.html || payload.text || '');
             const kind = classifyNoticeReaction(cleanText);
             const ts = Number(payload.ts) || Date.now();
-            if (shouldTriggerBotReaction(kind, ts, lastLiveReactAt)) {
+            if (isReactionOffCooldown(kind, ts, lastLiveReactAt)) {
               const reactions = buildBotReactionsForNotice(payload, getStableBotReactionPool());
-              reactions.forEach((r, idx) => {
-                setTimeout(() => origFire.call(this, 'chat', r), 1100 + idx * 1400);
-              });
+              if (reactions.length) {
+                lastLiveReactAt.set(kind, ts);
+                reactions.forEach((r, idx) => {
+                  setTimeout(() => origFire.call(this, 'chat', r), 1100 + idx * 1400);
+                });
+              }
             }
           }
-        } else if (payload.chan === 'pledge') {
-          cachedHumanPledgeMsgs = [...cachedHumanPledgeMsgs, payload].slice(-60);
-        } else if (!payload.chan || payload.chan === 'all') {
-          const withTs = payload.ts ? payload : Object.assign({}, payload, { ts: Date.now() });
-          cachedHumanChatMsgs = [...cachedHumanChatMsgs, withTs].slice(-60);
         }
+      } else if (payload.chan === 'pledge') {
+        cachedHumanPledgeMsgs = [...cachedHumanPledgeMsgs, payload].slice(-60);
+      } else if (!payload.chan || payload.chan === 'all') {
+        const withTs = payload.ts ? payload : Object.assign({}, payload, { ts: Date.now() });
+        cachedHumanChatMsgs = [...cachedHumanChatMsgs, withTs].slice(-60);
+      }
+    }
+    if (simState.botsBrief.length) {
+      if (ev === 'serverLevel') {
+        const avg = getSimServerLevel();
+        if (avg != null) payload = avg;
+      } else if (ev === 'onlineCount') {
+        payload = getSimOnlineCount();
       } else if (ev === 'partyList' && Array.isArray(payload)) {
         const botParties = buildSimPartyListItems().filter(bp => !payload.some(x => x && x.id === bp.id));
         payload = [...botParties, ...payload];
