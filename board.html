@@ -945,6 +945,7 @@
         <div class="meta-row">
           <span>目前檢視：<strong id="mTick">-</strong></span>
           <span>虛擬天數：<strong id="mDays">-</strong></span>
+          <span>Tick 速度：<strong id="mSpeed">-</strong></span>
           <span>倍率：<strong id="mMul">1x 原版</strong></span>
           <span>最後更新：<strong id="mTime">載入中…</strong></span>
         </div>
@@ -1021,7 +1022,7 @@
     </article>
 
     <details class="ticker-box" open>
-      <summary id="mulSummaryTitle">⚙️ 目前世界完整加倍數值（共 12 項設定 · 可一鍵複製貼至 GitHub Action）</summary>
+      <summary id="mulSummaryTitle">⚙️ 目前世界完整參數與加倍數值（含 Tick 速度與 12 項倍率 · 可一鍵複製貼至 GitHub Action）</summary>
       <div class="mul-grid" id="mulGrid"></div>
       <div class="mul-scroll-row" id="mulScrollRow"></div>
       <div class="mul-copy-wrap">
@@ -2291,8 +2292,8 @@
           ZONE_NAMES = {};
           for (const z of (gd.zones || [])) ZONE_NAMES[z.id] = z.name;
           if (Array.isArray(assetsArr)) ASSETS_MAP = new Map(assetsArr);
-        } else if (!STATIC_CFG) {
-          STATIC_CFG = await fetchJson('./sim/config.json').catch(() => null);
+        } else {
+          STATIC_CFG = await fetchJson('./sim/config.json').catch(() => STATIC_CFG);
         }
       }
 
@@ -2524,7 +2525,11 @@
         if (itemEntries.length) topParts.push(`指定卷軸 ${itemEntries.length}項`);
         document.getElementById('mMul').textContent = topParts.join(' · ');
 
+        const tickSpeed = Math.max(1, Number(STATE.ticksPerHour || STATIC_CFG?.ticks_per_hour || 1));
+        document.getElementById('mSpeed').textContent = `${tickSpeed} T/小時${tickSpeed > 1 ? ` (${tickSpeed}x)` : ''}`;
+
         const cards = [
+          { name: 'Tick 速度', key: 'ticks_per_hour', val: `${tickSpeed} T/小時`, sub: tickSpeed > 1 ? `每小時推 ${tickSpeed} 遊戲小時 (${tickSpeed}x)` : '1 小時 = 1 遊戲小時 (1x)' },
           { name: '整體經驗', key: 'exp_mul', val: `${expMul}x`, sub: '所有打怪／世界王經驗' },
           { name: '整體金幣', key: 'gold_mul', val: `${goldMul}x`, sub: '所有打怪／世界王金幣' },
           { name: '整體掉寶', key: 'drop_mul', val: `${dropMul}x`, sub: '一般怪物全部掉落基準' },
@@ -2629,6 +2634,7 @@
       function updateSummaryDom(statusData) {
         const s = statusData.summary || {};
         const bots = STATE.bots;
+        STATE.ticksPerHour = Math.max(1, Number(STATE.ticksPerHour || statusData.ticksPerHour || STATIC_CFG?.ticks_per_hour || 1));
         renderDailyEvent(STATE.dailyEvent || statusData.dailyEvent || s.dailyEvent || null);
         renderMultipliers(STATE.multipliers || statusData.multipliers || STATIC_CFG?.multipliers || {});
         document.getElementById('mTick').textContent = `Tick ${STATE.tick}${STATE.tick === STATE.latestTick ? ' (最新)' : ` / 最新 T${STATE.latestTick}`}`;
@@ -2777,6 +2783,7 @@
             STATE.tick = statusData.viewingTick;
             STATE.latestTick = statusData.latestTick;
             STATE.autoEnabled = !!statusData.autoEnabled;
+            STATE.ticksPerHour = Math.max(1, Number(statusData.ticksPerHour || STATIC_CFG?.ticks_per_hour || 1));
             STATE.multipliers = statusData.multipliers || STATIC_CFG?.multipliers || null;
             STATE.dailyEvent = statusData.dailyEvent || statusData.summary?.dailyEvent || null;
             STATE.pledges = statusData.pledges || statusData.summary?.pledges || [];
@@ -2790,6 +2797,7 @@
             document.querySelectorAll('.tick-ctrl, .tick-cards').forEach(el => { el.style.display = 'none'; });
             STATE.tick = snap.tick;
             STATE.latestTick = idx.latestTick || snap.tick;
+            STATE.ticksPerHour = Math.max(1, Number(STATIC_CFG?.ticks_per_hour || idx.ticksPerHour || snap.configSummary?.ticks_per_hour || 1));
             STATE.multipliers = STATIC_CFG?.multipliers || snap.configSummary?.multipliers || idx.multipliers || null;
             STATE.dailyEvent = snap.dailyEvent || idx.dailyEvent || null;
             STATE.pledges = snap.pledges || [];
