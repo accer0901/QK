@@ -843,8 +843,31 @@ function getSimNoticeMessages() {
   return msgs.reverse();
 }
 
+const PLEDGE_CHAT_ALLOWED_TAGS = new Set([
+  '十大血盟',
+  '血盟升級',
+  '血盟光環'
+]);
+
+function getSimPledgeChatMessages() {
+  const pid = getJoinedBotPledgeId();
+  if (!pid) return [];
+  const p = (simState.pledges || []).find(x => x.id === pid);
+  if (!p || !p.name) return [];
+  const marker = `「${p.name}」`;
+  const msgs = [];
+  for (const e of (simState.summary?.recentEvents || [])) {
+    if (!e || !PLEDGE_CHAT_ALLOWED_TAGS.has(extractEventTag(e.text))) continue;
+    if (!String(e.text).includes(marker)) continue;
+    msgs.push({ chan: 'pledge', time: `T${e.tick}`, user: '📢 血盟動態', name: '血盟動態', text: e.text, cls: 'sys' });
+    if (msgs.length >= 60) break;
+  }
+  return msgs.reverse();
+}
+
 let cachedHumanChatMsgs = [];
 let cachedHumanNoticeMsgs = [];
+let cachedHumanPledgeMsgs = [];
 
 function pushWorldMeta(sock) {
   if (!sock) return;
@@ -881,6 +904,7 @@ function pushWorldMeta(sock) {
 
   sock.fire('chatHistory', cachedHumanChatMsgs);
   sock.fire('noticeHistory', cachedHumanNoticeMsgs);
+  sock.fire('pledgeChatHistory', cachedHumanPledgeMsgs);
 }
 
 let origEmitRef = null;
@@ -920,9 +944,16 @@ function installSocketHooks() {
         const humanNotices = payload.filter(m => m && m.name !== '全服通知');
         cachedHumanNoticeMsgs = humanNotices.slice(-60);
         payload = [...simNotices, ...humanNotices];
-      } else if (ev === 'chat' && payload && payload.name !== '世界動態' && payload.name !== '全服通知') {
+      } else if (ev === 'pledgeChatHistory' && Array.isArray(payload)) {
+        const simPledgeMsgs = getSimPledgeChatMessages();
+        const humanPledge = payload.filter(m => m && m.name !== '血盟動態');
+        cachedHumanPledgeMsgs = humanPledge.slice(-60);
+        payload = [...simPledgeMsgs, ...humanPledge];
+      } else if (ev === 'chat' && payload && payload.name !== '世界動態' && payload.name !== '全服通知' && payload.name !== '血盟動態') {
         if (payload.chan === 'notice') {
           cachedHumanNoticeMsgs = [...cachedHumanNoticeMsgs, payload].slice(-60);
+        } else if (payload.chan === 'pledge') {
+          cachedHumanPledgeMsgs = [...cachedHumanPledgeMsgs, payload].slice(-60);
         } else if (!payload.chan || payload.chan === 'all') {
           cachedHumanChatMsgs = [...cachedHumanChatMsgs, payload].slice(-60);
         }
@@ -1053,6 +1084,13 @@ function installSocketHooks() {
       }
     }
 
+    if (ev === 'getPledgeChat' && getJoinedBotPledgeId()) {
+      setTimeout(() => {
+        this.fire('pledgeChatHistory', cachedHumanPledgeMsgs);
+      }, 15);
+      return;
+    }
+
     if (ev === 'pledgeApply' && String(args[0] || '').startsWith('pledge_')) {
       const pid = String(args[0]);
       const p = (simState.pledges || []).find(x => x.id === pid);
@@ -1060,6 +1098,7 @@ function installSocketHooks() {
         setJoinedBotPledgeId(pid);
         setTimeout(() => {
           this.fire('pledgeState', buildJoinedBotPledgeState());
+          this.fire('pledgeChatHistory', cachedHumanPledgeMsgs);
           origEmit.call(this, 'simRefreshStats');
           this.fire('toast', `已免審核加入「${p.name}」（Lv.${p.level}）`);
         }, 20);
@@ -1071,6 +1110,7 @@ function installSocketHooks() {
       setJoinedBotPledgeId(null);
       setTimeout(() => {
         this.fire('pledgeState', { inPledge: false, list: buildSimPledgeListItems() });
+        this.fire('pledgeChatHistory', cachedHumanPledgeMsgs);
         origEmit.call(this, 'simRefreshStats');
         this.fire('toast', '已退出血盟');
       }, 20);

@@ -43,6 +43,23 @@ const PLEDGE_AURA_DEFS = [
   { key: 'support', name: '援護盟友', minLv: 2, cost: 30000, duration: 12 },
   { key: 'blaze', name: '灼熱靈氣', minLv: 2, cost: 30000, duration: 12 }
 ];
+const EVENT_CATEGORY_LIMIT = 100;
+const EVENT_TAG_CATEGORY = {
+  市場風向: 'eco', 新血加入: 'eco', 世界王討伐: 'eco', 世界王逃脫: 'eco',
+  十大血盟: 'pledge', 血盟升級: 'pledge', 血盟光環: 'pledge',
+  升級: 'growth', 試煉完成: 'growth', 滿級轉生: 'growth', 週期重生: 'growth',
+  商人贊助: 'growth', 萬能藥: 'growth', 精通突破: 'growth',
+  強化成功: 'enhance', 祝武防強化: 'enhance', 古代臂甲強化: 'enhance', 衝裝爆裂: 'enhance',
+  祝武防洗字首: 'enhance', 飾品洗字首: 'enhance', 洗字首詛咒: 'enhance', 解除詛咒: 'enhance',
+  詛咒神裝保留: 'enhance', 詛咒爆裂: 'enhance', 養裝進階: 'enhance', 商賭衝裝: 'enhance',
+  賭徒備品三字首: 'enhance', 詛咒神裝誕生: 'enhance',
+  製作裝備: 'craft', 克里斯特兌換: 'craft', 阿肥提煉: 'craft', 寶石鑲嵌: 'craft',
+  潘朵拉十連: 'gacha', 海賊寶箱: 'gacha', 魔法娃娃: 'gacha', 娃娃合成: 'gacha'
+};
+function getEventCategoryKey(text) {
+  const m = /^【(.+?)】/.exec(String(text || ''));
+  return (m && EVENT_TAG_CATEGORY[m[1]]) || 'eco';
+}
 const PERSONALITY_COUNTS = {
   balanced: 26,
   conservative: 28,
@@ -587,7 +604,8 @@ export class WorldSimulator {
         const baseTaxRate = this.cfg?.multipliers?.market_tax ?? 0.1;
         this.market.totalTax = Math.round((this.market.totalVolume || 0) * baseTaxRate);
       }
-      this.events = (state.events || []).slice(0, 500);
+      this.events = Array.isArray(state.events) ? state.events.slice() : [];
+      this._trimEventsByCategory();
       this.bossState = state.bossState || { nextMidTick: Math.max(8, this.tick + 6), nextHighTick: Math.max(18, this.tick + 12), totalKills: 0 };
       this.dailyEvent = state.dailyEvent || null;
       this.recentEventIds = Array.isArray(state.recentEventIds) ? state.recentEventIds : [];
@@ -977,7 +995,7 @@ export class WorldSimulator {
         list: this.market.list,
         log: this._pruneMarketLog()
       },
-      events: (this.events || []).slice(0, 500),
+      events: (this.events || []).slice(0, 600),
       bossState: this.bossState,
       dailyEvent: this.dailyEvent,
       recentEventIds: (this.recentEventIds || []).slice(-12),
@@ -1231,9 +1249,33 @@ export class WorldSimulator {
     return results;
   }
 
+  _trimEventsByCategory() {
+    const counts = new Map();
+    const kept = [];
+    for (const ev of (this.events || [])) {
+      if (!ev || !ev.text || /^【變身】/.test(ev.text)) continue;
+      const cat = getEventCategoryKey(ev.text);
+      const cnt = counts.get(cat) || 0;
+      if (cnt >= EVENT_CATEGORY_LIMIT) continue;
+      counts.set(cat, cnt + 1);
+      kept.push(ev);
+    }
+    this.events = kept;
+  }
+
   _pushEvent(text) {
+    if (!text || /^【變身】/.test(text)) return;
     this.events.unshift({ tick: this.tick, text });
-    if (this.events.length > 500) this.events.length = 500;
+    const targetCat = getEventCategoryKey(text);
+    let cnt = 0;
+    for (let i = 0; i < this.events.length; i++) {
+      if (getEventCategoryKey(this.events[i]?.text) !== targetCat) continue;
+      cnt++;
+      if (cnt > EVENT_CATEGORY_LIMIT) {
+        this.events.splice(i, 1);
+        i--;
+      }
+    }
   }
 
   _findBotByName(name) {
@@ -1810,9 +1852,6 @@ export class WorldSimulator {
           ch.gold -= 1500;
           ch.poly = { n: bestPoly.n, until: Date.now() + 3600000, perm: false };
         }
-        if (ch.poly && (bestPoly.tier || 0) >= 5 && (bestPoly.tier || 0) > curTier) {
-          this._pushEvent(`【變身】${ch.name} 變身成為「${bestPoly.n}」（${bestPoly.ab}）！`);
-        }
       }
     }
 
@@ -2325,7 +2364,9 @@ export class WorldSimulator {
             this._pushEvent(`【祝武防強化】${ch.name} 用祝福卷軸把 ${eq.n} 衝到了 +${eq.en}！`);
           }
         } else if (curEn >= safe) {
-          this._pushEvent(`【衝裝爆裂】${ch.name} 的 +${curEn} ${eq.n} 祝福強化失敗碎裂了`);
+          if (curEn > safe + 1) {
+            this._pushEvent(`【衝裝爆裂】${ch.name} 的 +${curEn} ${eq.n} 祝福強化失敗碎裂了`);
+          }
           delete ch.eq[slotKey];
           gearBroke = true;
         }
@@ -2351,7 +2392,9 @@ export class WorldSimulator {
         eq.en = Math.max(0, curEn - 1);
       } else if (curEn >= safe) {
         // Destroyed! Replaces from inventory if spare exists (< Lv.45 else empty; Lv.45+ else Exchange)
-        this._pushEvent(`【衝裝爆裂】${ch.name} 的 +${curEn} ${eq.n} 強化失敗碎裂了`);
+        if (curEn > safe + 1) {
+          this._pushEvent(`【衝裝爆裂】${ch.name} 的 +${curEn} ${eq.n} 強化失敗碎裂了`);
+        }
         delete ch.eq[slotKey];
         gearBroke = true;
       }
@@ -4290,7 +4333,7 @@ export class WorldSimulator {
         members: p.members || []
       })),
       recentTrades: (this.market.log || []).slice(0, 20),
-      recentEvents: (this.events || []).slice(0, 500),
+      recentEvents: (this.events || []).slice(0, 600),
       recentLevelUps: this._computeRecentLevelUps(15)
     };
   }

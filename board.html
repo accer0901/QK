@@ -1096,7 +1096,7 @@
     </details>
 
     <details class="ticker-box" open>
-      <summary id="tickerSummary">世界近期快報（最多 500 則 · 每頁 10 則）</summary>
+      <summary id="tickerSummary">世界近期快報（每大類 100 則 · 每頁 10 則）</summary>
       <div id="tickerCats" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px"></div>
       <ul class="ticker-list" id="tickerList"></ul>
       <div class="pager" id="pgTicker" style="margin-top:8px" aria-label="世界近期快報分頁"></div>
@@ -1256,7 +1256,7 @@
       <div class="pager" id="pgMarket" aria-label="行情分頁"></div>
     </section>
 
-    <!-- Panel 4: World Events (6 Pages, up to 500) -->
+    <!-- Panel 4: World Events (6 Pages, 100 per category) -->
     <section role="tabpanel" id="panel-events" aria-labelledby="tab-events" hidden>
       <div id="eventSubTabs" class="tablist" role="tablist" aria-label="世界快報六大分類" style="margin-bottom:10px"></div>
       <div class="controls">
@@ -1272,7 +1272,7 @@
       </div>
       <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-events">
         <table id="tblEvents" style="--label-1:'Tick';--label-2:'類型';--label-3:'事件內容';">
-          <caption id="cap-events" class="sr-only-caption">世界快報明細（最多 500 則 · 分六大類）</caption>
+          <caption id="cap-events" class="sr-only-caption">世界快報明細（每分類 100 則 · 共六大類）</caption>
           <thead>
             <tr>
               <th scope="col" data-type="number" aria-sort="descending"><button type="button" commandfor="tblEvents" command="--sort"><span>Tick</span><span class="sort-ind" aria-hidden="true"></span></button></th>
@@ -2018,7 +2018,7 @@
       const EVENT_PAGES = [
         { key: 'eco', label: '🌍 世界生態與王', tags: ['市場風向', '新血加入', '世界王討伐', '世界王逃脫'] },
         { key: 'pledge', label: '🏰 血盟生態', tags: ['十大血盟', '血盟升級', '血盟光環'] },
-        { key: 'growth', label: '📈 成長與轉生', tags: ['升級', '試煉完成', '滿級轉生', '週期重生', '商人贊助', '萬能藥', '精通突破', '變身'] },
+        { key: 'growth', label: '📈 成長與轉生', tags: ['升級', '試煉完成', '滿級轉生', '週期重生', '商人贊助', '萬能藥', '精通突破'] },
         { key: 'enhance', label: '⚔️ 衝裝與洗字首', tags: ['強化成功', '祝武防強化', '古代臂甲強化', '衝裝爆裂', '祝武防洗字首', '飾品洗字首', '洗字首詛咒', '解除詛咒', '詛咒神裝保留', '詛咒爆裂', '養裝進階', '商賭衝裝', '賭徒備品三字首', '詛咒神裝誕生'] },
         { key: 'craft', label: '🔨 製作與兌換', tags: ['製作裝備', '克里斯特兌換', '阿肥提煉', '寶石鑲嵌'] },
         { key: 'gacha', label: '🎰 抽卡與寶箱', tags: ['潘朵拉十連', '海賊寶箱', '魔法娃娃', '娃娃合成'] }
@@ -2065,7 +2065,7 @@
             btn.addEventListener('click', () => {
               ACTIVE_EVENT_PAGE = btn.dataset.epage;
               document.getElementById('fEventKind').value = 'all';
-              PAGE.events = 1;
+              PAGE_STATE.events.page = 1;
               renderEvents();
             });
           });
@@ -2115,8 +2115,8 @@
         const sumEl = document.getElementById('tickerSummary');
         if (sumEl) {
           sumEl.textContent = total
-            ? `世界近期快報（第 ${from}~${to} 則 · 共 ${fmtNum(total)} 則 / 上限 500）`
-            : '世界近期快報（最多 500 則 · 尚無快報）';
+            ? `世界近期快報（第 ${from}~${to} 則 · 共 ${fmtNum(total)} 則 / 每大類 100 則）`
+            : '世界近期快報（每大類 100 則 · 尚無快報）';
         }
         document.getElementById('tickerList').innerHTML = slice.map((ev, idx) =>
           `<li><span class="dim" style="color:var(--muted);margin-right:4px">#${start + idx + 1}</span><strong>[T${ev.tick}]</strong> ${esc(ev.text)}</li>`
