@@ -803,20 +803,22 @@ function syncSimWorldTaxEl() {
 }
 
 const ALL_CHAT_ALLOWED_TAGS = new Set([
-  '世界王討伐',
   '試煉完成',
   '潘朵拉十連', '海賊寶箱', '魔法娃娃', '娃娃合成',
   '強化成功', '祝武防強化', '古代臂甲強化', '衝裝爆裂',
   '祝武防洗字首', '飾品洗字首', '洗字首詛咒', '解除詛咒',
   '詛咒神裝保留', '詛咒爆裂', '養裝進階', '商賭衝裝',
-  '賭徒備品三字首', '詛咒神裝誕生'
+  '賭徒備品三字首'
 ]);
 
 const NOTICE_ALLOWED_TAGS = new Set([
   '滿級轉生',
   '週期重生',
   '商人贊助',
-  '阿肥提煉'
+  '阿肥提煉',
+  '詛咒神裝誕生',
+  '世界王討伐',
+  '世界王逃脫'
 ]);
 
 function extractEventTag(text) {
@@ -872,14 +874,46 @@ function getSimChatMessages() {
   return msgs.sort((a, b) => a.ts - b.ts);
 }
 
+function formatNoticeTimestamp(ts) {
+  const d = new Date(Number(ts) || Date.now());
+  return `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
 function getSimNoticeMessages() {
-  const msgs = [];
+  const picked = [];
   for (const e of (simState.summary?.recentEvents || [])) {
     if (!e || !NOTICE_ALLOWED_TAGS.has(extractEventTag(e.text))) continue;
-    msgs.push({ chan: 'notice', time: `T${e.tick}`, user: '📢 全服通知', name: '全服通知', text: e.text, cls: 'sys' });
-    if (msgs.length >= 40) break;
+    picked.push(e);
+    if (picked.length >= 40) break;
   }
-  return msgs.reverse();
+  picked.reverse();
+  const byTick = new Map();
+  for (const e of picked) {
+    const t = Number(e.tick) || 1;
+    if (!byTick.has(t)) byTick.set(t, []);
+    byTick.get(t).push(e);
+  }
+  const msgs = [];
+  for (const [t, list] of byTick) {
+    const win = getTickWindowMs(t);
+    const count = list.length;
+    for (let i = 0; i < count; i++) {
+      const e = list[i];
+      const baseFrac = count === 1 ? 0.5 : (0.12 + (i / Math.max(1, count - 1)) * 0.74);
+      const ts = Math.round(win.start + baseFrac * win.step);
+      msgs.push({
+        chan: 'notice',
+        time: formatNoticeTimestamp(ts),
+        ts,
+        tick: t,
+        user: '📢 全服通知',
+        name: '全服通知',
+        text: e.text,
+        cls: 'sys'
+      });
+    }
+  }
+  return msgs.sort((a, b) => a.ts - b.ts);
 }
 
 const PLEDGE_CHAT_ALLOWED_TAGS = new Set([
