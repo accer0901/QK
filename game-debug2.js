@@ -18639,6 +18639,11 @@
         }
         return _0x44ab68(_0x1bce5b.getMonth() + 1) + '/' + _0x44ab68(_0x1bce5b.getDate()) + '\x20' + _0x44ab68(_0x1bce5b.getHours()) + ':' + _0x44ab68(_0x1bce5b.getMinutes());
       },
+      _0xstartOfToday = () => {
+        const _0xd = new Date();
+        _0xd.setHours(0, 0, 0, 0);
+        return _0xd.getTime();
+      },
       _0x141fed = (_0x33bb6a, _0x47903e, _0x100dbe) => {
         function _0x531337(_0x15c9d3, _0x49e014) {
           return _0x429043(_0x49e014 - 106, _0x15c9d3);
@@ -18646,6 +18651,7 @@
         const _0x18e1e5 = _0x3d671d(_0x47903e, _0x100dbe);
         return _0x18e1e5 ? {
           'chan': 'notice',
+          'ts': _0x33bb6a,
           'time': _0x1abfdf(_0x33bb6a),
           'user': "📢系統",
           'html': _0x18e1e5.replace(/^📢\s*/, '')
@@ -18658,7 +18664,12 @@
       function _0x2d00ba(_0x5b11a3, _0x6ea699) {
         return _0x56e5ca(_0x6ea699 - -1133, _0x5b11a3);
       }
-      _0xcd9ef5.length = 0, (_0xf1ec58 || []).forEach(_0x5674d2 => {
+      const _0xtodayMs = _0xstartOfToday();
+      const _0xtodayList = (_0xf1ec58 || []).filter(_0x5674d2 => _0x5674d2 && (_0x5674d2.ts || 0) >= _0xtodayMs).slice(-100);
+      if (!_0x2134e9 && _0x5994c9 && Array.isArray(_0x5994c9.noticeLog) && _0x5994c9.noticeLog.length !== _0xtodayList.length) {
+        _0x5994c9.noticeLog = _0xtodayList;
+      }
+      _0xcd9ef5.length = 0, _0xtodayList.forEach(_0x5674d2 => {
         const _0x2c625c = _0x141fed(_0x5674d2.ts, _0x5674d2.kind, _0x5674d2.d);
         function _0x51e87e(_0x11bb0e, _0x418253) {
           return _0x2172(_0x418253 - 56, _0x11bb0e);
@@ -18676,9 +18687,13 @@
       const _0x3d1977 = _0x3d671d(_0x10f688, _0x231de8);
       if (_0x3d1977 && _0x954f70) {
         try {
-          const _0x31cd44 = _0x141fed(Date.now(), _0x10f688, _0x231de8);
-          _0xcd9ef5.push(_0x31cd44), _0xcd9ef5.length > 100 && _0xcd9ef5.shift(), !_0x2134e9 && _0x5994c9 && (_0x5994c9.noticeLog = (_0x5994c9.noticeLog || []).concat([{
-            'ts': Date.now(),
+          const _0xnowTs = Date.now(), _0xtodayMs = _0xstartOfToday();
+          const _0x31cd44 = _0x141fed(_0xnowTs, _0x10f688, _0x231de8);
+          for (let _0xi = _0xcd9ef5.length - 1; _0xi >= 0; _0xi--) {
+            if ((_0xcd9ef5[_0xi]?.ts || 0) < _0xtodayMs) _0xcd9ef5.splice(_0xi, 1);
+          }
+          _0xcd9ef5.push(_0x31cd44), _0xcd9ef5.length > 100 && _0xcd9ef5.shift(), !_0x2134e9 && _0x5994c9 && (_0x5994c9.noticeLog = (_0x5994c9.noticeLog || []).filter(_0xn => _0xn && (_0xn.ts || 0) >= _0xtodayMs).concat([{
+            'ts': _0xnowTs,
             'kind': _0x10f688,
             'd': _0x231de8
           }]).slice(-100)), _0x954f70.fire("chat", _0x31cd44);

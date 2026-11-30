@@ -868,6 +868,183 @@ let cachedHumanChatMsgs = [];
 let cachedHumanNoticeMsgs = [];
 let cachedHumanPledgeMsgs = [];
 
+function startOfTodayMs() {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+function getTodayMMDD() {
+  const d = new Date();
+  return `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function stripHtmlText(s) {
+  return String(s || '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&')
+    .trim();
+}
+
+function formatHHMM(ts) {
+  const d = new Date(Number(ts) || Date.now());
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function isTodayHumanNotice(m) {
+  if (!m || m.name === '全服通知') return false;
+  if (Number.isFinite(Number(m.ts)) && Number(m.ts) > 0) {
+    return Number(m.ts) >= startOfTodayMs();
+  }
+  const t = String(m.time || '').trim();
+  return t.startsWith(getTodayMMDD());
+}
+
+function fnv1a32(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function getStableBotReactionPool() {
+  const humanName = getActiveHumanCharName();
+  return (simState.botsBrief || [])
+    .filter(b => b && b.name && b.name !== humanName)
+    .slice()
+    .sort((a, b) => String(a.account || a.name).localeCompare(String(b.account || b.name)));
+}
+
+function classifyNoticeReaction(cleanText) {
+  if (/失敗|爆裂|碎|沒有變化/.test(cleanText)) return 'fail';
+  if (/羅馬競技場|擊敗了/.test(cleanText)) return 'duel';
+  if (/紫娃|金娃|紅娃|娃娃合成/.test(cleanText)) return 'doll';
+  return 'win';
+}
+
+const NOTICE_REACT_TEMPLATES = {
+  doll: [
+    '{who} 這運氣是偷改機率吧，太歐了！',
+    'CCCC 趕快來吸一點歐氣！',
+    '哇靠 {who} 連紫娃都能合出來，羨慕哭',
+    '求借握個手，我合了好幾次都槓龜…',
+    '太神啦 {who}！今晚歐皇認證！',
+    '別人的娃娃合成永遠不會讓人失望 XD'
+  ],
+  win: [
+    '太扯了吧 {who}！恭喜發財！',
+    'CCCC 吸個歐氣，我等下也要去點裝備',
+    '{who} 大老還缺掛件嗎，可以幫忙撿水',
+    '這機率竟然過了，人品大爆發欸',
+    '羨慕死，今晚交易所又要多極品神裝了？',
+    '66666 這就是課長（還是歐皇）的實力嗎'
+  ],
+  fail: [
+    '拍拍 {who}，沒事我昨天也剛點爆兩把',
+    '這就是天堂日常，笑死 下把一定過啦',
+    '看別人點爆最療癒了（遞衛生紙）',
+    '還好裝備沒碎，卷軸再補就有！',
+    '建議先去奇岩洗個手再繼續點 XD',
+    '沒事啦，強化失敗才是正常機率（拍肩）'
+  ],
+  duel: [
+    '火藥味很重喔，趕快去買爆米花吃瓜！',
+    '{who} 也太狠了吧，奇岩門口見！',
+    '這就是實力的差距嗎 666',
+    '羅馬競技場好刺激，下場我也想去切磋'
+  ]
+};
+
+function getPersonalityFlavoredLine(bot, kind, hash, who) {
+  if (kind === 'fail' && bot?.personality === 'merchant' && (hash % 3 === 0)) {
+    return '沒關係！交易所祝武防跟卷軸我都補貨了歡迎參考';
+  }
+  if (kind === 'fail' && bot?.personality === 'gambler' && (hash % 3 === 0)) {
+    return `衝裝本來就是拚那一下！${who} 再點下去就對了！`;
+  }
+  if ((kind === 'win' || kind === 'doll') && bot?.personality === 'gambler' && (hash % 3 === 0)) {
+    return `可惡…為什麼 ${who} 都能過我卻一直爆，太羨慕了吧`;
+  }
+  if ((kind === 'win' || kind === 'doll') && bot?.personality === 'conservative' && (hash % 3 === 0)) {
+    return '還是穩定打材料比較實在…不過真的好羨慕';
+  }
+  const pool = NOTICE_REACT_TEMPLATES[kind] || NOTICE_REACT_TEMPLATES.win;
+  return pool[hash % pool.length].replace(/\{who\}/g, who);
+}
+
+function buildBotReactionsForNotice(noticeObj, stablePool) {
+  if (!noticeObj || !stablePool.length) return [];
+  const cleanText = stripHtmlText(noticeObj.html || noticeObj.text || '');
+  if (!cleanText) return [];
+
+  const kind = classifyNoticeReaction(cleanText);
+  const ts = Number(noticeObj.ts) || Date.now();
+  const timeStr = formatHHMM(ts);
+  const mWho = /^(?:恭喜\s+)?(\S+?)\s+(?:打倒|把|在羅馬競技場)/.exec(cleanText);
+  const who = (mWho && mWho[1]) || getActiveHumanCharName() || '大老';
+
+  const seed = `${ts}|${cleanText.length}|${cleanText}`;
+  const h1 = fnv1a32(`${seed}#1`);
+  const h2 = fnv1a32(`${seed}#2`);
+
+  const n = stablePool.length;
+  const idx1 = h1 % n;
+  const bot1 = stablePool[idx1];
+  const idx2 = n > 1 ? (idx1 + 1 + (h2 % (n - 1))) % n : idx1;
+  const bot2 = stablePool[idx2];
+
+  const line1 = getPersonalityFlavoredLine(bot1, kind, h1 >>> 4, who);
+  let line2 = getPersonalityFlavoredLine(bot2, kind, h2 >>> 4, who);
+  if (line2 === line1) {
+    const pool = NOTICE_REACT_TEMPLATES[kind] || NOTICE_REACT_TEMPLATES.win;
+    line2 = pool[((h2 >>> 4) + 1) % pool.length].replace(/\{who\}/g, who);
+  }
+
+  return [
+    { time: timeStr, ts: ts + 1, user: bot1.name, name: bot1.name, text: line1, _simReact: true },
+    { time: timeStr, ts: ts + 2, user: bot2.name, name: bot2.name, text: line2, _simReact: true }
+  ];
+}
+
+function shouldTriggerBotReaction(kind, ts, lastAtMap) {
+  const cooldown = kind === 'fail' ? 60000 : 30000;
+  const prev = lastAtMap.get(kind) || 0;
+  if (ts - prev < cooldown) return false;
+  lastAtMap.set(kind, ts);
+  return true;
+}
+
+function computeTodayReactionsState() {
+  const pool = getStableBotReactionPool();
+  const todayNotices = cachedHumanNoticeMsgs
+    .filter(isTodayHumanNotice)
+    .slice()
+    .sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0));
+  const lastAtMap = new Map();
+  const reacted = [];
+  for (const nObj of todayNotices) {
+    const cleanText = stripHtmlText(nObj.html || nObj.text || '');
+    if (!cleanText) continue;
+    const kind = classifyNoticeReaction(cleanText);
+    const ts = Number(nObj.ts) || 0;
+    if (!shouldTriggerBotReaction(kind, ts, lastAtMap)) continue;
+    if (pool.length) reacted.push(buildBotReactionsForNotice(nObj, pool));
+  }
+  return { msgs: reacted.slice(-12).flat(), lastAtMap };
+}
+
+function buildTodayNoticeChatReactions() {
+  return computeTodayReactionsState().msgs;
+}
+
+const lastLiveReactAt = new Map();
+
 function pushWorldMeta(sock) {
   if (!sock) return;
   if (typeof window !== 'undefined' && window.__simMultipliers) {
@@ -935,26 +1112,47 @@ function installSocketHooks() {
         payload = getSimOnlineCount();
       } else if (ev === 'chatHistory' && Array.isArray(payload)) {
         const simMsgs = getSimChatMessages();
-        const humanMsgs = payload.filter(m => m && m.name !== '世界動態' && m.name !== '交易所');
+        const humanMsgs = payload.filter(m => m && !m._simReact && m.name !== '世界動態' && m.name !== '交易所');
         cachedHumanChatMsgs = humanMsgs.slice(-60);
-        payload = [...simMsgs, ...humanMsgs];
+        const reactMsgs = buildTodayNoticeChatReactions();
+        const todayTimeline = [...humanMsgs, ...reactMsgs].sort((a, b) => {
+          const ta = Number(a.ts) || 0;
+          const tb = Number(b.ts) || 0;
+          return (ta && tb) ? (ta - tb) : 0;
+        });
+        payload = [...simMsgs, ...todayTimeline];
       } else if (ev === 'noticeHistory' && Array.isArray(payload)) {
         const simNotices = getSimNoticeMessages();
-        const humanNotices = payload.filter(m => m && m.name !== '全服通知');
+        const humanNotices = payload.filter(isTodayHumanNotice);
         cachedHumanNoticeMsgs = humanNotices.slice(-60);
+        // Sync live cooldown map using exact same trigger rules so live & reload match
+        const { lastAtMap } = computeTodayReactionsState();
+        lastLiveReactAt.clear();
+        for (const [k, v] of lastAtMap) lastLiveReactAt.set(k, v);
         payload = [...simNotices, ...humanNotices];
       } else if (ev === 'pledgeChatHistory' && Array.isArray(payload)) {
         const simPledgeMsgs = getSimPledgeChatMessages();
         const humanPledge = payload.filter(m => m && m.name !== '血盟動態');
         cachedHumanPledgeMsgs = humanPledge.slice(-60);
         payload = [...simPledgeMsgs, ...humanPledge];
-      } else if (ev === 'chat' && payload && payload.name !== '世界動態' && payload.name !== '全服通知' && payload.name !== '血盟動態') {
+      } else if (ev === 'chat' && payload && !payload._simReact && payload.name !== '世界動態' && payload.name !== '全服通知' && payload.name !== '血盟動態') {
         if (payload.chan === 'notice') {
-          cachedHumanNoticeMsgs = [...cachedHumanNoticeMsgs, payload].slice(-60);
+          if (isTodayHumanNotice(payload)) {
+            cachedHumanNoticeMsgs = [...cachedHumanNoticeMsgs.filter(isTodayHumanNotice), payload].slice(-60);
+            const cleanText = stripHtmlText(payload.html || payload.text || '');
+            const kind = classifyNoticeReaction(cleanText);
+            const ts = Number(payload.ts) || Date.now();
+            if (shouldTriggerBotReaction(kind, ts, lastLiveReactAt)) {
+              const reactions = buildBotReactionsForNotice(payload, getStableBotReactionPool());
+              if (reactions[0]) setTimeout(() => origFire.call(this, 'chat', reactions[0]), 1200);
+              if (reactions[1]) setTimeout(() => origFire.call(this, 'chat', reactions[1]), 2800);
+            }
+          }
         } else if (payload.chan === 'pledge') {
           cachedHumanPledgeMsgs = [...cachedHumanPledgeMsgs, payload].slice(-60);
         } else if (!payload.chan || payload.chan === 'all') {
-          cachedHumanChatMsgs = [...cachedHumanChatMsgs, payload].slice(-60);
+          const withTs = payload.ts ? payload : Object.assign({}, payload, { ts: Date.now() });
+          cachedHumanChatMsgs = [...cachedHumanChatMsgs, withTs].slice(-60);
         }
       } else if (ev === 'partyList' && Array.isArray(payload)) {
         const botParties = buildSimPartyListItems().filter(bp => !payload.some(x => x && x.id === bp.id));
