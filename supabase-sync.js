@@ -861,6 +861,56 @@ function ensureModal() {
   return modalEl;
 }
 
+function escapeHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
+function confirmNewAccountModal(username) {
+  return new Promise(resolve => {
+    const el = ensureModal();
+    const titleEl = el.querySelector('#qk-cloud-card h3');
+    const body = el.querySelector('#qk-cloud-body');
+    const msg = el.querySelector('#qk-cloud-msg');
+    const closeBtn = el.querySelector('#qk-cloud-close');
+    const prevTitle = titleEl ? titleEl.textContent : '☁️ Supabase 雲端存檔';
+    if (titleEl) titleEl.textContent = '✨ 新帳號建立確認';
+    msg.textContent = '';
+
+    const safeName = escapeHtml(username);
+    body.innerHTML = `
+      <p style="font-size:13px;color:#efe3c8;line-height:1.7;">
+        查無帳號 <b style="color:#ffd88a">${safeName}</b> 的登入紀錄。<br>
+        是否直接以此組帳號與密碼<b style="color:#ffd88a">註冊為新的雲端帳號</b>？<br><br>
+        <span style="color:#cbb996;font-size:12px;">
+        • 若是首次遊玩：點「確認註冊並進入」後會立即建立雲端存檔，之後換裝置也能接續遊玩。<br>
+        • 若為既有帳號：請點「取消返回檢查」，確認帳號或密碼是否輸入錯誤（密碼至少 6 碼）。
+        </span>
+      </p>
+      <div class="qk-cloud-actions">
+        <button id="qk-newreg-ok" class="qk-cloud-btn primary">確認註冊並進入</button>
+        <button id="qk-newreg-cancel" class="qk-cloud-btn">取消返回檢查</button>
+      </div>
+    `;
+
+    let settled = false;
+    const finish = (accepted) => {
+      if (settled) return;
+      settled = true;
+      el.classList.remove('open');
+      if (titleEl) titleEl.textContent = prevTitle;
+      closeBtn.onclick = () => el.classList.remove('open');
+      el.onclick = (e) => { if (e.target === el) el.classList.remove('open'); };
+      resolve(accepted);
+    };
+
+    body.querySelector('#qk-newreg-ok').onclick = () => finish(true);
+    body.querySelector('#qk-newreg-cancel').onclick = () => finish(false);
+    closeBtn.onclick = () => finish(false);
+    el.onclick = (e) => { if (e.target === el) finish(false); };
+    el.classList.add('open');
+  });
+}
+
 function renderModal() {
   const el = ensureModal();
   const body = el.querySelector('#qk-cloud-body');
@@ -1084,7 +1134,15 @@ function installHomepageAndAfkHooks() {
         : await supabase.auth.signInWithPassword({ email, password });
 
       if (!isRegister && res.error && /invalid login credentials|invalid credentials/i.test(res.error.message || '')) {
-        setMsg('☁️ 查無此帳號，自動為你註冊雲端帳號…');
+        setMsg('☁️ 查無登入紀錄，請確認是否建立新帳號…');
+        btn.disabled = false;
+        const confirmed = await confirmNewAccountModal(username);
+        if (!confirmed) {
+          setMsg('已取消註冊，請確認帳號與密碼後重試', true);
+          return;
+        }
+        btn.disabled = true;
+        setMsg('☁️ 正在註冊雲端新帳號…');
         const regRes = await supabase.auth.signUp({ email, password });
         if (regRes.error) {
           if (/already registered|already exists/i.test(regRes.error.message || '')) {
