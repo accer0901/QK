@@ -33702,58 +33702,7 @@
         '>': '&gt;',
         '\x22': '&quot;'
       })[_0x26447c]),
-      _0x55052c = 'background:#1d150d;border:1px\x20solid\x20#4a3a20;border-radius:8px;padding:10px\x2012px;margin-top:10px',
-      _0xacf189 = [...new Set(Object.values(_0x151d8e).map(_0x3e44be => _0x3e44be.type))];
-    function _0x31f8bb(_0x4a3243) {
-      function _0x1bb3ec(_0x361f9f, _0x52ab69) {
-        return _0x429043(_0x361f9f - 48, _0x52ab69);
-      }
-      function _0x167d9f(_0x5ed692, _0x221a75) {
-        return _0x429043(_0x5ed692 - 211, _0x221a75);
-      }
-      const _0x4be533 = _0x151d8e[_0x4a3243];
-      return "<div style=\"display:flex;gap:10px;padding:8px 0;border-top:1px solid #33281a\">\n      <img src=\"" + _0x234b46(_0x4be533.icon) + "\" style=\"width:32px;height:32px;flex:none\" onerror=\"this.style.visibility='hidden'\">\n      <div style=\"flex:1;min-width:0\"><div style=\"font-weight:bold;color:#f3e9d2\">" + _0x234b46(_0x4a3243) + "</div>\n      <div style=\"font-size:12px;white-space:pre-wrap;line-height:1.5;color:#cbbd9e\">" + _0x234b46(_0x567fb7(_0x4a3243)) + "</div></div></div>";
-    }
-    let _0x480c81 = null;
-    new MutationObserver(function () {
-      const _0x6eea79 = document.querySelector('#panel-scroll\x20.stat-grid.attr');
-      function _0x1d5660(_0x46b6f6, _0x181ba5) {
-        return _0x56e5ca(_0x46b6f6 - 360, _0x181ba5);
-      }
-      function _0x2785b7(_0x5e1517, _0x908711) {
-        return _0x56e5ca(_0x5e1517 - -1287, _0x908711);
-      }
-      _0x6eea79 && (_0x480c81 = _0x480c81 || function () {
-        function _0x374b41(_0x3e48ba, _0x5e80ba) {
-          return _0x2172(_0x3e48ba - 266, _0x5e80ba);
-        }
-        const _0x6c8198 = document.createElement('div');
-        _0x6c8198.id = "mock-guide", _0x6c8198.style.cssText = "margin-top:16px;color:#e8dcc0", _0x6c8198.innerHTML = "\n      <div style=\"" + _0x55052c + "\"><div style=\"font-weight:bold;color:#f5c451;font-size:15px\">📦 全部物品說明（" + Object.keys(_0x151d8e).length + " 項）</div>\n        <div style=\"display:flex;gap:6px;margin-top:8px\">\n          <input id=\"mg-q\" placeholder=\"搜尋物品名稱或說明\" style=\"flex:1;min-width:0;padding:8px;border-radius:6px;border:1px solid #6e5824;background:#efe9dc;color:#2a2018;font-size:14px\">\n          <select id=\"mg-t\" style=\"padding:6px;border-radius:6px;border:1px solid #6e5824;background:#efe9dc;color:#2a2018\"><option value=\"\">全部類型</option>" + _0xacf189.map(_0x19ff0c => '<option>' + _0x234b46(_0x19ff0c) + '</option>').join('') + "</select>\n        </div><div id=\"mg-list\" style=\"margin-top:6px\"></div></div>";
-        const _0xad11cf = _0x6c8198.querySelector('#mg-q'),
-          _0x499422 = _0x6c8198.querySelector("#mg-t"),
-          _0x37df33 = _0x6c8198.querySelector('#mg-list'),
-          _0x16fed0 = () => {
-            function _0x46e025(_0x5023dc, _0x3ff605) {
-              return _0x2a4db(_0x5023dc - 488, _0x3ff605);
-            }
-            function _0x5dee89(_0x30b10, _0x514a51) {
-              return _0x2a4db(_0x514a51 - 1217, _0x30b10);
-            }
-            const _0xe73ebd = _0xad11cf.value.trim(),
-              _0x50dca6 = _0x499422.value,
-              _0x26cabc = Object.keys(_0x151d8e).filter(_0x5be71f => (!_0x50dca6 || _0x151d8e[_0x5be71f].type === _0x50dca6) && (!_0xe73ebd || _0x5be71f.includes(_0xe73ebd) || _0x151d8e[_0x5be71f].desc.join('\x20').includes(_0xe73ebd)));
-            _0x37df33.innerHTML = _0x26cabc.slice(0, 60).map(_0x31f8bb).join('') + ("<div class=\"dim\" style=\"text-align:center;font-size:12px;padding:8px\">" + (_0x26cabc.length > 60 ? '共\x20' + _0x26cabc.length + '\x20項，只顯示前\x2060\x20項，請輸入關鍵字縮小範圍' : '共\x20' + _0x26cabc.length + '\x20項') + "</div>");
-          };
-        _0xad11cf.oninput = _0x16fed0, _0x499422.onchange = _0x16fed0, _0x16fed0();
-        function _0x2a4db(_0x15a9b1, _0x2f6520) {
-          return _0x2172(_0x15a9b1 - -786, _0x2f6520);
-        }
-        return _0x6c8198;
-      }(), _0x480c81.parentNode !== _0x6eea79.parentNode && _0x6eea79.parentNode.appendChild(_0x480c81));
-    }).observe(document.documentElement, {
-      'childList': true,
-      'subtree': true
-    });
+      _0x55052c = 'background:#1d150d;border:1px\x20solid\x20#4a3a20;border-radius:8px;padding:10px\x2012px;margin-top:10px';
     const _0x5a6d9d = {
       'atk': '攻擊',
       'heal': '治癒',
