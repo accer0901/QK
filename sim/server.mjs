@@ -132,7 +132,7 @@ function buildApiPayload(sim, lbKind = 'power') {
       gold: sim.getLeaderboard('gold')
     },
     market: sim.market,
-    levelLogs: (sim.levelLogs || []).slice(0, 1500),
+    levelLogs: sim._computeRecentLevelUps(1500),
     botsBrief: lb.map(x => {
       const ch = botByName.get(x.name);
       const home = ch?.home || 'town_talking';

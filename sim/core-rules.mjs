@@ -1459,6 +1459,23 @@ export function simulateHourHunt(gd, ch, zone, rng, cfg) {
     addItemToInv(gd, ch, dName, qty);
   }
 
+  const notableDrops = [...pendingDrops.entries()]
+    .map(([name, qty]) => {
+      const clean = String(name).replace(/^★/, '');
+      const def = gd?.items?.[clean] || gd?.items?.[name];
+      let rank = 0;
+      if (String(name).startsWith('★') || /古代|龍鱗|奧里哈魯根|祝福的/.test(clean)) rank = 5;
+      else if (/^(?:魔法書|精靈水晶|技術書|黑暗精靈水晶)\(/.test(clean)) rank = 4;
+      else if (/卷軸/.test(clean) && !/解咒|回城|傳送/.test(clean)) rank = 3;
+      else if (def && (def.type === '武器' || def.type === '防具' || def.type === '飾品')) rank = 2;
+      else if (/寶石|鑽石|結晶|氣息|龍鱗|精靈玉|米索莉|奧里哈魯根|黑魔石|樹枝|鬃毛|皮|金屬塊|鐵塊|礦石|布料|線|網|魔法寶石|蘑菇汁|寶箱/.test(clean)) rank = 1;
+      return { name: clean, raw: name, qty, rank };
+    })
+    .filter(x => x.rank >= 1)
+    .sort((a, b) => (b.rank - a.rank) || (b.qty - a.qty))
+    .slice(0, 4)
+    .map(x => `${x.raw}${x.qty > 1 ? `×${x.qty}` : ''}`);
+
   ch.kills = (ch.kills || 0) + kills;
   ch.align = Math.min(32767, (ch.align || 0) + kills);
   const netGold = Math.max(0, goldGained - potGoldCost - arrowGoldCost);
@@ -1479,6 +1496,7 @@ export function simulateHourHunt(gd, ch, zone, rng, cfg) {
     expGained,
     goldGained: netGold,
     dropsCount: drops.length,
+    notableDrops,
     levelsGained,
     levelUps,
     died

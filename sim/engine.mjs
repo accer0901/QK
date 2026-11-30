@@ -587,8 +587,7 @@ export class WorldSimulator {
         const baseTaxRate = this.cfg?.multipliers?.market_tax ?? 0.1;
         this.market.totalTax = Math.round((this.market.totalVolume || 0) * baseTaxRate);
       }
-      this.events = state.events || [];
-      this.levelLogs = state.levelLogs || [];
+      this.events = (state.events || []).slice(0, 500);
       this.bossState = state.bossState || { nextMidTick: Math.max(8, this.tick + 6), nextHighTick: Math.max(18, this.tick + 12), totalKills: 0 };
       this.dailyEvent = state.dailyEvent || null;
       this.recentEventIds = Array.isArray(state.recentEventIds) ? state.recentEventIds : [];
@@ -629,7 +628,6 @@ export class WorldSimulator {
       this.bots = [];
       this.market = { seq: 0, list: [], log: [], totalTrades: 0, totalVolume: 0, totalTax: 0 };
       this.events = [];
-      this.levelLogs = [];
       this.bossState = { nextMidTick: 8, nextHighTick: 18, totalKills: 0 };
       this.dailyEvent = null;
       this.recentEventIds = [];
@@ -923,6 +921,41 @@ export class WorldSimulator {
     return new WorldSimulator(gamedata, config, snapshot);
   }
 
+  _pruneMarketLog() {
+    if (!Array.isArray(this.market.log)) {
+      this.market.log = [];
+      return this.market.log;
+    }
+    const minTick = Math.max(1, (this.tick || 1) - 49);
+    if (this.market.log.length && ((this.market.log[this.market.log.length - 1]?.tick || 0) < minTick)) {
+      this.market.log = this.market.log.filter(e => e && (e.tick || 0) >= minTick);
+    }
+    return this.market.log;
+  }
+
+  _computeRecentLevelUps(limit = 1500) {
+    const out = [];
+    for (const b of this.bots) {
+      const ch = b.char;
+      for (const lu of (ch.levelLogs || [])) {
+        out.push({
+          t: lu.t || 0,
+          name: ch.name,
+          cls: ch.cls,
+          from: lu.from || 1,
+          to: lu.to || 1,
+          z: lu.z || '',
+          zn: lu.zn || '',
+          m: lu.m || '',
+          mlv: lu.mlv || 0,
+          mode: lu.mode || 'level'
+        });
+      }
+    }
+    out.sort((a, b) => (b.t - a.t) || (b.to - a.to));
+    return limit > 0 ? out.slice(0, limit) : out;
+  }
+
   toSnapshot() {
     return {
       version: 1,
@@ -942,10 +975,9 @@ export class WorldSimulator {
         totalVolume: this.market.totalVolume || 0,
         totalTax: this.market.totalTax || 0,
         list: this.market.list,
-        log: (this.market.log || []).slice(0, 150)
+        log: this._pruneMarketLog()
       },
-      events: (this.events || []).slice(0, 80),
-      levelLogs: (this.levelLogs || []).slice(0, 1500),
+      events: (this.events || []).slice(0, 500),
       bossState: this.bossState,
       dailyEvent: this.dailyEvent,
       recentEventIds: (this.recentEventIds || []).slice(-12),
@@ -994,9 +1026,8 @@ export class WorldSimulator {
     const addTraceNote = (botName, note) => {
       if (!tickTraceMap || !note) return;
       const rec = tickTraceMap.get(botName);
-      if (rec && rec.notes.length < 4) rec.notes.push(note);
+      if (rec && rec.notes.length < 10 && !rec.notes.includes(note)) rec.notes.push(note);
     };
-    const prevEventLen = this.events.length;
 
     const marketNeeds = { scrollSupply: 0, mithrilSupply: 0, metalSupply: 0 };
     for (const l of this.market.list) {
@@ -1040,19 +1071,6 @@ export class WorldSimulator {
               from: lu.from,
               to: lu.to,
               z: lu.zoneId,
-              zn: lu.zoneName,
-              m: lu.mob,
-              mlv: lu.mobLv,
-              mode: ch.huntMode || 'level'
-            });
-            this.levelLogs.unshift({
-              t: this.tick,
-              name: ch.name,
-              cls: ch.cls,
-              from: lu.from,
-              to: lu.to,
-              z: lu.zoneId,
-              zn: lu.zoneName,
               m: lu.mob,
               mlv: lu.mobLv,
               mode: ch.huntMode || 'level'
@@ -1061,31 +1079,32 @@ export class WorldSimulator {
               this._pushEvent(`【升級】${ch.name} 升到了 Lv.${lu.to}！（於 ${lu.zoneName} 擊殺 ${lu.mob}）`);
             }
           }
-          if (this.levelLogs.length > 1500) this.levelLogs.length = 1500;
         }
       }
 
       if (tickTraceMap) {
-        const homeObj = (this.gd.zones || []).find(z => z.id === ch.home);
         const notes = [];
         if (huntRes && huntRes.levelsGained > 0) notes.push(`升+${huntRes.levelsGained}級(Lv.${ch.level})`);
         if (huntRes && huntRes.died) notes.push('死亡撤退');
+        const dr = huntRes && Array.isArray(huntRes.notableDrops) && huntRes.notableDrops.length
+          ? huntRes.notableDrops.join('、')
+          : '';
         tickTraceMap.set(ch.name, {
           t: this.tick,
           z: ch.zone,
-          zn: stayInTown ? (homeObj?.name || ch.home) : zone.name,
           act: stayInTown ? 'town' : mode,
           lv: ch.level,
           k: huntRes ? huntRes.kills : 0,
           exp: huntRes ? huntRes.expGained : 0,
           g: huntRes ? huntRes.goldGained : 0,
           drops: huntRes ? huntRes.dropsCount : 0,
+          dr,
           notes
         });
       }
 
       // Inventory management: auto-panacea, learn books, auto-equip, enhance, list on market (Lv.45+), sell junk
-      this._manageBotInventoryAndGear(bot, rng);
+      this._manageBotInventoryAndGear(bot, rng, addTraceNote);
     }
 
     // 2b. Disband dispersed bot parties & open 2/3 auto-join parties per 3 bots on same hunting map
@@ -1160,14 +1179,14 @@ export class WorldSimulator {
       this._runPeriodicRebirth(rng, addTraceNote, graduatedThisTick);
     }
 
-    // Flush rolling last-100-tick activity records onto each bot (e.g. T101~T200 when at T200)
+    // Flush rolling last-100-tick activity records onto each bot (omitting zn to avoid duplicate map names)
     if (tickTraceMap) {
       for (const tr of tickTrades) {
         addTraceNote(tr.buyer, `買入${tr.item}`);
         addTraceNote(tr.seller, `賣出${tr.item}`);
       }
-      const addedEvs = this.events.slice(0, Math.max(0, this.events.length - prevEventLen));
-      for (const ev of addedEvs) {
+      for (const ev of (this.events || [])) {
+        if ((ev.tick || 0) < this.tick) break;
         if (ev.tick !== this.tick) continue;
         const m = /^【([^】]+)】(\S+)/.exec(ev.text || '');
         if (m && m[1] !== '升級') addTraceNote(m[2], m[1]);
@@ -1177,24 +1196,26 @@ export class WorldSimulator {
         const rec = tickTraceMap.get(ch.name);
         if (!rec) continue;
         if (!Array.isArray(ch.tickLogs)) ch.tickLogs = [];
-        ch.tickLogs.push({
+        const entry = {
           t: rec.t,
           z: rec.z,
-          zn: rec.zn,
           act: rec.act,
           lv: ch.level,
           k: rec.k,
           exp: rec.exp,
           g: rec.g,
-          drops: rec.drops,
-          d: rec.notes.join('、')
-        });
+          drops: rec.drops
+        };
+        if (rec.dr) entry.dr = rec.dr;
+        if (rec.notes.length) entry.d = rec.notes.join('、');
+        ch.tickLogs.push(entry);
         while (ch.tickLogs.length > 100) {
           ch.tickLogs.shift();
         }
       }
     }
 
+    this._pruneMarketLog();
     this.updatedAt = new Date().toISOString();
     return {
       tick: this.tick,
@@ -1212,7 +1233,7 @@ export class WorldSimulator {
 
   _pushEvent(text) {
     this.events.unshift({ tick: this.tick, text });
-    if (this.events.length > 80) this.events.length = 80;
+    if (this.events.length > 500) this.events.length = 500;
   }
 
   _findBotByName(name) {
@@ -1311,8 +1332,6 @@ export class WorldSimulator {
     }
     this.market.log.unshift({
       tick: this.tick,
-      ts: Date.now(),
-      k: 'trade',
       n: listing.item.n,
       en: listing.item.en || 0,
       c: listing.item.cnt || 1,
@@ -1321,7 +1340,7 @@ export class WorldSimulator {
       seller: listing.sellerName,
       buyer: buyerName
     });
-    if (this.market.log.length > 150) this.market.log.length = 150;
+    this._pruneMarketLog();
     if (listing.isHumanOrder && listing.cloudOrderId) {
       this.resolvedHumanOrders.push({
         cloudOrderId: listing.cloudOrderId,
@@ -2035,7 +2054,7 @@ export class WorldSimulator {
     }
   }
 
-  _manageBotInventoryAndGear(bot, rng) {
+  _manageBotInventoryAndGear(bot, rng, addTraceNote = null) {
     const ch = bot.char;
     const enhMul = this.cfg.multipliers.enhance_mul ?? 1;
     if (!ch.inv) ch.inv = [];
@@ -2174,6 +2193,7 @@ export class WorldSimulator {
             addItemToInv(this.gd, ch, curEq.n, 1, extractItemExtras(curEq));
           }
           ch.eq[targetSlot] = equipped;
+          if (addTraceNote) addTraceNote(ch.name, `換裝${equipped.en > 0 ? `+${equipped.en}` : ''}${equipped.n}`);
         }
       }
     };
@@ -2189,6 +2209,7 @@ export class WorldSimulator {
           if (!ch.skills.includes(skDef.id)) {
             ch.skills.push(skDef.id);
             removeItemFromInv(ch, i, 1);
+            if (addTraceNote) addTraceNote(ch.name, `學會${skDef.n}`);
           }
         }
       }
@@ -2692,6 +2713,9 @@ export class WorldSimulator {
         if (isGear) removeItemFromInv(ch, i, 1);
         else ch.inv.splice(i, 1);
       }
+    }
+    if (listedNow > 0 && addTraceNote) {
+      addTraceNote(ch.name, `上架${listedNow}筆`);
     }
 
     // Bag spare equipment overflow cleanup: protect up to 6 gamble targets (sell>=1200) & trim cheap/excess +0 spare gear > 16
@@ -4265,9 +4289,9 @@ export class WorldSimulator {
         leader: p.leader,
         members: p.members || []
       })),
-      recentTrades: (this.market.log || []).slice(0, 12),
-      recentEvents: (this.events || []).slice(0, 12),
-      recentLevelUps: (this.levelLogs || []).slice(0, 15)
+      recentTrades: (this.market.log || []).slice(0, 20),
+      recentEvents: (this.events || []).slice(0, 500),
+      recentLevelUps: this._computeRecentLevelUps(15)
     };
   }
 }

@@ -800,22 +800,51 @@ function syncSimWorldTaxEl() {
   }
 }
 
+const ALL_CHAT_ALLOWED_TAGS = new Set([
+  '世界王討伐',
+  '試煉完成',
+  '精通突破',
+  '潘朵拉十連', '海賊寶箱', '魔法娃娃', '娃娃合成',
+  '強化成功', '祝武防強化', '古代臂甲強化', '衝裝爆裂',
+  '祝武防洗字首', '飾品洗字首', '洗字首詛咒', '解除詛咒',
+  '詛咒神裝保留', '詛咒爆裂', '養裝進階', '商賭衝裝',
+  '賭徒備品三字首', '詛咒神裝誕生'
+]);
+
+const NOTICE_ALLOWED_TAGS = new Set([
+  '滿級轉生',
+  '週期重生',
+  '商人贊助',
+  '阿肥提煉'
+]);
+
+function extractEventTag(text) {
+  const m = /^【(.+?)】/.exec(String(text || ''));
+  return m ? m[1] : '';
+}
+
 function getSimChatMessages() {
   const msgs = [];
-  for (const e of (simState.summary?.recentEvents || []).slice(0, 12).reverse()) {
+  for (const e of (simState.summary?.recentEvents || [])) {
+    if (!e || !ALL_CHAT_ALLOWED_TAGS.has(extractEventTag(e.text))) continue;
     msgs.push({ time: `T${e.tick}`, user: '📢 世界動態', name: '世界動態', text: e.text, cls: 'sys' });
+    if (msgs.length >= 40) break;
   }
-  for (const t of (simState.summary?.recentTrades || []).slice(0, 8).reverse()) {
-    msgs.push({
-      time: `T${t.tick}`,
-      user: '📢 交易所',
-      name: '交易所',
-      text: `${t.seller} 售出 ${t.n}${t.en ? ` +${t.en}` : ''} 給 ${t.buyer}（${Number(t.p).toLocaleString()} 金幣）`,
-      cls: 'sys'
-    });
-  }
-  return msgs;
+  return msgs.reverse();
 }
+
+function getSimNoticeMessages() {
+  const msgs = [];
+  for (const e of (simState.summary?.recentEvents || [])) {
+    if (!e || !NOTICE_ALLOWED_TAGS.has(extractEventTag(e.text))) continue;
+    msgs.push({ chan: 'notice', time: `T${e.tick}`, user: '📢 全服通知', name: '全服通知', text: e.text, cls: 'sys' });
+    if (msgs.length >= 40) break;
+  }
+  return msgs.reverse();
+}
+
+let cachedHumanChatMsgs = [];
+let cachedHumanNoticeMsgs = [];
 
 function pushWorldMeta(sock) {
   if (!sock) return;
@@ -850,10 +879,8 @@ function pushWorldMeta(sock) {
     }
   }
 
-  const msgs = getSimChatMessages();
-  if (msgs.length) {
-    sock.fire('chatHistory', msgs);
-  }
+  sock.fire('chatHistory', cachedHumanChatMsgs);
+  sock.fire('noticeHistory', cachedHumanNoticeMsgs);
 }
 
 let origEmitRef = null;
@@ -886,7 +913,19 @@ function installSocketHooks() {
       } else if (ev === 'chatHistory' && Array.isArray(payload)) {
         const simMsgs = getSimChatMessages();
         const humanMsgs = payload.filter(m => m && m.name !== '世界動態' && m.name !== '交易所');
+        cachedHumanChatMsgs = humanMsgs.slice(-60);
         payload = [...simMsgs, ...humanMsgs];
+      } else if (ev === 'noticeHistory' && Array.isArray(payload)) {
+        const simNotices = getSimNoticeMessages();
+        const humanNotices = payload.filter(m => m && m.name !== '全服通知');
+        cachedHumanNoticeMsgs = humanNotices.slice(-60);
+        payload = [...simNotices, ...humanNotices];
+      } else if (ev === 'chat' && payload && payload.name !== '世界動態' && payload.name !== '全服通知') {
+        if (payload.chan === 'notice') {
+          cachedHumanNoticeMsgs = [...cachedHumanNoticeMsgs, payload].slice(-60);
+        } else if (!payload.chan || payload.chan === 'all') {
+          cachedHumanChatMsgs = [...cachedHumanChatMsgs, payload].slice(-60);
+        }
       } else if (ev === 'partyList' && Array.isArray(payload)) {
         const botParties = buildSimPartyListItems().filter(bp => !payload.some(x => x && x.id === bp.id));
         payload = [...botParties, ...payload];

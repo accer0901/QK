@@ -1096,7 +1096,8 @@
     </details>
 
     <details class="ticker-box" open>
-      <summary>世界近期快報（最近 10 則）</summary>
+      <summary>世界近期快報（最多 500 則 · 最新 10 則）</summary>
+      <div id="tickerCats" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px"></div>
       <ul class="ticker-list" id="tickerList"></ul>
     </details>
 
@@ -1104,8 +1105,8 @@
       <button type="button" role="tab" id="tab-shops" aria-selected="true">交易所貨架 (<span id="cShops">0</span>)</button>
       <button type="button" role="tab" id="tab-npcs" aria-selected="false">模擬玩家總覽 (<span id="cNpcs">104</span>)</button>
       <button type="button" role="tab" id="tab-market" aria-selected="false">全服行情基準 (<span id="cMarket">0</span>)</button>
-      <button type="button" role="tab" id="tab-events" aria-selected="false">世界事件紀錄 (<span id="cEvents">0</span>)</button>
-      <button type="button" role="tab" id="tab-trades" aria-selected="false">玩家交易紀錄 (<span id="cTrades">0</span>)</button>
+      <button type="button" role="tab" id="tab-events" aria-selected="false">世界快報 (<span id="cEvents">0</span>)</button>
+      <button type="button" role="tab" id="tab-trades" aria-selected="false">近50 Tick 交易紀錄 (<span id="cTrades">0</span>)</button>
       <button type="button" role="tab" id="tab-levels" aria-selected="false">升級打怪紀錄 (<span id="cLevels">0</span>)</button>
       <button type="button" role="tab" id="tab-ticklogs" aria-selected="false">近100 Tick 行動紀錄 (<span id="cTickLogs">0</span>)</button>
     </div>
@@ -1254,18 +1255,13 @@
       <div class="pager" id="pgMarket" aria-label="行情分頁"></div>
     </section>
 
-    <!-- Panel 4: World Events -->
+    <!-- Panel 4: World Events (6 Pages, up to 500) -->
     <section role="tabpanel" id="panel-events" aria-labelledby="tab-events" hidden>
+      <div id="eventSubTabs" class="tablist" role="tablist" aria-label="世界快報六大分類" style="margin-bottom:10px"></div>
       <div class="controls">
-        <input type="search" id="qEvents" placeholder="搜尋玩家名稱或事件內容…" aria-label="搜尋世界事件">
-        <select id="fEventKind" aria-label="篩選事件類型">
-          <option value="all">全部事件類型</option>
-          <option value="市場風向">市場風向</option>
-          <option value="升級">升級</option>
-          <option value="強化成功">強化成功</option>
-          <option value="衝裝爆裂">衝裝爆裂</option>
-          <option value="萬能藥">服用萬能藥</option>
-          <option value="娃娃">魔法娃娃</option>
+        <input type="search" id="qEvents" placeholder="搜尋玩家名稱或事件內容…" aria-label="搜尋世界快報">
+        <select id="fEventKind" aria-label="篩選細項標籤">
+          <option value="all">本頁全部標籤</option>
         </select>
         <select id="sEvents" aria-label="事件排序">
           <option value="0:descending">排序：Tick (新→舊)</option>
@@ -1275,7 +1271,7 @@
       </div>
       <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-events">
         <table id="tblEvents" style="--label-1:'Tick';--label-2:'類型';--label-3:'事件內容';">
-          <caption id="cap-events" class="sr-only-caption">世界事件紀錄明細</caption>
+          <caption id="cap-events" class="sr-only-caption">世界快報明細（最多 500 則 · 分六大類）</caption>
           <thead>
             <tr>
               <th scope="col" data-type="number" aria-sort="descending"><button type="button" commandfor="tblEvents" command="--sort"><span>Tick</span><span class="sort-ind" aria-hidden="true"></span></button></th>
@@ -1804,21 +1800,23 @@
           `<tr><td><span class="item-cell">${iconImg(s.n)}<span>${esc(s.disp)}</span></span></td><td data-align="end">×${fmtNum(s.cnt)}</td><td data-align="end">${fmtNum(s.price)} 金</td></tr>`
         ).join('') || '<tr><td colspan="3" style="color:var(--muted)">目前沒有掛單</td></tr>';
 
-        const myTrades = STATE.trades.filter(t => t.seller === ch.name || t.buyer === ch.name).slice(0, 30).map(t => {
+        const allMyTrades = STATE.trades.filter(t => t.seller === ch.name || t.buyer === ch.name);
+        const myTrades = allMyTrades.slice(0, 120).map(t => {
           const role = t.seller === ch.name ? '<span class="badge win">賣出</span>' : '<span class="badge balanced">買進</span>';
           return `<tr><td data-align="end">T${t.tick}</td><td>${role}</td><td><span class="item-cell">${iconImg(t.n)}<span>${esc(t.disp)}</span></span></td><td data-align="end">${fmtNum(t.p)} 金</td><td>${esc(t.seller === ch.name ? t.buyer : t.seller)}</td></tr>`;
-        }).join('') || '<tr><td colspan="5" style="color:var(--muted)">尚無交易紀錄</td></tr>';
+        }).join('') || '<tr><td colspan="5" style="color:var(--muted)">近 50 Tick 尚無交易紀錄</td></tr>';
 
         const myLevels = (ch.levelLogs || []).map(lu =>
           `<tr><td data-align="end">T${lu.t}</td><td>Lv.${lu.from} → <strong>Lv.${lu.to}</strong></td><td>⚔️ ${esc(lu.zn || ZONE_NAMES[lu.z] || lu.z)}</td><td>${esc(lu.m)}${lu.mlv ? ` (Lv.${lu.mlv})` : ''}</td></tr>`
         ).join('') || '<tr><td colspan="4" style="color:var(--muted)">尚無升級打怪紀錄</td></tr>';
 
-        const actMap = { level: '⚔️ 練功', material: '⛏️ 打材料', scroll: '📜 刷卷軸', town: '🏘️ 村莊休整' };
+        const actMap = { level: '⚔️ 練功', material: '⛏️ 打材料', scroll: '📜 刷卷軸', panacea: '🧪 農萬能藥', town: '🏘️ 村莊休整' };
         const myTicks = (ch.tickLogs || []).slice().reverse().map(tl => {
           const actStr = actMap[tl.act] || tl.act;
+          const dropPart = tl.drops ? ` · ${tl.drops}掉寶${tl.dr ? `（${tl.dr}）` : ''}` : '';
           const summary = tl.act === 'town'
             ? (tl.d || '整理背包 / 掛賣 / 補給')
-            : `殺${fmtNum(tl.k)}隻 · +${fmtNum(tl.exp)}Exp · +${fmtNum(tl.g)}g${tl.drops ? ` · ${tl.drops}掉寶` : ''}${tl.d ? ` · ${tl.d}` : ''}`;
+            : `殺${fmtNum(tl.k)}隻 · +${fmtNum(tl.exp)}Exp · +${fmtNum(tl.g)}g${dropPart}${tl.d ? ` · ${tl.d}` : ''}`;
           return `<tr><td data-align="end">T${tl.t}</td><td>${esc(tl.zn || ZONE_NAMES[tl.z] || tl.z)}</td><td>${esc(actStr)}</td><td data-align="end">Lv.${tl.lv}</td><td>${esc(summary)}</td></tr>`;
         }).join('') || '<tr><td colspan="5" style="color:var(--muted)">尚無近 100 Tick 紀錄（Tick 1 起開始紀錄）</td></tr>';
 
@@ -1848,7 +1846,7 @@
           <div class="tablist dlg-tabs" role="tablist" style="margin-bottom:12px">
             <button type="button" role="tab" data-dtab="gear" aria-selected="${_dlgTab === 'gear'}">全身裝備 (${eqEntries.length})</button>
             <button type="button" role="tab" data-dtab="bag" aria-selected="${_dlgTab === 'bag'}">背包與掛單 (${(ch.inv || []).length})</button>
-            <button type="button" role="tab" data-dtab="trades" aria-selected="${_dlgTab === 'trades'}">交易紀錄</button>
+            <button type="button" role="tab" data-dtab="trades" aria-selected="${_dlgTab === 'trades'}">近50 Tick 交易 (${allMyTrades.length})</button>
             <button type="button" role="tab" data-dtab="levels" aria-selected="${_dlgTab === 'levels'}">升級履歷 (${(ch.levelLogs || []).length})</button>
             <button type="button" role="tab" data-dtab="ticks" aria-selected="${_dlgTab === 'ticks'}">近100 Tick 軌跡 (${(ch.tickLogs || []).length})</button>
           </div>
@@ -2016,14 +2014,104 @@
         renderPager('pgMarket', 'market', pg, renderMarket);
       }
 
+      const EVENT_PAGES = [
+        { key: 'eco', label: '🌍 世界生態與王', tags: ['市場風向', '新血加入', '世界王討伐', '世界王逃脫'] },
+        { key: 'pledge', label: '🏰 血盟生態', tags: ['十大血盟', '血盟升級', '血盟光環'] },
+        { key: 'growth', label: '📈 成長與轉生', tags: ['升級', '試煉完成', '滿級轉生', '週期重生', '商人贊助', '萬能藥', '精通突破', '變身'] },
+        { key: 'enhance', label: '⚔️ 衝裝與洗字首', tags: ['強化成功', '祝武防強化', '古代臂甲強化', '衝裝爆裂', '祝武防洗字首', '飾品洗字首', '洗字首詛咒', '解除詛咒', '詛咒神裝保留', '詛咒爆裂', '養裝進階', '商賭衝裝', '賭徒備品三字首', '詛咒神裝誕生'] },
+        { key: 'craft', label: '🔨 製作與兌換', tags: ['製作裝備', '克里斯特兌換', '阿肥提煉', '寶石鑲嵌'] },
+        { key: 'gacha', label: '🎰 抽卡與寶箱', tags: ['潘朵拉十連', '海賊寶箱', '魔法娃娃', '娃娃合成'] }
+      ];
+      const EVENT_TAG_PAGE = new Map();
+      for (const pgDef of EVENT_PAGES) {
+        for (const tg of pgDef.tags) EVENT_TAG_PAGE.set(tg, pgDef.key);
+      }
+      function getEventPageKey(kind) {
+        return EVENT_TAG_PAGE.get(kind) || 'eco';
+      }
+      let ACTIVE_EVENT_PAGE = 'all';
+      let ACTIVE_TICKER_PAGE = 'all';
+
+      function parseEventRows() {
+        return (STATE.events || []).map(ev => {
+          const m = /^【(.+?)】/.exec(ev.text || '');
+          const kind = m ? m[1] : '世界';
+          return {
+            tick: ev.tick || 0,
+            kind,
+            page: getEventPageKey(kind),
+            text: ev.text || '',
+            search: (ev.text || '').toLowerCase()
+          };
+        });
+      }
+
+      function renderEventPageTabs(parsedRows) {
+        const counts = { all: parsedRows.length };
+        for (const pgDef of EVENT_PAGES) counts[pgDef.key] = 0;
+        for (const r of parsedRows) counts[r.page] = (counts[r.page] || 0) + 1;
+
+        const tabsEl = document.getElementById('eventSubTabs');
+        if (tabsEl) {
+          const btns = [
+            `<button type="button" role="tab" class="js-ev-page" data-epage="all" aria-selected="${ACTIVE_EVENT_PAGE === 'all'}">全部快報 (${counts.all})</button>`,
+            ...EVENT_PAGES.map(pgDef => `<button type="button" role="tab" class="js-ev-page" data-epage="${pgDef.key}" aria-selected="${ACTIVE_EVENT_PAGE === pgDef.key}">${pgDef.label} (${counts[pgDef.key] || 0})</button>`)
+          ];
+          tabsEl.innerHTML = btns.join('');
+          tabsEl.querySelectorAll('.js-ev-page').forEach(btn => {
+            btn.addEventListener('click', () => {
+              ACTIVE_EVENT_PAGE = btn.dataset.epage;
+              document.getElementById('fEventKind').value = 'all';
+              PAGE.events = 1;
+              renderEvents();
+            });
+          });
+        }
+
+        const kindSel = document.getElementById('fEventKind');
+        if (kindSel) {
+          const prevVal = kindSel.value;
+          const allowedTags = ACTIVE_EVENT_PAGE === 'all'
+            ? EVENT_PAGES.flatMap(p => p.tags)
+            : (EVENT_PAGES.find(p => p.key === ACTIVE_EVENT_PAGE)?.tags || []);
+          kindSel.innerHTML = `<option value="all">${ACTIVE_EVENT_PAGE === 'all' ? '全部細項標籤' : '本頁全部標籤'}</option>`
+            + allowedTags.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+          if (allowedTags.includes(prevVal)) kindSel.value = prevVal;
+          else kindSel.value = 'all';
+        }
+      }
+
+      function renderTickerWidget(parsedRows) {
+        const catsEl = document.getElementById('tickerCats');
+        if (catsEl) {
+          const pills = [
+            `<button type="button" class="btn js-tk-page${ACTIVE_TICKER_PAGE === 'all' ? ' btn-primary' : ''}" data-epage="all" style="min-block-size:26px;padding:2px 8px;font-size:0.78rem">全部</button>`,
+            ...EVENT_PAGES.map(pgDef => `<button type="button" class="btn js-tk-page${ACTIVE_TICKER_PAGE === pgDef.key ? ' btn-primary' : ''}" data-epage="${pgDef.key}" style="min-block-size:26px;padding:2px 8px;font-size:0.78rem">${pgDef.label}</button>`)
+          ];
+          catsEl.innerHTML = pills.join('');
+          catsEl.querySelectorAll('.js-tk-page').forEach(btn => {
+            btn.addEventListener('click', () => {
+              ACTIVE_TICKER_PAGE = btn.dataset.epage;
+              renderTickerWidget(parseEventRows());
+            });
+          });
+        }
+        const filtered = ACTIVE_TICKER_PAGE === 'all'
+          ? parsedRows
+          : parsedRows.filter(r => r.page === ACTIVE_TICKER_PAGE);
+        document.getElementById('tickerList').innerHTML = filtered.slice(0, 10).map(ev =>
+          `<li><strong>[T${ev.tick}]</strong> ${esc(ev.text)}</li>`
+        ).join('') || '<li style="color:var(--muted)">此分類尚無最新世界快報</li>';
+      }
+
       function renderEvents() {
         const q = document.getElementById('qEvents').value.trim().toLowerCase();
+        const parsedAll = parseEventRows();
+        renderEventPageTabs(parsedAll);
         const kind = document.getElementById('fEventKind').value;
-        let rows = STATE.events.map(ev => {
-          const m = /^【(.+?)】/.exec(ev.text || '');
-          return { tick: ev.tick || 0, kind: m ? m[1] : '世界', text: ev.text || '', search: (ev.text || '').toLowerCase() };
-        }).filter(r => {
-          if (kind !== 'all' && !r.kind.includes(kind)) return false;
+        let rows = parsedAll.filter(r => {
+          if (ACTIVE_EVENT_PAGE !== 'all' && r.page !== ACTIVE_EVENT_PAGE) return false;
+          if (kind !== 'all' && r.kind !== kind) return false;
           if (q && !r.search.includes(q)) return false;
           return true;
         });
@@ -2040,7 +2128,7 @@
             <td><span class="badge ${bCls}">${esc(r.kind)}</span></td>
             <td>${esc(r.text)}</td>
           </tr>`;
-        }).join('') || '<tr><td colspan="3" style="color:var(--muted);text-align:center">尚無符合事件</td></tr>';
+        }).join('') || '<tr><td colspan="3" style="color:var(--muted);text-align:center">此分類尚無符合事件</td></tr>';
         renderPager('pgEvents', 'events', pg, renderEvents);
       }
 
@@ -2239,9 +2327,10 @@
             const zn = tl.zn || ZONE_NAMES[tl.z] || tl.z || '';
             const act = tl.act || 'level';
             const actLabel = actLabelMap[act] || act;
+            const dropPart = tl.drops ? ` · ${tl.drops}掉寶${tl.dr ? `（${tl.dr}）` : ''}` : '';
             const summary = act === 'town'
               ? (tl.d || '在村莊休整 / 整理道具 / 上架交易')
-              : `殺 ${fmtNum(tl.k)} 隻 · +${fmtNum(tl.exp)} Exp · +${fmtNum(tl.g)} 金幣${tl.drops ? ` · ${tl.drops}掉寶` : ''}${tl.d ? ` · ${tl.d}` : ''}`;
+              : `殺 ${fmtNum(tl.k)} 隻 · +${fmtNum(tl.exp)} Exp · +${fmtNum(tl.g)} 金幣${dropPart}${tl.d ? ` · ${tl.d}` : ''}`;
             flatTicks.push({
               t: tl.t || 0,
               name: nm,
@@ -2601,9 +2690,7 @@
             : '0 人';
         }
 
-        document.getElementById('tickerList').innerHTML = STATE.events.slice(0, 10).map(ev =>
-          `<li><strong>[T${ev.tick}]</strong> ${esc(ev.text)}</li>`
-        ).join('') || '<li style="color:var(--muted)">尚無最新世界動態</li>';
+        renderTickerWidget(parseEventRows());
 
         const AURA_ZH = { dragon: '🐉大威天龍', brave: '⚔️勇敢靈氣', precise: '🎯精準目標', support: '🛡️援護盟友', blaze: '🔥灼熱靈氣' };
         const pledges = STATE.pledges || [];
