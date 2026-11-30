@@ -76,8 +76,10 @@ function findBestLocalSaveKey() {
   return null;
 }
 
-async function pullCloudSave() {
+async function pullCloudSave(expectedUsername = '') {
   if (!state.user) return null;
+  const targetName = String(expectedUsername || '').trim().toLowerCase();
+  if (targetName) state.cloudUsername = targetName;
   state.syncStatus = 'syncing';
   state.lastError = null;
   notifyHud();
@@ -96,7 +98,7 @@ async function pullCloudSave() {
   }
 
   if (data && data.save_data) {
-    const uname = String(data.username || '').toLowerCase();
+    const uname = String(data.username || targetName || '').toLowerCase();
     const rawStr = JSON.stringify(data.save_data);
     if (uname) {
       state.cloudUsername = uname;
@@ -109,7 +111,7 @@ async function pullCloudSave() {
     return data;
   }
 
-  const localKey = findBestLocalSaveKey();
+  const localKey = targetName ? ('mockSave_v4_' + targetName) : findBestLocalSaveKey();
   if (localKey) {
     const raw = localStorage.getItem(localKey);
     if (raw) {
@@ -1067,9 +1069,29 @@ function installHomepageAndAfkHooks() {
     setMsg(isRegister ? '☁️ 正在註冊雲端帳號…' : '☁️ 正在登入並同步雲端存檔…');
 
     try {
-      const res = isRegister
+      let autoRegistered = false;
+      let res = isRegister
         ? await supabase.auth.signUp({ email, password })
         : await supabase.auth.signInWithPassword({ email, password });
+
+      if (!isRegister && res.error && /invalid login credentials|invalid credentials/i.test(res.error.message || '')) {
+        setMsg('☁️ 查無此帳號，自動為你註冊雲端帳號…');
+        const regRes = await supabase.auth.signUp({ email, password });
+        if (regRes.error) {
+          if (/already registered|already exists/i.test(regRes.error.message || '')) {
+            setMsg('❌ 密碼錯誤（此帳號已存在）', true);
+          } else {
+            setMsg('❌ ' + regRes.error.message, true);
+          }
+          return;
+        }
+        if (!regRes.data?.session) {
+          setMsg('⚠️ 已自動建立帳號但尚未建立連線，請確認 Supabase 後台已關閉「確認電子郵件」。', true);
+          return;
+        }
+        res = regRes;
+        autoRegistered = true;
+      }
 
       if (res.error) {
         setMsg('❌ ' + res.error.message, true);
@@ -1083,13 +1105,13 @@ function installHomepageAndAfkHooks() {
 
       state.user = res.data.user;
       state.accessToken = res.data.session?.access_token || null;
-      await pullCloudSave();
+      await pullCloudSave(username);
       await Promise.all([
         syncMarketFromCloud().catch(() => {}),
         syncGlobalChat({ force: true }).catch(() => {})
       ]);
       notifyHud();
-      setMsg('✅ 雲端驗證成功，正在進入遊戲…');
+      setMsg(autoRegistered ? '✅ 新帳號已自動註冊，正在進入遊戲…' : '✅ 雲端驗證成功，正在進入遊戲…');
 
       __qkBypassClick = true;
       btn.disabled = false;
