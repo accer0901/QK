@@ -478,6 +478,7 @@ function handleBuySimulatedMarket(sock, rawId) {
 
   ch.gold -= price;
   simState.boughtSimIds.add(listing.id);
+  setTimeout(() => rebuildAndFireChatHistory(), 30);
 
   // Deposit purchased item into local mockMarket mail so user claims it in「領取」tab identically to real game
   if (!simState.inspectingBotAccount) {
@@ -858,7 +859,7 @@ function getSimChatMessages() {
       const frac = Math.max(0.03, Math.min(0.92, baseFrac + jitter));
       const ts = Math.round(win.start + frac * win.step);
       msgs.push({
-        time: formatHHMM(ts),
+        time: formatChatTimestamp(ts),
         ts,
         tick: t,
         user: '📢 世界動態',
@@ -932,6 +933,14 @@ function stripHtmlText(s) {
 function formatHHMM(ts) {
   const d = new Date(Number(ts) || Date.now());
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function formatChatTimestamp(ts) {
+  const n = Number(ts) || Date.now();
+  const d = new Date(n);
+  const hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  if (n >= startOfTodayMs()) return hhmm;
+  return `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')} ${hhmm}`;
 }
 
 function isTodayHumanNotice(m) {
@@ -1156,7 +1165,6 @@ const AMBIENT_QA_POOL = [
   ['hi', null],
   ['11缺1喔', null],
   ['剛太累 睡著...', '笑死 難怪沒看到人'],
-  ['有人賣烈炎術嗎', null],
   ['奧塔21要幾等', '58'],
   ['10樓王沒人要吃嗎', '剛被吃掉了'],
   ['遺忘飛龍怎麼都沒看見', '他忙著整點客串'],
@@ -1203,7 +1211,7 @@ const EVENT_BANTER_LINES = {
     '哇 這波直接起飛',
     '好牛...羨慕',
     '又要上架賣了嗎',
-    '這機率真的看臉'
+    '這個運氣真的頂'
   ]
 };
 
@@ -1214,13 +1222,51 @@ function formatShortMarketPrice(price) {
   return String(n);
 }
 
-function formatShortMarketItem(entry) {
+function isPublicActiveSimListing(m, latestTick) {
+  if (!m || m.status !== 'open' || !m.sellerName) return false;
+  if (simState.boughtSimIds.has(m.id)) return false;
+  if (m.target_name || m.isHumanOrder) return false;
+  if (m.expireTick && Number(m.expireTick) <= latestTick) return false;
+  return true;
+}
+
+function formatMarketExactName(entry) {
   const view = entry?.view || entry?.item || {};
-  let name = String(view.n || '').replace(/魔法書\((.+?)\)/, '$1').replace(/賦予(.+?)祝福卷軸/, '祝$1卷');
-  if (name.length > 7) name = name.slice(0, 6);
-  const en = Number(view.en) > 0 ? `+${view.en}` : '';
-  const prefix = view.prefix === 'blessed' ? '祝 ' : view.prefix === 'cursed' ? '詛咒 ' : '';
-  return `${prefix}${en}${name}`.trim();
+  const rawName = String(view.n || entry?.item?.n || '').trim();
+  const en = Number(view.en ?? entry?.item?.en ?? 0);
+  const enStr = en > 0 ? `+${en} ` : '';
+  return `${enStr}${rawName}`.trim();
+}
+
+function buildChatEquipView(entry) {
+  const gd = simState.gd;
+  const itemName = entry?.item?.n || entry?.view?.n || '';
+  if (!itemName) return null;
+  const clean = itemName.replace(/^★/, '');
+  const def = gd?.items?.[itemName] || gd?.items?.[clean] || {};
+  if (!['武器', '防具', '飾品'].includes(def.type)) return null;
+
+  const en = Number(entry?.item?.en ?? entry?.view?.en ?? 0);
+  const cnt = Number(entry?.item?.cnt ?? entry?.view?.cnt ?? 1) || 1;
+  const icon = getCleanItemIcon(gd, itemName);
+  if (typeof window !== 'undefined' && typeof window.__mockItemView === 'function') {
+    try {
+      const nv = window.__mockItemView(Object.assign({ n: itemName, cnt, en }, entry.item || {}));
+      if (nv && nv.n) {
+        return Object.assign({}, nv, {
+          n: en > 0 && !String(nv.n).includes(`+${en}`) ? `${nv.n} +${en}` : nv.n,
+          icon: nv.icon || icon
+        });
+      }
+    } catch {}
+  }
+  return Object.assign({}, entry.view || {}, {
+    id: clean,
+    n: en > 0 ? `${itemName} +${en}` : itemName,
+    en,
+    cnt,
+    icon
+  });
 }
 
 function pickDeterministicBot(stablePool, seedKey, preferPers = null, excludeSet = null) {
@@ -1245,15 +1291,21 @@ function buildAmbientSimChatMessages() {
   const latestTick = Math.max(1, Number(simState.viewingTick) || Number(simState.latestTick) || 1);
   const startTick = Math.max(1, latestTick - 15);
 
-  // Index open market items by listedTick
+  // Collect all currently active & public simulated listings (matching 交易所 view)
+  const activeListings = [];
   const marketByTick = new Map();
   for (const m of (simState.market?.list || [])) {
-    if (!m || m.status !== 'open' || !m.sellerName) continue;
+    if (!isPublicActiveSimListing(m, latestTick)) continue;
+    activeListings.push(m);
     const t = Number(m.listedTick) || 0;
     if (t < startTick || t > latestTick) continue;
     if (!marketByTick.has(t)) marketByTick.set(t, []);
     marketByTick.get(t).push(m);
   }
+  const askableListings = activeListings.filter(m => {
+    const name = String(m.item?.n || m.view?.n || '');
+    return /魔法書|精靈水晶|卷軸|臂甲|斗篷|腰帶|項鍊|戒指|魔杖|弓|劍|爪|刀|盔|甲|盾|靴/.test(name);
+  });
 
   // Index recentEvents by tick
   const eventsByTick = new Map();
@@ -1264,36 +1316,60 @@ function buildAmbientSimChatMessages() {
   }
 
   const out = [];
+  const recentUsedLines = [];
+  const markLineUsed = (txt) => {
+    recentUsedLines.push(txt);
+    if (recentUsedLines.length > 10) recentUsedLines.shift();
+  };
+  const pickFreshLine = (pool, seedHash, formatter = s => s) => {
+    for (let step = 0; step < pool.length; step++) {
+      const cand = formatter(pool[(seedHash + step) % pool.length]);
+      if (!recentUsedLines.includes(cand)) {
+        markLineUsed(cand);
+        return cand;
+      }
+    }
+    const fallback = formatter(pool[seedHash % pool.length]);
+    markLineUsed(fallback);
+    return fallback;
+  };
+
   for (let t = startTick; t <= latestTick; t++) {
     const win = getTickWindowMs(t);
     const usedNames = new Set();
 
-    // 1) Real market shelf shoutout (~45% of ticks when listings exist)
+    // 1) Real market shelf shoutout (~45% of ticks when active listings exist)
     const listings = marketByTick.get(t);
     if (listings && listings.length && (fnv1a32(`mkt_on|${t}`) % 100) < 45) {
       const sorted = listings.slice().sort((a, b) => (Number(b.price) || 0) - (Number(a.price) || 0));
       const pickIdx = fnv1a32(`mkt_pick|${t}`) % Math.min(4, sorted.length);
       const itemEntry = sorted[pickIdx];
-      const shortItem = formatShortMarketItem(itemEntry);
+      const exactName = formatMarketExactName(itemEntry);
       const priceStr = formatShortMarketPrice(itemEntry.price);
-      const shoutTemplates = [
-        `${shortItem} ${priceStr} 已上`,
-        `${shortItem}上架摟 要的自拉`,
-        `便宜賣 ${shortItem} 換水錢`,
-        `架上有補 ${shortItem} ${priceStr}`,
-        `${shortItem}便宜賣 需要的自拉`
+      const eqShare = buildChatEquipView(itemEntry);
+      const shoutTemplates = eqShare ? [
+        `便宜賣 ${priceStr} 換水錢 `,
+        `${priceStr} 已上架 要的自拉 `,
+        `架上有放 便宜出 `
+      ] : [
+        `${exactName} ${priceStr} 已上`,
+        `${exactName} 上架摟 要的自拉`,
+        `便宜賣 ${exactName} 換水錢`,
+        `架上有補 ${exactName} ${priceStr}`,
+        `${exactName} 便宜賣 需要的自拉`
       ];
       const shHash = fnv1a32(`mkt_txt|${t}|${itemEntry.id}`);
       const frac = 0.14 + (shHash % 35) * 0.01;
       const ts = Math.round(win.start + frac * win.step);
       usedNames.add(itemEntry.sellerName);
       out.push({
-        time: formatHHMM(ts),
+        time: formatChatTimestamp(ts),
         ts,
         tick: t,
         user: itemEntry.sellerName,
         name: itemEntry.sellerName,
         text: shoutTemplates[shHash % shoutTemplates.length],
+        ...(eqShare ? { eq: eqShare } : {}),
         _simAmbient: true
       });
     }
@@ -1322,9 +1398,10 @@ function buildAmbientSimChatMessages() {
         const lh = fnv1a32(`evb_line|${t}|${ev.text}`);
         const frac = 0.45 + (lh % 30) * 0.01;
         const ts = Math.round(win.start + frac * win.step);
-        const text = lines[lh % lines.length].replace(/\{who\}/g, shortenPlayerName(actorName, lh));
+        const shortWho = shortenPlayerName(actorName, lh);
+        const text = pickFreshLine(lines, lh, s => s.replace(/\{who\}/g, shortWho));
         out.push({
-          time: formatHHMM(ts),
+          time: formatChatTimestamp(ts),
           ts,
           tick: t,
           user: bot.name,
@@ -1335,37 +1412,84 @@ function buildAmbientSimChatMessages() {
       }
     }
 
-    // 3) Casual Threads-style chatter / Q&A (~40% of ticks, <= 1 beat)
+    // 3) Casual Threads-style chatter / Live Market Q&A (~40% of ticks, <= 1 beat)
     if ((fnv1a32(`qa_on|${t}`) % 100) < 40) {
       const qHash = fnv1a32(`qa_pick|${t}`);
-      const [qText, aText] = AMBIENT_QA_POOL[qHash % AMBIENT_QA_POOL.length];
-      const asker = pickDeterministicBot(stablePool, `qa_ask|${t}`, null, usedNames);
-      if (asker) {
-        usedNames.add(asker.name);
-        const qFrac = 0.25 + (qHash % 40) * 0.01;
-        const qTs = Math.round(win.start + qFrac * win.step);
-        out.push({
-          time: formatHHMM(qTs),
-          ts: qTs,
-          tick: t,
-          user: asker.name,
-          name: asker.name,
-          text: qText,
-          _simAmbient: true
-        });
-        if (aText && (fnv1a32(`qa_ans_on|${t}`) % 100) < 55) {
-          const responder = pickDeterministicBot(stablePool, `qa_rep|${t}`, ['balanced', 'grinder', 'merchant'], usedNames);
-          if (responder) {
-            const aTs = Math.min(win.end - 30000, qTs + (45 + (fnv1a32(`qa_delay|${t}`) % 210)) * 1000);
+      const useMarketQa = askableListings.length > 0 && (qHash % 4) === 0;
+      if (useMarketQa) {
+        const targetItem = askableListings[fnv1a32(`qa_mkt|${t}`) % askableListings.length];
+        const cleanItem = formatMarketExactName(targetItem);
+        const priceStr = formatShortMarketPrice(targetItem.price);
+        const asker = pickDeterministicBot(stablePool, `qa_ask|${t}`, null, usedNames);
+        if (asker && asker.name !== targetItem.sellerName) {
+          usedNames.add(asker.name);
+          const qTs = Math.round(win.start + (0.24 + (qHash % 38) * 0.01) * win.step);
+          out.push({
+            time: formatChatTimestamp(qTs),
+            ts: qTs,
+            tick: t,
+            user: asker.name,
+            name: asker.name,
+            text: `有人賣 ${cleanItem} 嗎`,
+            _simAmbient: true
+          });
+          if ((fnv1a32(`qa_mkt_rep|${t}`) % 100) < 65) {
+            const bySeller = (fnv1a32(`qa_mkt_by|${t}`) % 2) === 0;
+            const responderName = bySeller ? targetItem.sellerName : (pickDeterministicBot(stablePool, `qa_rep|${t}`, ['merchant', 'balanced'], usedNames)?.name || targetItem.sellerName);
+            const repText = responderName === targetItem.sellerName
+              ? `我有上 ${priceStr} 要的自拉`
+              : `架上剛剛看到有人賣 ${priceStr}`;
+            const aTs = Math.min(win.end - 30000, qTs + (40 + (fnv1a32(`qa_delay|${t}`) % 180)) * 1000);
             out.push({
-              time: formatHHMM(aTs),
+              time: formatChatTimestamp(aTs),
               ts: aTs,
               tick: t,
-              user: responder.name,
-              name: responder.name,
-              text: aText,
+              user: responderName,
+              name: responderName,
+              text: repText,
               _simAmbient: true
             });
+          }
+        }
+      } else {
+        let pickIdx = qHash % AMBIENT_QA_POOL.length;
+        for (let step = 0; step < AMBIENT_QA_POOL.length; step++) {
+          const candQ = AMBIENT_QA_POOL[(qHash + step) % AMBIENT_QA_POOL.length][0];
+          if (!recentUsedLines.includes(candQ)) {
+            pickIdx = (qHash + step) % AMBIENT_QA_POOL.length;
+            break;
+          }
+        }
+        const [qText, aText] = AMBIENT_QA_POOL[pickIdx];
+        markLineUsed(qText);
+        const asker = pickDeterministicBot(stablePool, `qa_ask|${t}`, null, usedNames);
+        if (asker) {
+          usedNames.add(asker.name);
+          const qFrac = 0.25 + (qHash % 40) * 0.01;
+          const qTs = Math.round(win.start + qFrac * win.step);
+          out.push({
+            time: formatChatTimestamp(qTs),
+            ts: qTs,
+            tick: t,
+            user: asker.name,
+            name: asker.name,
+            text: qText,
+            _simAmbient: true
+          });
+          if (aText && (fnv1a32(`qa_ans_on|${t}`) % 100) < 55) {
+            const responder = pickDeterministicBot(stablePool, `qa_rep|${t}`, ['balanced', 'grinder', 'merchant'], usedNames);
+            if (responder) {
+              const aTs = Math.min(win.end - 30000, qTs + (45 + (fnv1a32(`qa_delay|${t}`) % 210)) * 1000);
+              out.push({
+                time: formatChatTimestamp(aTs),
+                ts: aTs,
+                tick: t,
+                user: responder.name,
+                name: responder.name,
+                text: aText,
+                _simAmbient: true
+              });
+            }
           }
         }
       }
@@ -1416,6 +1540,63 @@ function pushWorldMeta(sock) {
 }
 
 let origEmitRef = null;
+let pendingOutgoingHumanChat = false;
+let deferredChatRefreshPending = false;
+
+function mergeHumanAndCloudChat(localHumanMsgs) {
+  const cutoffMs = Date.now() - 72 * 3600 * 1000;
+  const cloudMsgs = (window.__qkCloud?.getGlobalChatMsgs?.() || [])
+    .filter(m => m && (Number(m.ts) || 0) >= cutoffMs)
+    .map(m => Object.assign({}, m, { time: formatChatTimestamp(m.ts) }));
+
+  const out = cloudMsgs.slice();
+  for (const lm of (localHumanMsgs || [])) {
+    if (!lm || lm._cloudChat || lm._simReact || lm._simAmbient) continue;
+    const lTs = Number(lm.ts) || Date.now();
+    if (lTs < cutoffMs) continue;
+    const lUser = lm.user || lm.name || '';
+    const lText = String(lm.text || '');
+    const dupInCloud = cloudMsgs.some(cm =>
+      (cm.user || cm.name) === lUser &&
+      String(cm.text || '') === lText &&
+      Math.abs((Number(cm.ts) || 0) - lTs) <= 120000
+    );
+    if (dupInCloud) continue;
+    out.push(Object.assign({}, lm, { ts: lTs, time: formatChatTimestamp(lTs) }));
+  }
+  return out;
+}
+
+function rebuildAndFireChatHistory() {
+  if (!simState.activeSocket) return;
+  const ae = typeof document !== 'undefined' ? document.activeElement : null;
+  if (ae && ae.id === 'chat-in') {
+    if (!deferredChatRefreshPending) {
+      deferredChatRefreshPending = true;
+      ae.addEventListener('blur', () => {
+        deferredChatRefreshPending = false;
+        rebuildAndFireChatHistory();
+      }, { once: true });
+    }
+    return;
+  }
+  simState.activeSocket.fire('chatHistory', cachedHumanChatMsgs);
+}
+
+function isGlobalChatVisible() {
+  if (typeof document === 'undefined' || document.visibilityState !== 'visible') return false;
+  const chatTab = document.querySelector('#tabbar .tab[data-tab="chat"].active');
+  if (chatTab) {
+    const activeSub = document.querySelector('#panel .subtab[data-cchan].active');
+    if (!activeSub || activeSub.dataset.cchan === 'all') return true;
+  }
+  const wideChat = document.getElementById('wide-chat');
+  if (wideChat && wideChat.offsetParent !== null) {
+    const wcAll = wideChat.querySelector('.wc-tab[data-chan="all"].active');
+    if (wcAll) return true;
+  }
+  return false;
+}
 
 // Wrap GolineSocket to merge 100 simulated bots into ServerLevel, OnlineCount, Zones, Rankings, ViewPlayer, and Market
 function installSocketHooks() {
@@ -1437,21 +1618,23 @@ function installSocketHooks() {
       return origFire.call(this, 'pledgeState', st);
     }
     if (ev === 'chatHistory' && Array.isArray(payload)) {
-      const humanMsgs = payload.filter(m => m && !m._simReact && !m._simAmbient && m.name !== '世界動態' && m.name !== '交易所');
+      const humanMsgs = payload.filter(m => m && !m._simReact && !m._simAmbient && !m._cloudChat && m.name !== '世界動態' && m.name !== '交易所');
       cachedHumanChatMsgs = humanMsgs.slice(-60);
+      const mergedHumans = mergeHumanAndCloudChat(humanMsgs);
+      const reactMsgs = simState.botsBrief.length ? buildTodayNoticeChatReactions() : [];
       if (simState.botsBrief.length) {
         const simMsgs = getSimChatMessages();
         const ambientMsgs = buildAmbientSimChatMessages();
         const simTimeline = [...simMsgs, ...ambientMsgs]
           .sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0))
-          .slice(-48);
-        const reactMsgs = buildTodayNoticeChatReactions();
-        const todayTimeline = [...humanMsgs, ...reactMsgs].sort((a, b) => {
-          const ta = Number(a.ts) || 0;
-          const tb = Number(b.ts) || 0;
-          return (ta && tb) ? (ta - tb) : 0;
-        });
-        payload = [...simTimeline, ...todayTimeline].slice(-80);
+          .slice(-40);
+        payload = [...simTimeline, ...mergedHumans, ...reactMsgs]
+          .sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0))
+          .slice(-80);
+      } else {
+        payload = [...mergedHumans, ...reactMsgs]
+          .sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0))
+          .slice(-80);
       }
     } else if (ev === 'noticeHistory' && Array.isArray(payload)) {
       const humanNotices = payload.filter(isTodayHumanNotice);
@@ -1493,8 +1676,17 @@ function installSocketHooks() {
       } else if (payload.chan === 'pledge') {
         cachedHumanPledgeMsgs = [...cachedHumanPledgeMsgs, payload].slice(-60);
       } else if (!payload.chan || payload.chan === 'all') {
-        const withTs = payload.ts ? payload : Object.assign({}, payload, { ts: Date.now() });
+        const nowTs = Number(payload.ts) || Date.now();
+        const withTs = Object.assign({}, payload, { ts: nowTs, time: formatChatTimestamp(nowTs) });
         cachedHumanChatMsgs = [...cachedHumanChatMsgs, withTs].slice(-60);
+        if (pendingOutgoingHumanChat) {
+          pendingOutgoingHumanChat = false;
+          window.__qkCloud?.sendGlobalChat?.({
+            charName: payload.user || payload.name,
+            text: payload.text || '',
+            eq: payload.eq || null
+          });
+        }
       }
     }
     if (simState.botsBrief.length) {
@@ -1557,6 +1749,15 @@ function installSocketHooks() {
   origEmitRef = origEmit;
   GS.prototype.emit = function (ev, ...args) {
     simState.activeSocket = this;
+
+    if (ev === 'chat' && (!args[2] || args[2] === 'all') && !simState.inspectingBotAccount) {
+      pendingOutgoingHumanChat = true;
+      try {
+        return origEmit.apply(this, [ev, ...args]);
+      } finally {
+        pendingOutgoingHumanChat = false;
+      }
+    }
 
     if (ev === 'marketList') {
       setTimeout(async () => {
@@ -2283,12 +2484,25 @@ function boot() {
   }
   setInterval(() => {
     if (!document.hidden) syncIfNewTick(0);
+    if (isGlobalChatVisible()) window.__qkCloud?.syncGlobalChat?.();
   }, 30000);
+  document.addEventListener('click', (ev) => {
+    const target = ev.target?.closest?.('#tabbar .tab[data-tab="chat"], #panel .subtab[data-cchan="all"], #wide-chat .wc-tab[data-chan="all"]');
+    if (target) {
+      setTimeout(() => window.__qkCloud?.syncGlobalChat?.(), 60);
+    }
+  });
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) syncIfNewTick(10000);
+    if (!document.hidden) {
+      syncIfNewTick(10000);
+      if (isGlobalChatVisible()) window.__qkCloud?.syncGlobalChat?.();
+    }
   });
   window.addEventListener('qk-cloud-updated', () => {
     if (hudRoot) renderHud();
+  });
+  window.addEventListener('qk-chat-updated', () => {
+    rebuildAndFireChatHistory();
   });
   window.addEventListener('qk-market-mail-updated', (e) => {
     const cnt = e?.detail?.delivered || 0;

@@ -4,6 +4,10 @@ const SUPABASE_URL = 'https://tteveuemmbyesbskeoty.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_mkhMpjoJR31jQ7740P7WPg_pivSaiFI';
 const TABLE_NAME = 'player_saves';
 const ORDERS_TABLE = 'market_orders';
+const CHAT_TABLE = 'global_chat';
+const CHAT_LIMIT = 40;
+const CHAT_WINDOW_MS = 72 * 3600 * 1000;
+const CHAT_COOLDOWN_MS = 15000;
 const THROTTLE_MS = 30000;
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -31,7 +35,13 @@ const state = {
   marketSyncedOnce: false,
   internalMarketWrite: false,
   marketMutateInFlight: false,
-  marketMutateDirty: false
+  marketMutateDirty: false,
+  chatTableAvailable: true,
+  chatMsgs: [],
+  lastChatId: 0,
+  lastChatSyncAt: 0,
+  chatSyncInFlight: null,
+  chatSyncedOnce: false
 };
 const uploadedMarketKeys = new Map();
 
@@ -573,6 +583,155 @@ async function bidCloudOrder(orderId, bidAmt, bidderCharName) {
 }
 
 // ============================================================
+// Global Chat 72h Incremental Sync (40-row cap, 15s cooldown)
+// ============================================================
+function formatCloudChatTime(tsMs) {
+  const d = new Date(Number(tsMs) || Date.now());
+  const startToday = new Date();
+  startToday.setHours(0, 0, 0, 0);
+  const hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  if (d.getTime() >= startToday.getTime()) return hhmm;
+  return `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')} ${hhmm}`;
+}
+
+function normalizeCloudChatRow(row) {
+  const parsed = Date.parse(row.created_at || '');
+  const ts = Number.isFinite(parsed) ? parsed : Date.now();
+  const charName = String(row.char_name || '玩家').trim() || '玩家';
+  return {
+    id: Number(row.id) || 0,
+    chan: 'all',
+    ts,
+    time: formatCloudChatTime(ts),
+    user: charName,
+    name: charName,
+    text: String(row.text || ''),
+    ...(row.eq && typeof row.eq === 'object' ? { eq: row.eq } : {}),
+    _cloudChat: true
+  };
+}
+
+function mergeCloudChatRows(newRows) {
+  const cutoffMs = Date.now() - CHAT_WINDOW_MS;
+  const byId = new Map();
+  const prevLen = state.chatMsgs.length;
+  const prevLastId = state.lastChatId;
+
+  for (const m of state.chatMsgs) {
+    if (m && m.id && (Number(m.ts) || 0) >= cutoffMs) {
+      m.time = formatCloudChatTime(m.ts);
+      byId.set(Number(m.id), m);
+    }
+  }
+  let added = 0;
+  for (const raw of (newRows || [])) {
+    if (!raw || !raw.id) continue;
+    const msg = raw._cloudChat ? raw : normalizeCloudChatRow(raw);
+    if ((Number(msg.ts) || 0) < cutoffMs) continue;
+    if (!byId.has(msg.id)) added++;
+    byId.set(msg.id, msg);
+  }
+
+  const merged = Array.from(byId.values())
+    .sort((a, b) => (a.ts - b.ts) || (a.id - b.id))
+    .slice(-CHAT_LIMIT);
+
+  let maxId = state.lastChatId;
+  for (const m of merged) {
+    if (m.id > maxId) maxId = m.id;
+  }
+  state.chatMsgs = merged;
+  state.lastChatId = maxId;
+  return added > 0 || merged.length !== prevLen || maxId !== prevLastId;
+}
+
+async function syncGlobalChat({ force = false } = {}) {
+  if (!state.chatTableAvailable) return state.chatMsgs;
+  if (state.chatSyncInFlight) return state.chatSyncInFlight;
+  const now = Date.now();
+  if (!force && state.chatSyncedOnce && (now - state.lastChatSyncAt) < CHAT_COOLDOWN_MS) {
+    return state.chatMsgs;
+  }
+
+  const task = (async () => {
+    try {
+      const cutoffIso = new Date(Date.now() - CHAT_WINDOW_MS).toISOString();
+      let query = supabase
+        .from(CHAT_TABLE)
+        .select('id,char_name,text,eq,created_at')
+        .gte('created_at', cutoffIso);
+
+      const isInitial = !state.lastChatId;
+      if (isInitial) {
+        query = query.order('id', { ascending: false }).limit(CHAT_LIMIT);
+      } else {
+        query = query.gt('id', state.lastChatId).order('id', { ascending: true }).limit(CHAT_LIMIT);
+      }
+
+      const { data, error } = await query;
+      if (error) {
+        if (/does not exist|42P01|PGRST205/i.test(error.message || '')) {
+          state.chatTableAvailable = false;
+        }
+        return state.chatMsgs;
+      }
+
+      state.lastChatSyncAt = Date.now();
+      const firstDone = !state.chatSyncedOnce;
+      state.chatSyncedOnce = true;
+      const rows = Array.isArray(data) ? (isInitial ? data.slice().reverse() : data) : [];
+      const changed = mergeCloudChatRows(rows);
+      if (changed || firstDone) {
+        window.dispatchEvent(new CustomEvent('qk-chat-updated', { detail: { count: state.chatMsgs.length } }));
+      }
+      return state.chatMsgs;
+    } catch {
+      return state.chatMsgs;
+    } finally {
+      state.chatSyncInFlight = null;
+    }
+  })();
+
+  state.chatSyncInFlight = task;
+  return task;
+}
+
+async function sendGlobalChat({ charName, text, eq = null } = {}) {
+  if (!state.user || !state.chatTableAvailable) return { skipped: true };
+  const cleanName = String(charName || '').trim().slice(0, 32);
+  const cleanText = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (!cleanName || (!cleanText && !eq)) return { skipped: true };
+
+  try {
+    const { data, error } = await supabase
+      .from(CHAT_TABLE)
+      .insert({
+        user_id: state.user.id,
+        char_name: cleanName,
+        text: cleanText,
+        eq: (eq && typeof eq === 'object') ? eq : null
+      })
+      .select('id,char_name,text,eq,created_at')
+      .single();
+
+    if (error) {
+      if (/does not exist|42P01|PGRST205/i.test(error.message || '')) {
+        state.chatTableAvailable = false;
+      }
+      return { error: error.message };
+    }
+
+    if (data && data.id) {
+      mergeCloudChatRows([data]);
+      window.dispatchEvent(new CustomEvent('qk-chat-updated', { detail: { count: state.chatMsgs.length } }));
+    }
+    return { ok: true, row: data || null };
+  } catch (err) {
+    return { error: err?.message || String(err) };
+  }
+}
+
+// ============================================================
 // Instant Offline AFK Button Flow ("🌙 立即離線掛機")
 // ============================================================
 async function triggerInstantOfflineAfk() {
@@ -814,12 +973,15 @@ function openModal() {
 window.__qkCloud = {
   getState: () => ({ ...state }),
   getOpenOrders: () => state.openOrders,
+  getGlobalChatMsgs: () => state.chatMsgs.slice(),
   openModal,
   pushNow,
   flushPending,
   onHumanSaveMutated: schedulePush,
   onLocalMarketMutated,
   syncMarketFromCloud,
+  syncGlobalChat,
+  sendGlobalChat,
   buyCloudOrder,
   cancelCloudOrder,
   bidCloudOrder,
@@ -838,10 +1000,16 @@ supabase.auth.onAuthStateChange((_ev, session) => {
       state.user = data.session.user;
       state.accessToken = data.session.access_token || null;
       await pullCloudSave().catch(() => {});
-      await syncMarketFromCloud().catch(() => {});
+      await Promise.all([
+        syncMarketFromCloud().catch(() => {}),
+        syncGlobalChat({ force: true }).catch(() => {})
+      ]);
       notifyHud();
     } else {
-      await syncMarketFromCloud().catch(() => {});
+      await Promise.all([
+        syncMarketFromCloud().catch(() => {}),
+        syncGlobalChat({ force: true }).catch(() => {})
+      ]);
     }
   } catch (err) {
     console.warn('[supabase-sync] init failed:', err);
@@ -911,7 +1079,10 @@ function installHomepageAndAfkHooks() {
       state.user = res.data.user;
       state.accessToken = res.data.session?.access_token || null;
       await pullCloudSave();
-      await syncMarketFromCloud().catch(() => {});
+      await Promise.all([
+        syncMarketFromCloud().catch(() => {}),
+        syncGlobalChat({ force: true }).catch(() => {})
+      ]);
       notifyHud();
       setMsg('✅ 雲端驗證成功，正在進入遊戲…');
 
