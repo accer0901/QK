@@ -697,7 +697,11 @@ async function syncGlobalChat({ force = false } = {}) {
 }
 
 async function sendGlobalChat({ charName, text, eq = null } = {}) {
-  if (!state.user || !state.chatTableAvailable) return { skipped: true };
+  if (!state.user) {
+    console.warn('[global_chat] 略過上傳：尚未登入 Supabase 雲端帳號');
+    return { skipped: true };
+  }
+  if (!state.chatTableAvailable) return { skipped: true };
   const cleanName = String(charName || '').trim().slice(0, 32);
   const cleanText = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 120);
   if (!cleanName || (!cleanText && !eq)) return { skipped: true };
@@ -715,6 +719,7 @@ async function sendGlobalChat({ charName, text, eq = null } = {}) {
       .single();
 
     if (error) {
+      console.warn('[global_chat] 上傳失敗:', error.message);
       if (/does not exist|42P01|PGRST205/i.test(error.message || '')) {
         state.chatTableAvailable = false;
       }

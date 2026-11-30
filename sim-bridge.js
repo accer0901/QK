@@ -1540,7 +1540,7 @@ function pushWorldMeta(sock) {
 }
 
 let origEmitRef = null;
-let pendingOutgoingHumanChat = false;
+const pendingOutgoingChatQueue = [];
 let deferredChatRefreshPending = false;
 
 function mergeHumanAndCloudChat(localHumanMsgs) {
@@ -1679,8 +1679,15 @@ function installSocketHooks() {
         const nowTs = Number(payload.ts) || Date.now();
         const withTs = Object.assign({}, payload, { ts: nowTs, time: formatChatTimestamp(nowTs) });
         cachedHumanChatMsgs = [...cachedHumanChatMsgs, withTs].slice(-60);
-        if (pendingOutgoingHumanChat) {
-          pendingOutgoingHumanChat = false;
+        const nowMs = Date.now();
+        while (pendingOutgoingChatQueue.length && nowMs - pendingOutgoingChatQueue[0].at > 3000) {
+          pendingOutgoingChatQueue.shift();
+        }
+        const matchIdx = pendingOutgoingChatQueue.findIndex(item =>
+          item.text === String(payload.text || '') || (item.hasEq && !!payload.eq)
+        );
+        if (matchIdx >= 0) {
+          pendingOutgoingChatQueue.splice(matchIdx, 1);
           window.__qkCloud?.sendGlobalChat?.({
             charName: payload.user || payload.name,
             text: payload.text || '',
@@ -1751,12 +1758,11 @@ function installSocketHooks() {
     simState.activeSocket = this;
 
     if (ev === 'chat' && (!args[2] || args[2] === 'all') && !simState.inspectingBotAccount) {
-      pendingOutgoingHumanChat = true;
-      try {
-        return origEmit.apply(this, [ev, ...args]);
-      } finally {
-        pendingOutgoingHumanChat = false;
+      const normText = String(args[0] ?? '').replace(/\s+/g, ' ').trim().slice(0, 100);
+      if (normText || args[1]) {
+        pendingOutgoingChatQueue.push({ text: normText, hasEq: !!args[1], at: Date.now() });
       }
+      return origEmit.apply(this, [ev, ...args]);
     }
 
     if (ev === 'marketList') {
