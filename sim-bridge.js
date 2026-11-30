@@ -990,26 +990,41 @@ function buildBotReactionsForNotice(noticeObj, stablePool) {
   const who = (mWho && mWho[1]) || getActiveHumanCharName() || '大老';
 
   const seed = `${ts}|${cleanText.length}|${cleanText}`;
-  const h1 = fnv1a32(`${seed}#1`);
-  const h2 = fnv1a32(`${seed}#2`);
+  const countBucket = fnv1a32(`${seed}#count`) % 100;
+  // 0 (35%) and 1 (35%) most frequent, 2 (20%) next, 3 (10%) rarest
+  const replyCount = countBucket < 35 ? 0 : countBucket < 70 ? 1 : countBucket < 90 ? 2 : 3;
+  if (replyCount <= 0) return [];
 
+  const pool = NOTICE_REACT_TEMPLATES[kind] || NOTICE_REACT_TEMPLATES.win;
   const n = stablePool.length;
-  const idx1 = h1 % n;
-  const bot1 = stablePool[idx1];
-  const idx2 = n > 1 ? (idx1 + 1 + (h2 % (n - 1))) % n : idx1;
-  const bot2 = stablePool[idx2];
+  const maxReplies = Math.min(replyCount, n);
+  const usedBots = new Set();
+  const usedLines = new Set();
+  const out = [];
 
-  const line1 = getPersonalityFlavoredLine(bot1, kind, h1 >>> 4, who);
-  let line2 = getPersonalityFlavoredLine(bot2, kind, h2 >>> 4, who);
-  if (line2 === line1) {
-    const pool = NOTICE_REACT_TEMPLATES[kind] || NOTICE_REACT_TEMPLATES.win;
-    line2 = pool[((h2 >>> 4) + 1) % pool.length].replace(/\{who\}/g, who);
+  for (let k = 0; k < maxReplies; k++) {
+    const h = fnv1a32(`${seed}#${k + 1}`);
+    let idx = h % n;
+    for (let step = 0; step < n && usedBots.has(idx); step++) {
+      idx = (idx + 1) % n;
+    }
+    usedBots.add(idx);
+    const bot = stablePool[idx];
+
+    let line = getPersonalityFlavoredLine(bot, kind, h >>> 4, who);
+    if (usedLines.has(line)) {
+      for (let t = 0; t < pool.length; t++) {
+        const cand = pool[((h >>> 4) + t + 1) % pool.length].replace(/\{who\}/g, who);
+        if (!usedLines.has(cand)) {
+          line = cand;
+          break;
+        }
+      }
+    }
+    usedLines.add(line);
+    out.push({ time: timeStr, ts: ts + k + 1, user: bot.name, name: bot.name, text: line, _simReact: true });
   }
-
-  return [
-    { time: timeStr, ts: ts + 1, user: bot1.name, name: bot1.name, text: line1, _simReact: true },
-    { time: timeStr, ts: ts + 2, user: bot2.name, name: bot2.name, text: line2, _simReact: true }
-  ];
+  return out;
 }
 
 function shouldTriggerBotReaction(kind, ts, lastAtMap) {
@@ -1144,8 +1159,9 @@ function installSocketHooks() {
             const ts = Number(payload.ts) || Date.now();
             if (shouldTriggerBotReaction(kind, ts, lastLiveReactAt)) {
               const reactions = buildBotReactionsForNotice(payload, getStableBotReactionPool());
-              if (reactions[0]) setTimeout(() => origFire.call(this, 'chat', reactions[0]), 1200);
-              if (reactions[1]) setTimeout(() => origFire.call(this, 'chat', reactions[1]), 2800);
+              reactions.forEach((r, idx) => {
+                setTimeout(() => origFire.call(this, 'chat', r), 1100 + idx * 1400);
+              });
             }
           }
         } else if (payload.chan === 'pledge') {
