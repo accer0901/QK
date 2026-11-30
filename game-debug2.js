@@ -33849,9 +33849,22 @@
             });
           });
         }
-        if (/login|register/.test(_0x24def0)) try {
-          window.__mockUser = JSON.parse(_0x3b8879 && _0x3b8879.body || '{}').username || window.__mockUser, localStorage.setItem('mockUser', window.__mockUser);
-        } catch (_0x58fd9d) {}
+        if (/login|register/.test(_0x24def0)) {
+          const _cloudUser = window.__qkCloud && window.__qkCloud.getState && window.__qkCloud.getState().user;
+          if (!_cloudUser) {
+            return Promise.resolve(new Response(JSON.stringify({
+              'ok': false,
+              'msg': '需先通過雲端驗證才可進入遊戲（請檢查網路後重整）'
+            }), {
+              'headers': {
+                'Content-Type': "application/json"
+              }
+            }));
+          }
+          try {
+            window.__mockUser = JSON.parse(_0x3b8879 && _0x3b8879.body || '{}').username || window.__mockUser, localStorage.setItem('mockUser', window.__mockUser);
+          } catch (_0x58fd9d) {}
+        }
         const _0x5e6649 = /login|register/.test(_0x24def0) ? {
           'ok': true,
           'token': "offline-token"

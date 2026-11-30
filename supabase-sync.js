@@ -1013,6 +1013,15 @@ supabase.auth.onAuthStateChange((_ev, session) => {
       ]);
       notifyHud();
     } else {
+      try {
+        sessionStorage.removeItem('resumeSlot');
+        sessionStorage.removeItem('resumeToken');
+      } catch {}
+      const loginEl = document.getElementById('login');
+      if (loginEl && loginEl.classList.contains('hidden') && !window.__simInspectingBot) {
+        location.reload();
+        return;
+      }
       await Promise.all([
         syncMarketFromCloud().catch(() => {}),
         syncGlobalChat({ force: true }).catch(() => {})
@@ -1126,6 +1135,10 @@ function installHomepageAndAfkHooks() {
 
   btnLogin.addEventListener('click', handleAuthClick(false, btnLogin), true);
   btnReg.addEventListener('click', handleAuthClick(true, btnReg), true);
+  window.__qkCloudAuthReady = true;
+  if (loginMsg && loginMsg.textContent.includes('載入雲端驗證模組') && inUser.value.trim() && inPass.value) {
+    btnLogin.click();
+  }
 }
 
 if (document.readyState === 'loading') {
