@@ -1,18 +1,18 @@
 name: Hourly World Simulation Tick
 
-# 排程每次預設推進的 Tick 數（1 = 1倍速 / 2 = 2倍速；改這裡即可調整自動推進速度）
-env:
-  TICK_SPEED: '2'
-
 on:
   schedule:
     - cron: '0 * * * *'
   workflow_dispatch:
     inputs:
-      steps:
-        description: '推進 Tick（1Tick=1小時遊戲時間，0=只改倍率；留空=使用上方 TICK_SPEED）'
+      tick_speed:
+        description: 'Tick 速度（每小時自動推進幾 Tick，會寫入設定持久生效；如 1 或 2，留空=維持目前設定）'
         required: false
-        default: '2'
+        default: ''
+      steps:
+        description: '本次推進 Tick（0=只改上方設定不推進；留空=依系統 Tick 速度自動推進）'
+        required: false
+        default: ''
       multipliers:
         description: '貼上看板「複製全部倍率」完整格式（JSON 或 key=value，留空=維持原設定）'
         required: false
@@ -75,6 +75,7 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SIM_TICK_SPEED: ${{ github.event.inputs.tick_speed }}
           SIM_MULTIPLIERS: ${{ github.event.inputs.multipliers }}
           SIM_EXP_MUL: ${{ github.event.inputs.exp_mul }}
           SIM_DROP_MUL: ${{ github.event.inputs.drop_mul }}
@@ -84,8 +85,11 @@ jobs:
           SIM_SCROLL_DROP_MUL: ${{ github.event.inputs.scroll_drop_mul }}
           SIM_SCROLL_ITEM_MULS: ${{ github.event.inputs.scroll_item_muls }}
         run: |
-          STEPS="${{ github.event.inputs.steps != '' && github.event.inputs.steps || env.TICK_SPEED }}"
-          node sim/cli.mjs --step "$STEPS"
+          if [ -n "${{ github.event.inputs.steps }}" ]; then
+            node sim/cli.mjs --step "${{ github.event.inputs.steps }}"
+          else
+            node sim/cli.mjs
+          fi
 
       - name: Commit updated world state
         run: |

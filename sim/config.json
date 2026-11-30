@@ -1,5 +1,5 @@
 {
-  "ticks_per_hour": 1,
+  "ticks_per_hour": 2,
   "snapshot_interval": 100,
   "bot_count": 104,
   "world_seed": 20261127,

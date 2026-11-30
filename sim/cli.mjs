@@ -106,6 +106,7 @@ function parseArgs(argv) {
     }
     else if (a === '--to-tick') args.toTick = +(argv[++i] || 0);
     else if (a === '--preview') args.preview = +(argv[++i] || 0);
+    else if (a === '--set-tick-speed') args.setTickSpeed = argv[++i];
     else if (a === '--set-exp') args.setExp = argv[++i];
     else if (a === '--set-drop') args.setDrop = argv[++i];
     else if (a === '--set-gold') args.setGold = argv[++i];
@@ -245,6 +246,15 @@ export function applyMultiplierOverrides(cfg, args, gd = null) {
     }
   }
 
+  const tickSpeedRaw = args.setTickSpeed ?? process.env.SIM_TICK_SPEED;
+  if (tickSpeedRaw != null && String(tickSpeedRaw).trim() !== '') {
+    const tVal = Math.floor(Number(String(tickSpeedRaw).trim()));
+    if (Number.isFinite(tVal) && tVal >= 1 && tVal <= 24) {
+      cfg.ticks_per_hour = tVal;
+      changed = true;
+    }
+  }
+
   const numOverrides = [
     ['exp_mul', args.setExp ?? process.env.SIM_EXP_MUL],
     ['drop_mul', args.setDrop ?? process.env.SIM_DROP_MUL],
@@ -367,6 +377,7 @@ function reportActiveMultipliers(sim, cfg, summary) {
       `## 🎮 世界模擬目前狀態（Tick ${sim.tick} / 第 ${(sim.tick / 24).toFixed(2)} 天）`,
       '',
       `- **平均等級**：Lv.${summary.avgLevel}｜**最高**：Lv.${summary.maxLevel}（${summary.topPlayer} ${summary.topClass}）`,
+      `- **目前進度**：Tick ${sim.tick}（約 ${(sim.tick / 24).toFixed(2)} 天）｜Tick 速度：**${cfg.ticks_per_hour || 1} T/小時**`,
       `- **拍賣場**：在架 ${summary.openListings} 筆｜累計成交 ${summary.totalTrades} 筆｜總金幣 ${summary.totalGold.toLocaleString()}`,
       '',
       '### 📊 目前生效倍率細況（已寫入 `sim/config.json`）',
