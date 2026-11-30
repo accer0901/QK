@@ -165,6 +165,7 @@ async function loadStaticTick(targetTick) {
       huntZone,
       huntZoneName: simState.zoneNames[huntZone] || huntZone || '',
       huntMode: ch?.huntMode || 'level',
+      personality: ch?.personality || 'balanced',
       inVillage: x.zone === home
     };
   });
@@ -822,14 +823,52 @@ function extractEventTag(text) {
   return m ? m[1] : '';
 }
 
+function getTickWindowMs(tick) {
+  const parsedAnchor = Date.parse(simState.updatedAt || '');
+  const anchorMs = Number.isFinite(parsedAnchor) ? parsedAnchor : Date.now();
+  const refTick = Math.max(1, Number(simState.latestTick) || Number(simState.viewingTick) || 1);
+  const ticksPerHour = Math.max(1, Number(simState.ticksPerHour) || 1);
+  const tickStepMs = Math.round(3600000 / ticksPerHour);
+  const end = anchorMs - (refTick - Number(tick || refTick)) * tickStepMs;
+  return { start: end - tickStepMs, end, step: tickStepMs, refTick };
+}
+
 function getSimChatMessages() {
-  const msgs = [];
+  const picked = [];
   for (const e of (simState.summary?.recentEvents || [])) {
     if (!e || !ALL_CHAT_ALLOWED_TAGS.has(extractEventTag(e.text))) continue;
-    msgs.push({ time: `T${e.tick}`, user: '📢 世界動態', name: '世界動態', text: e.text, cls: 'sys' });
-    if (msgs.length >= 40) break;
+    picked.push(e);
+    if (picked.length >= 30) break;
   }
-  return msgs.reverse();
+  picked.reverse();
+  const byTick = new Map();
+  for (const e of picked) {
+    const t = Number(e.tick) || 1;
+    if (!byTick.has(t)) byTick.set(t, []);
+    byTick.get(t).push(e);
+  }
+  const msgs = [];
+  for (const [t, list] of byTick) {
+    const win = getTickWindowMs(t);
+    const count = list.length;
+    for (let i = 0; i < count; i++) {
+      const e = list[i];
+      const baseFrac = count === 1 ? 0.45 : (0.08 + (i / Math.max(1, count - 1)) * 0.78);
+      const jitter = ((fnv1a32(`evts|${t}|${i}|${e.text}`) % 11) - 5) * 0.008;
+      const frac = Math.max(0.03, Math.min(0.92, baseFrac + jitter));
+      const ts = Math.round(win.start + frac * win.step);
+      msgs.push({
+        time: formatHHMM(ts),
+        ts,
+        tick: t,
+        user: '📢 世界動態',
+        name: '世界動態',
+        text: e.text,
+        cls: 'sys'
+      });
+    }
+  }
+  return msgs.sort((a, b) => a.ts - b.ts);
 }
 
 function getSimNoticeMessages() {
@@ -921,8 +960,20 @@ function getStableBotReactionPool() {
     .sort((a, b) => String(a.account || a.name).localeCompare(String(b.account || b.name)));
 }
 
+function shortenPlayerName(rawName, hash = 0) {
+  const orig = String(rawName || '').trim();
+  if (!orig) return '大老';
+  const stripped = orig.replace(/^[xXoO_\.\s]+|[xXoO_\.\s]+$/g, '');
+  const base = stripped.length >= 2 ? stripped : orig;
+  if (base.length <= 2) return base;
+  const mode = hash % 3;
+  if (mode === 0) return base;
+  if (mode === 1) return base.slice(0, 2);
+  return base.length >= 4 ? base.slice(-2) : base.slice(0, 2);
+}
+
 function classifyNoticeReaction(cleanText) {
-  if (/失敗|爆裂|碎|沒有變化/.test(cleanText)) return 'fail';
+  if (/失敗|爆裂|碎|沒有變化|詛咒/.test(cleanText)) return 'fail';
   if (/羅馬競技場|擊敗了/.test(cleanText)) return 'duel';
   if (/紫娃|金娃|紅娃|娃娃合成/.test(cleanText)) return 'doll';
   return 'win';
@@ -930,52 +981,90 @@ function classifyNoticeReaction(cleanText) {
 
 const NOTICE_REACT_TEMPLATES = {
   doll: [
-    '{who} 這運氣是偷改機率吧，太歐了！',
-    'CCCC 趕快來吸一點歐氣！',
-    '哇靠 {who} 連紫娃都能合出來，羨慕哭',
-    '求借握個手，我合了好幾次都槓龜…',
-    '太神啦 {who}！今晚歐皇認證！',
-    '別人的娃娃合成永遠不會讓人失望 XD'
+    'CCCC 快吸',
+    '太歐了吧 笑死',
+    '超好笑 這運氣根本偷改機率',
+    '我合好幾次都槓龜 哭啊',
+    '太猛了 根本歐皇',
+    '別人的合成永遠比較香 超好笑',
+    '這隻超強 恭喜',
+    '懂玩 可以去買樂透了',
+    '{who} 是真的扯'
   ],
   win: [
-    '太扯了吧 {who}！恭喜發財！',
-    'CCCC 吸個歐氣，我等下也要去點裝備',
-    '{who} 大老還缺掛件嗎，可以幫忙撿水',
-    '這機率竟然過了，人品大爆發欸',
-    '羨慕死，今晚交易所又要多極品神裝了？',
-    '66666 這就是課長（還是歐皇）的實力嗎'
+    'ccc',
+    '太扯了吧 根本天選',
+    '笑死 運氣全被你吸光',
+    '{who} 好猛',
+    '真的假的 打啥出的啊',
+    '羨慕死 可以分一點歐氣嗎',
+    '66666 有夠有料',
+    '超好笑 這什麼神仙運氣',
+    '怕爆 大家都在出裝',
+    '要上架了嗎 多少'
   ],
   fail: [
-    '拍拍 {who}，沒事我昨天也剛點爆兩把',
-    '這就是天堂日常，笑死 下把一定過啦',
-    '看別人點爆最療癒了（遞衛生紙）',
-    '還好裝備沒碎，卷軸再補就有！',
-    '建議先去奇岩洗個手再繼續點 XD',
-    '沒事啦，強化失敗才是正常機率（拍肩）'
+    '笑死 又爆',
+    '超好笑 真的日常',
+    '幫QQ',
+    '開始懷疑人生了...',
+    '又一個詛咒聖體',
+    '{who} 是真的勇',
+    '沒破就好 再點啊',
+    '剛我也點爆兩把 超哭',
+    '有夠扯 連我也跟著心痛',
+    '這機率真的看開就好'
   ],
   duel: [
-    '火藥味很重喔，趕快去買爆米花吃瓜！',
-    '{who} 也太狠了吧，奇岩門口見！',
-    '這就是實力的差距嗎 666',
-    '羅馬競技場好刺激，下場我也想去切磋'
+    '好兇 吃瓜吃起來',
+    '笑死 奇岩門口見',
+    '這實力差好多 有夠狠',
+    '超好笑 火藥味好重',
+    '下場我也想排排看',
+    '圍觀群眾路過'
   ]
 };
 
-function getPersonalityFlavoredLine(bot, kind, hash, who) {
-  if (kind === 'fail' && bot?.personality === 'merchant' && (hash % 3 === 0)) {
-    return '沒關係！交易所祝武防跟卷軸我都補貨了歡迎參考';
+const PERSONALITY_REACT_TEMPLATES = {
+  fail: {
+    merchant: ['祝武防我有補架 要的自拉', '缺卷可以看一下交易所 剛上'],
+    gambler: ['衝就對了 再一下就過', '沒碎就是贏 繼續點'],
+    conservative: ['還好我都直接拉現成的 不敢點', '所以我說直購最穩...'],
+    grinder: ['沒事 掛回水錢明天再戰', '去打兩輪龍洞補個卷再來'],
+    balanced: ['先停手冷靜一下 真的太黑', '換個時間再點看看']
+  },
+  win: {
+    merchant: ['要出掉嗎 有興趣收', '這件剛剛好缺貨 便宜出嗎'],
+    gambler: ['為什麼都你過 我狂爆是怎樣', '哭啊 我也想過一次'],
+    conservative: ['太狠了 我乖乖農材料就好', '羨慕 但我還是存錢買穩的'],
+    grinder: ['掛一整天都沒看到 原來在你那', '我還在蹲怪 你已經卒業了'],
+    balanced: ['恭喜 要不要順便洗字首', '這波賺爛了吧']
+  },
+  doll: {
+    merchant: ['合到這隻省超多錢', '省了一波大的 恭喜'],
+    gambler: ['可惡 害我手又癢想去合了', '剛爆裝看到這個更想拼一把'],
+    conservative: ['好猛...但我不敢合 怕全滅', '看你們合就好 我心臟不夠'],
+    grinder: ['帶這隻掛機一定爽死', '這隻練功效率直接起飛'],
+    balanced: ['今天出好多娃 感覺有玄學', '這波不虧 恭喜啦']
+  },
+  duel: {
+    merchant: ['打架記得多帶紅水 我架上都有', '打完記得補水 我便宜上'],
+    gambler: ['押誰贏 有沒有盤口', '下次算我一個 看誰比較硬'],
+    conservative: ['和平玩家旁邊看戲就好', '太刺激了 我繼續安全區發呆'],
+    grinder: ['打完繼續回去練等比較實際', '看戲完回去掛網了'],
+    balanced: ['兩邊裝備都很頂欸', '切磋一下氣氛不錯']
   }
-  if (kind === 'fail' && bot?.personality === 'gambler' && (hash % 3 === 0)) {
-    return `衝裝本來就是拚那一下！${who} 再點下去就對了！`;
-  }
-  if ((kind === 'win' || kind === 'doll') && bot?.personality === 'gambler' && (hash % 3 === 0)) {
-    return `可惡…為什麼 ${who} 都能過我卻一直爆，太羨慕了吧`;
-  }
-  if ((kind === 'win' || kind === 'doll') && bot?.personality === 'conservative' && (hash % 3 === 0)) {
-    return '還是穩定打材料比較實在…不過真的好羨慕';
+};
+
+function getPersonalityFlavoredLine(bot, kind, hash, rawWho) {
+  const shortWho = shortenPlayerName(rawWho, hash);
+  const pers = bot?.personality;
+  const persPool = pers && PERSONALITY_REACT_TEMPLATES[kind]?.[pers];
+  if (persPool && persPool.length && (hash % 2 === 0)) {
+    return persPool[(hash >>> 1) % persPool.length].replace(/\{who\}/g, shortWho);
   }
   const pool = NOTICE_REACT_TEMPLATES[kind] || NOTICE_REACT_TEMPLATES.win;
-  return pool[hash % pool.length].replace(/\{who\}/g, who);
+  return pool[hash % pool.length].replace(/\{who\}/g, shortWho);
 }
 
 function buildBotReactionsForNotice(noticeObj, stablePool) {
@@ -1013,8 +1102,9 @@ function buildBotReactionsForNotice(noticeObj, stablePool) {
 
     let line = getPersonalityFlavoredLine(bot, kind, h >>> 4, who);
     if (usedLines.has(line)) {
+      const shortWho = shortenPlayerName(who, h >>> 4);
       for (let t = 0; t < pool.length; t++) {
-        const cand = pool[((h >>> 4) + t + 1) % pool.length].replace(/\{who\}/g, who);
+        const cand = pool[((h >>> 4) + t + 1) % pool.length].replace(/\{who\}/g, shortWho);
         if (!usedLines.has(cand)) {
           line = cand;
           break;
@@ -1059,6 +1149,230 @@ function computeTodayReactionsState() {
 
 function buildTodayNoticeChatReactions() {
   return computeTodayReactionsState().msgs;
+}
+
+const AMBIENT_QA_POOL = [
+  ['早安', '早安'],
+  ['hi', null],
+  ['11缺1喔', null],
+  ['剛太累 睡著...', '笑死 難怪沒看到人'],
+  ['有人賣烈炎術嗎', null],
+  ['奧塔21要幾等', '58'],
+  ['10樓王沒人要吃嗎', '剛被吃掉了'],
+  ['遺忘飛龍怎麼都沒看見', '他忙著整點客串'],
+  ['智妖要怎點比較好', '先點滿智吧 掛網比較快'],
+  ['有人收嗎 多一把武器', '看多少啊 便宜就拉'],
+  ['先去做事 晚點再掛', null],
+  ['笑死 今天爆率是不是偷調高', '有感 我剛剛也連爆'],
+  ['超好笑 掛整晚包滿沒清', '我也常忘記清包XD'],
+  ['收黑魔石 有人要賣嗎', '架上好像有看到 自己拉'],
+  ['古代臂甲好難打...', '只能蹲了 慢慢農'],
+  ['這遊戲有毒 停不下來', '真的 一不小心看整天'],
+  ['有人知道祝武哪裡比較會掉嗎', '王比較常掉 或是蹲龍洞'],
+  ['收對飾品施法卷 有的密', null],
+  ['今天伺服好順', '剛更新完吧'],
+  ['太非了吧 連十槓龜', '超好笑 同路人 拍拍']
+];
+
+const EVENT_BANTER_LINES = {
+  curse: [
+    '又一個詛咒聖體',
+    '笑死 開始懷疑人生了',
+    '{who} 出現對手了',
+    '這味道太熟悉了...'
+  ],
+  fail: [
+    '又爆',
+    '笑死 日常發揮',
+    '幫QQ',
+    '還好我都直接買現成的'
+  ],
+  boss: [
+    '剛這隻掉啥',
+    '10樓王等下沒人吃嗎',
+    '太快打完了吧 根本沒摸到',
+    '有打到卷嗎'
+  ],
+  gacha: [
+    'cccc',
+    '超好笑 又有人歐起來',
+    '真的假的 分一點運氣',
+    '羨慕'
+  ],
+  enhance: [
+    '哇 這波直接起飛',
+    '好牛...羨慕',
+    '又要上架賣了嗎',
+    '這機率真的看臉'
+  ]
+};
+
+function formatShortMarketPrice(price) {
+  const n = Math.round(Number(price) || 0);
+  if (n >= 100000000) return `${(n / 100000000).toFixed(1).replace(/\.0$/, '')}e`;
+  if (n >= 10000) return `${Math.round(n / 10000)}w`;
+  return String(n);
+}
+
+function formatShortMarketItem(entry) {
+  const view = entry?.view || entry?.item || {};
+  let name = String(view.n || '').replace(/魔法書\((.+?)\)/, '$1').replace(/賦予(.+?)祝福卷軸/, '祝$1卷');
+  if (name.length > 7) name = name.slice(0, 6);
+  const en = Number(view.en) > 0 ? `+${view.en}` : '';
+  const prefix = view.prefix === 'blessed' ? '祝 ' : view.prefix === 'cursed' ? '詛咒 ' : '';
+  return `${prefix}${en}${name}`.trim();
+}
+
+function pickDeterministicBot(stablePool, seedKey, preferPers = null, excludeSet = null) {
+  if (!stablePool.length) return null;
+  let candidates = stablePool;
+  if (Array.isArray(preferPers) && preferPers.length) {
+    const sub = stablePool.filter(b => preferPers.includes(b.personality));
+    if (sub.length && (fnv1a32(`${seedKey}#p`) % 4) !== 0) candidates = sub;
+  }
+  const h = fnv1a32(seedKey);
+  const n = candidates.length;
+  for (let step = 0; step < n; step++) {
+    const b = candidates[(h + step) % n];
+    if (!excludeSet || !excludeSet.has(b.name)) return b;
+  }
+  return candidates[h % n];
+}
+
+function buildAmbientSimChatMessages() {
+  const stablePool = getStableBotReactionPool();
+  if (!stablePool.length) return [];
+  const latestTick = Math.max(1, Number(simState.viewingTick) || Number(simState.latestTick) || 1);
+  const startTick = Math.max(1, latestTick - 15);
+
+  // Index open market items by listedTick
+  const marketByTick = new Map();
+  for (const m of (simState.market?.list || [])) {
+    if (!m || m.status !== 'open' || !m.sellerName) continue;
+    const t = Number(m.listedTick) || 0;
+    if (t < startTick || t > latestTick) continue;
+    if (!marketByTick.has(t)) marketByTick.set(t, []);
+    marketByTick.get(t).push(m);
+  }
+
+  // Index recentEvents by tick
+  const eventsByTick = new Map();
+  for (const e of (simState.summary?.recentEvents || [])) {
+    if (!e || !e.tick || e.tick < startTick || e.tick > latestTick) continue;
+    if (!eventsByTick.has(e.tick)) eventsByTick.set(e.tick, []);
+    eventsByTick.get(e.tick).push(e);
+  }
+
+  const out = [];
+  for (let t = startTick; t <= latestTick; t++) {
+    const win = getTickWindowMs(t);
+    const usedNames = new Set();
+
+    // 1) Real market shelf shoutout (~45% of ticks when listings exist)
+    const listings = marketByTick.get(t);
+    if (listings && listings.length && (fnv1a32(`mkt_on|${t}`) % 100) < 45) {
+      const sorted = listings.slice().sort((a, b) => (Number(b.price) || 0) - (Number(a.price) || 0));
+      const pickIdx = fnv1a32(`mkt_pick|${t}`) % Math.min(4, sorted.length);
+      const itemEntry = sorted[pickIdx];
+      const shortItem = formatShortMarketItem(itemEntry);
+      const priceStr = formatShortMarketPrice(itemEntry.price);
+      const shoutTemplates = [
+        `${shortItem} ${priceStr} 已上`,
+        `${shortItem}上架摟 要的自拉`,
+        `便宜賣 ${shortItem} 換水錢`,
+        `架上有補 ${shortItem} ${priceStr}`,
+        `${shortItem}便宜賣 需要的自拉`
+      ];
+      const shHash = fnv1a32(`mkt_txt|${t}|${itemEntry.id}`);
+      const frac = 0.14 + (shHash % 35) * 0.01;
+      const ts = Math.round(win.start + frac * win.step);
+      usedNames.add(itemEntry.sellerName);
+      out.push({
+        time: formatHHMM(ts),
+        ts,
+        tick: t,
+        user: itemEntry.sellerName,
+        name: itemEntry.sellerName,
+        text: shoutTemplates[shHash % shoutTemplates.length],
+        _simAmbient: true
+      });
+    }
+
+    // 2) Short reaction to a real event in this tick (~45% chance; 55% silent)
+    const tickEvents = eventsByTick.get(t);
+    if (tickEvents && tickEvents.length && (fnv1a32(`evb_on|${t}`) % 100) < 45) {
+      const ev = tickEvents[fnv1a32(`evb_pick|${t}`) % tickEvents.length];
+      const tag = extractEventTag(ev.text);
+      const cat = (tag === '洗字首詛咒' || tag === '詛咒爆裂') ? 'curse'
+        : tag === '衝裝爆裂' ? 'fail'
+        : tag === '世界王討伐' ? 'boss'
+        : (tag === '娃娃合成' || tag === '潘朵拉十連' || tag === '海賊寶箱') ? 'gacha'
+        : 'enhance';
+      const lines = EVENT_BANTER_LINES[cat];
+      const mActor = /^【.+?】\s*(\S+)/.exec(ev.text);
+      const actorName = (mActor && mActor[1]) || '';
+      if (actorName) usedNames.add(actorName);
+      const prefer = cat === 'fail' ? ['gambler', 'balanced', 'conservative']
+        : cat === 'curse' ? ['gambler', 'grinder']
+        : cat === 'boss' ? ['grinder', 'balanced']
+        : null;
+      const bot = pickDeterministicBot(stablePool, `evb_bot|${t}|${cat}`, prefer, usedNames);
+      if (bot && lines) {
+        usedNames.add(bot.name);
+        const lh = fnv1a32(`evb_line|${t}|${ev.text}`);
+        const frac = 0.45 + (lh % 30) * 0.01;
+        const ts = Math.round(win.start + frac * win.step);
+        const text = lines[lh % lines.length].replace(/\{who\}/g, shortenPlayerName(actorName, lh));
+        out.push({
+          time: formatHHMM(ts),
+          ts,
+          tick: t,
+          user: bot.name,
+          name: bot.name,
+          text,
+          _simAmbient: true
+        });
+      }
+    }
+
+    // 3) Casual Threads-style chatter / Q&A (~40% of ticks, <= 1 beat)
+    if ((fnv1a32(`qa_on|${t}`) % 100) < 40) {
+      const qHash = fnv1a32(`qa_pick|${t}`);
+      const [qText, aText] = AMBIENT_QA_POOL[qHash % AMBIENT_QA_POOL.length];
+      const asker = pickDeterministicBot(stablePool, `qa_ask|${t}`, null, usedNames);
+      if (asker) {
+        usedNames.add(asker.name);
+        const qFrac = 0.25 + (qHash % 40) * 0.01;
+        const qTs = Math.round(win.start + qFrac * win.step);
+        out.push({
+          time: formatHHMM(qTs),
+          ts: qTs,
+          tick: t,
+          user: asker.name,
+          name: asker.name,
+          text: qText,
+          _simAmbient: true
+        });
+        if (aText && (fnv1a32(`qa_ans_on|${t}`) % 100) < 55) {
+          const responder = pickDeterministicBot(stablePool, `qa_rep|${t}`, ['balanced', 'grinder', 'merchant'], usedNames);
+          if (responder) {
+            const aTs = Math.min(win.end - 30000, qTs + (45 + (fnv1a32(`qa_delay|${t}`) % 210)) * 1000);
+            out.push({
+              time: formatHHMM(aTs),
+              ts: aTs,
+              tick: t,
+              user: responder.name,
+              name: responder.name,
+              text: aText,
+              _simAmbient: true
+            });
+          }
+        }
+      }
+    }
+  }
+
+  return out.sort((a, b) => a.ts - b.ts).slice(-24);
 }
 
 const lastLiveReactAt = new Map();
@@ -1123,17 +1437,21 @@ function installSocketHooks() {
       return origFire.call(this, 'pledgeState', st);
     }
     if (ev === 'chatHistory' && Array.isArray(payload)) {
-      const humanMsgs = payload.filter(m => m && !m._simReact && m.name !== '世界動態' && m.name !== '交易所');
+      const humanMsgs = payload.filter(m => m && !m._simReact && !m._simAmbient && m.name !== '世界動態' && m.name !== '交易所');
       cachedHumanChatMsgs = humanMsgs.slice(-60);
       if (simState.botsBrief.length) {
         const simMsgs = getSimChatMessages();
+        const ambientMsgs = buildAmbientSimChatMessages();
+        const simTimeline = [...simMsgs, ...ambientMsgs]
+          .sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0))
+          .slice(-48);
         const reactMsgs = buildTodayNoticeChatReactions();
         const todayTimeline = [...humanMsgs, ...reactMsgs].sort((a, b) => {
           const ta = Number(a.ts) || 0;
           const tb = Number(b.ts) || 0;
           return (ta && tb) ? (ta - tb) : 0;
         });
-        payload = [...simMsgs, ...todayTimeline];
+        payload = [...simTimeline, ...todayTimeline].slice(-80);
       }
     } else if (ev === 'noticeHistory' && Array.isArray(payload)) {
       const humanNotices = payload.filter(isTodayHumanNotice);
@@ -1153,7 +1471,7 @@ function installSocketHooks() {
       if (simState.botsBrief.length) {
         payload = [...getSimPledgeChatMessages(), ...humanPledge];
       }
-    } else if (ev === 'chat' && payload && !payload._simReact && payload.name !== '世界動態' && payload.name !== '全服通知' && payload.name !== '血盟動態') {
+    } else if (ev === 'chat' && payload && !payload._simReact && !payload._simAmbient && payload.name !== '世界動態' && payload.name !== '全服通知' && payload.name !== '血盟動態') {
       if (payload.chan === 'notice') {
         if (isTodayHumanNotice(payload)) {
           cachedHumanNoticeMsgs = [...cachedHumanNoticeMsgs.filter(isTodayHumanNotice), payload].slice(-60);

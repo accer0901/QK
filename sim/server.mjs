@@ -152,6 +152,7 @@ function buildApiPayload(sim, lbKind = 'power') {
         huntZone,
         huntZoneName: zoneMap.get(huntZone) || huntZone || '',
         huntMode: ch?.huntMode || 'level',
+        personality: ch?.personality || 'balanced',
         inVillage: x.zone === home
       };
     })
