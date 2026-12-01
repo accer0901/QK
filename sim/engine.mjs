@@ -611,6 +611,7 @@ export class WorldSimulator {
       this.recentEventIds = Array.isArray(state.recentEventIds) ? state.recentEventIds : [];
       this.pledges = Array.isArray(state.pledges) ? state.pledges : [];
       this.parties = Array.isArray(state.parties) ? state.parties : [];
+      this.oversuppliedEquipKeys = new Set(Array.isArray(state.oversuppliedEquipKeys) ? state.oversuppliedEquipKeys : []);
       // Normalize any legacy open auction listings into buyout-only listings
       for (const l of (this.market.list || [])) {
         if (l && l.auc) {
@@ -651,13 +652,91 @@ export class WorldSimulator {
       this.recentEventIds = [];
       this.pledges = [];
       this.parties = [];
+      this.oversuppliedEquipKeys = new Set();
       this._initBots();
     }
     this._liveSignals = null;
     this._unitPriceCache = new Map();
     this._itemMeta = this._buildItemMarketMeta();
     this.resolvedHumanOrders = [];
+    this._liveEquipMarketCounts = new Map();
+    this._refreshEquipOversupplyState();
     this._econCtx = this._computeEconomyContext();
+  }
+
+  _getExactEquipKey(itemObj) {
+    if (!itemObj || !itemObj.n) return null;
+    const rawName = String(itemObj.n);
+    const def = getItemDef(this.gd, rawName);
+    if (!def || !['武器', '防具', '飾品'].includes(def.type)) return null;
+    const isStar = rawName.startsWith('★');
+    const clean = cleanItemName(rawName);
+    const baseName = isStar ? `★${clean}` : clean;
+    const en = itemObj.en || 0;
+    const bl = itemObj.bl || '';
+    const an = itemObj.an || '';
+    const at = itemObj.at || '';
+    const dia = Array.isArray(itemObj.dia) && itemObj.dia.length
+      ? itemObj.dia.map(d => `${d.k || ''}:${d.g || 0}:${d.v || 0}`).sort().join(',')
+      : '';
+    return `${baseName}|${en}|${bl}|${an}|${at}|${dia}`;
+  }
+
+  _refreshEquipOversupplyState() {
+    const counts = new Map();
+    for (const l of (this.market?.list || [])) {
+      if (!l || l.status !== 'open' || !l.item) continue;
+      const key = this._getExactEquipKey(l.item);
+      if (!key) continue;
+      counts.set(key, (counts.get(key) || 0) + Math.max(1, l.item.cnt || 1));
+    }
+    if (!this.oversuppliedEquipKeys) this.oversuppliedEquipKeys = new Set();
+    for (const key of Array.from(this.oversuppliedEquipKeys)) {
+      if ((counts.get(key) || 0) < 10) {
+        this.oversuppliedEquipKeys.delete(key);
+      }
+    }
+    for (const [key, cnt] of counts) {
+      if (cnt > 10) {
+        this.oversuppliedEquipKeys.add(key);
+      }
+    }
+    this._liveEquipMarketCounts = counts;
+  }
+
+  _isEquipOversupplied(itemObj) {
+    const key = this._getExactEquipKey(itemObj);
+    return !!(key && this.oversuppliedEquipKeys?.has(key));
+  }
+
+  _recordMarketEquipAdded(itemObj) {
+    const key = this._getExactEquipKey(itemObj);
+    if (!key) return;
+    if (!this._liveEquipMarketCounts) this._liveEquipMarketCounts = new Map();
+    const next = (this._liveEquipMarketCounts.get(key) || 0) + Math.max(1, itemObj.cnt || 1);
+    this._liveEquipMarketCounts.set(key, next);
+    if (next > 10) {
+      if (!this.oversuppliedEquipKeys) this.oversuppliedEquipKeys = new Set();
+      this.oversuppliedEquipKeys.add(key);
+    }
+  }
+
+  _liquidateOversuppliedBagEquip(ch) {
+    if (!ch || !Array.isArray(ch.inv) || !this.oversuppliedEquipKeys?.size) return;
+    for (let i = ch.inv.length - 1; i >= 0; i--) {
+      const it = ch.inv[i];
+      if (!it || it.lock) continue;
+      if (!this._isEquipOversupplied(it)) continue;
+      const def = getItemDef(this.gd, it.n);
+      const clean = cleanItemName(it.n);
+      if (!def?.noSell) {
+        const unitSell = Math.max(1, (def && def.sell && def.sell < 1000000) ? def.sell : 10);
+        ch.gold += unitSell * Math.max(1, it.cnt || 1);
+        ch.inv.splice(i, 1);
+      } else if (/^(藍海賊|曼波)/.test(clean) && !hasEquipUpgrades(it)) {
+        ch.inv.splice(i, 1);
+      }
+    }
   }
 
   _buildItemMarketMeta() {
@@ -1000,7 +1079,8 @@ export class WorldSimulator {
       dailyEvent: this.dailyEvent,
       recentEventIds: (this.recentEventIds || []).slice(-12),
       pledges: this.pledges || [],
-      parties: this.parties || []
+      parties: this.parties || [],
+      oversuppliedEquipKeys: Array.from(this.oversuppliedEquipKeys || [])
     };
   }
 
@@ -1032,6 +1112,7 @@ export class WorldSimulator {
 
     // 1. Expire old market listings (12 in-game hours = 12 ticks)
     this._processExpiredListings(rng);
+    this._refreshEquipOversupplyState();
 
     // 2. Hunting phase for each bot (randomized order for fairness)
     const order = this.bots.map((_, idx) => idx);
@@ -1743,6 +1824,7 @@ export class WorldSimulator {
     for (const r of CRAFT_RECIPES) {
       const lv = ch.level || 1;
       if (lv < r.minLv || (r.maxLv && lv > r.maxLv)) continue;
+      if (this._isEquipOversupplied({ n: r.out, en: 0 })) continue;
       // Do not craft low-tier equipment (starter/newbie drops handle early game); keep cross-class crafting for mid/high gear
       const outTier = getGearTier(this.gd, r.out);
       if (outTier === 'low') continue;
@@ -2456,11 +2538,17 @@ export class WorldSimulator {
       equipBestFromInv();
     }
 
+    // Sell all non-equipped bag equipment whose exact series exceeds 10 on Exchange (all bots including merchants & gamblers)
+    this._liquidateOversuppliedBagEquip(ch);
+
     // 2a-bis. Upgrade superior-base spare weapon in inventory so bots transition off low-tier +9 bases (e.g. +9 黑暗十字弓 -> 十字弓/獵人之弓/幽暗/沙哈)
     this._tryUpgradeSuperiorSpareWpn(bot, rng);
 
     // 2b. Merchant / Gambler / Balanced gamble-enhance worthy spare +0 gear for Exchange resale
     this._tryGambleResellSpareGear(bot, rng);
+
+    // Re-liquidate in case weapon swap returned an oversupplied old weapon into the bag
+    this._liquidateOversuppliedBagEquip(ch);
 
     // 3. List eligible items on the Exchange (Lv.45+; Merchant 15 slots / others 10 slots; 1000 global cap w/ 10% materials & 10% skill books reserved)
     const MARKET_GLOBAL_CAP = 1000;
@@ -2544,6 +2632,7 @@ export class WorldSimulator {
         if (myOpenCount + listedNow >= maxShelf || this.market.list.length >= MARKET_GLOBAL_CAP) break;
         const it = ch.inv[i];
         if (!it) continue;
+        if (this._isEquipOversupplied(it)) continue;
         const def = getItemDef(this.gd, it.n);
         const clean = cleanItemName(it.n);
         if (clean === '藍鑽' || clean === '祝福粉末' || /無法交易|無法上架/.test((def?.desc || []).join(''))) continue;
@@ -2735,6 +2824,7 @@ export class WorldSimulator {
       const keepForGamble = isSuperiorSpareWpn || isDarkKupuBase || (candGearTier !== 'low' && isGear && !hasEquipUpgrades(it) && !String(it.n).startsWith('★') && isGambleResalePers && (def.sell || 0) >= 1200 && !def.noEnh && def.type !== '飾品');
 
       const isPirateOrMambo = /^(藍海賊|曼波)/.test(clean);
+      if (this._isEquipOversupplied(it)) continue;
       const isUnfinishedCursed = isGear && !def?.noEnh && it.bl === '詛咒的' && !isCursedMiracleGear(this.gd, it);
       const isHighTier = isBook || isBlessPrefixScroll(clean) || it.n.startsWith('★') || /^古代.+臂甲$/.test(clean) || clean === '德雷克的戒指' || /^曼波/.test(clean) || (isGear && (hasEquipUpgrades(it) || (def.sell || 0) >= 1500));
       const listProb = keepForGamble ? 0.35 : (isHighTier ? 1.0 : (isPirateOrMambo ? 0.85 : (isGear || isScrollOrProp ? 0.55 : 0.45)));
@@ -2969,6 +3059,7 @@ export class WorldSimulator {
     for (let i = ch.inv.length - 1; i >= 0 && processed < spec.maxItems; i--) {
       const it = ch.inv[i];
       if (!it || it.lock) continue;
+      if (this._isEquipOversupplied(it)) continue;
       const clean = cleanItemName(it.n);
       const def = getItemDef(this.gd, clean);
       if (!def || def.noEnh || (def.type !== '武器' && def.type !== '防具')) continue;
@@ -3103,6 +3194,7 @@ export class WorldSimulator {
   _createMarketListing(bot, invIdx, cnt, rng, fromSell = false) {
     const it = bot.char.inv[invIdx];
     if (!it) return;
+    if (this._isEquipOversupplied(it)) return;
     const clean = cleanItemName(it.n);
     if ((isNpcShopBaseItem(this.gd, clean) && !hasEquipUpgrades(it)) || isNearlyFreeOrJunk(this.gd, it)) {
       return;
@@ -3142,6 +3234,7 @@ export class WorldSimulator {
       relisted: false,
       discounted90: false
     });
+    this._recordMarketEquipAdded(itemCopy);
   }
 
   _botShopMarket(bot, rng, tickTrades, openByClean = null, openListArg = null) {
@@ -3243,9 +3336,10 @@ export class WorldSimulator {
       }
     }
     const craftNeedSet = new Set();
+    const craftNeedQty = new Map();
+    const bagQtyMap = new Map();
     if (pers !== 'merchant' && (ch.level || 1) >= 28) {
       const lv = ch.level || 1;
-      const bagQtyMap = new Map();
       for (const x of (ch.inv || [])) {
         if (!x) continue;
         const cn = cleanItemName(x.n);
@@ -3254,6 +3348,7 @@ export class WorldSimulator {
       for (const r of CRAFT_RECIPES) {
         const isYumiCross = r.out === '尤米弓' && lv >= 45;
         if (lv < r.minLv || (r.maxLv && lv > r.maxLv) || (!r.cls.includes(ch.cls) && !isYumiCross)) continue;
+        if (this._isEquipOversupplied({ n: r.out, en: 0 })) continue;
         const rTier = getGearTier(this.gd, r.out);
         if (rTier === 'low') continue;
         if ((bagQtyMap.get(r.out) || 0) > 0) continue;
@@ -3266,11 +3361,16 @@ export class WorldSimulator {
         }
         for (const [mn, reqCnt] of Object.entries(r.mats)) {
           if ((bagQtyMap.get(mn) || 0) < reqCnt) {
+            if (this._isEquipOversupplied({ n: mn, en: 0 })) {
+              const otherMatsReady = Object.entries(r.mats).every(([k, q]) => k === mn || (bagQtyMap.get(k) || 0) >= q);
+              if (!otherMatsReady) continue;
+            }
             craftNeedSet.add(mn);
+            craftNeedQty.set(mn, Math.max(craftNeedQty.get(mn) || 0, reqCnt));
             desiredNames.add(mn);
-            if (mn === '奧里哈魯根金屬板') { craftNeedSet.add('奧里哈魯根'); desiredNames.add('奧里哈魯根'); craftNeedSet.add('芮克妮的蛻皮'); desiredNames.add('芮克妮的蛻皮'); }
-            else if (mn === '覆上奧里哈魯根的角') { craftNeedSet.add('奧里哈魯根'); desiredNames.add('奧里哈魯根'); craftNeedSet.add('潘的角'); desiredNames.add('潘的角'); craftNeedSet.add('紅寶石'); desiredNames.add('紅寶石'); }
-            else if (mn === '奧里哈魯根的劍身') { craftNeedSet.add('奧里哈魯根'); desiredNames.add('奧里哈魯根'); craftNeedSet.add('精靈羽翼'); desiredNames.add('精靈羽翼'); }
+            if (mn === '奧里哈魯根金屬板') { craftNeedSet.add('奧里哈魯根'); craftNeedQty.set('奧里哈魯根', Math.max(craftNeedQty.get('奧里哈魯根') || 0, 30)); desiredNames.add('奧里哈魯根'); craftNeedSet.add('芮克妮的蛻皮'); craftNeedQty.set('芮克妮的蛻皮', Math.max(craftNeedQty.get('芮克妮的蛻皮') || 0, 1)); desiredNames.add('芮克妮的蛻皮'); }
+            else if (mn === '覆上奧里哈魯根的角') { craftNeedSet.add('奧里哈魯根'); craftNeedQty.set('奧里哈魯根', Math.max(craftNeedQty.get('奧里哈魯根') || 0, 80)); desiredNames.add('奧里哈魯根'); craftNeedSet.add('潘的角'); craftNeedQty.set('潘的角', Math.max(craftNeedQty.get('潘的角') || 0, 4)); desiredNames.add('潘的角'); craftNeedSet.add('紅寶石'); craftNeedQty.set('紅寶石', Math.max(craftNeedQty.get('紅寶石') || 0, 3)); desiredNames.add('紅寶石'); }
+            else if (mn === '奧里哈魯根的劍身') { craftNeedSet.add('奧里哈魯根'); craftNeedQty.set('奧里哈魯根', Math.max(craftNeedQty.get('奧里哈魯根') || 0, 150)); desiredNames.add('奧里哈魯根'); craftNeedSet.add('精靈羽翼'); craftNeedQty.set('精靈羽翼', Math.max(craftNeedQty.get('精靈羽翼') || 0, 3)); desiredNames.add('精靈羽翼'); }
           }
         }
       }
@@ -3429,7 +3529,7 @@ export class WorldSimulator {
           selfNeed = true;
           if (isEmptyTargetSlot) isUrgentEmptyBuy = true;
           if (isSuperiorWpnEmbryo) hasSuperiorSpareWpn = true;
-        } else if (pers === 'merchant' && !merchantBrake && flips < 1 && !hasEquipUpgrades(listing.item) && !String(listing.item.n).startsWith('★') && gambleSpareTargets < 3 && (usableWpnScrolls + usableArmScrolls) >= 4 && ch.gold >= Math.max(askPrice * 4, 500000)) {
+        } else if (pers === 'merchant' && !merchantBrake && flips < 1 && !hasEquipUpgrades(listing.item) && !String(listing.item.n).startsWith('★') && !this._isEquipOversupplied(listing.item) && gambleSpareTargets < 3 && (usableWpnScrolls + usableArmScrolls) >= 4 && ch.gold >= Math.max(askPrice * 4, 500000)) {
           const eqDef = getItemDef(this.gd, clean);
           if (eqDef && (eqDef.type === '武器' || eqDef.type === '防具') && candTier !== 'low' && !eqDef.noEnh && (eqDef.sell || 0) >= 1200 && askPrice <= fairPrice * 0.70) {
             want = true;
@@ -3509,7 +3609,7 @@ export class WorldSimulator {
 
       // Check targeted mid/high CRAFT_RECIPES material demand (Lv.28+ players actively collect mats for upgrades!)
       if (!want && craftNeedSet.size > 0 && !hasEquipUpgrades(listing.item) && askPrice <= ch.gold * 0.35) {
-        if (craftNeedSet.has(clean) && rng() < 0.72) { want = true; selfNeed = true; }
+        if (craftNeedSet.has(clean) && (bagQtyMap.get(clean) || 0) < (craftNeedQty.get(clean) || 1) && rng() < 0.72) { want = true; selfNeed = true; }
       }
 
       // High-turnover merchant arbitrage filter (stop buying slow low-demand clutter; obey >=55 bag / >=12 shelf brake)
@@ -3536,6 +3636,9 @@ export class WorldSimulator {
       }
 
       // Flip-limit protection (all equipment tiers, non-selfNeed arbitrage only; human listings never stamped)
+      if (want && !selfNeed && isGearItem && this._isEquipOversupplied(listing.item)) {
+        want = false;
+      }
       if (want && !selfNeed && isGearItem && !listing.isHumanOrder) {
         if ((pers === 'merchant' || pers === 'gambler') && flips >= 1) {
           want = false;
@@ -3629,6 +3732,10 @@ export class WorldSimulator {
             totalScrollMap.set(clean, invIt.cnt || 1);
           }
         }
+      }
+      bagQtyMap.set(clean, (bagQtyMap.get(clean) || 0) + buyCnt);
+      if (craftNeedSet.has(clean) && (bagQtyMap.get(clean) || 0) >= (craftNeedQty.get(clean) || 1)) {
+        craftNeedSet.delete(clean);
       }
       listing.status = 'sold';
       this._recordTrade(listing, ch.name, finalPrice, tax, net);
