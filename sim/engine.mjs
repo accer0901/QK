@@ -453,8 +453,8 @@ export const REFINE_RECIPES = [
   { out: '米索莉線', outQty: 1, gold: 0, mats: { '線': 1, '純粹的米索莉塊': 5 }, cap: 200, ashCap: 550, batchMax: 50 },
   { out: '精靈羽翼', outQty: 1, gold: 0, mats: { '米索莉線': 5, '元素石': 2 }, cap: 10, batchMax: 2 },
   { out: '奧里哈魯根', outQty: 1, gold: 0, mats: { '純粹的米索莉塊': 10 }, cap: 200, ashCap: 1100, keepSrcMin: { '純粹的米索莉塊': 40 }, batchMax: 50 },
-  { out: '芮克妮的網', outQty: 1, gold: 0, mats: { '安特的樹枝': 2 }, cap: 55, batchMax: 2 },
-  { out: '芮克妮的蛻皮', outQty: 1, gold: 0, mats: { '安特的樹皮': 3 }, cap: 15, batchMax: 5 },
+  { out: '芮克妮的網', outQty: 1, gold: 0, mats: { '安特的樹枝': 2 }, cap: 55, batchMax: 10 },
+  { out: '芮克妮的蛻皮', outQty: 1, gold: 0, mats: { '安特的樹皮': 3 }, cap: 15, batchMax: 10 },
   { out: '奧里哈魯根金屬板', outQty: 1, gold: 0, mats: { '奧里哈魯根': 30, '芮克妮的蛻皮': 1 }, cap: 15, keepSrcMin: { '奧里哈魯根': 40 }, batchMax: 5 },
   { out: '米索莉金屬板', outQty: 1, gold: 0, mats: { '純粹的米索莉塊': 50, '芮克妮的蛻皮': 1 }, cap: 6, keepSrcMin: { '純粹的米索莉塊': 40 }, batchMax: 2 },
   { out: '魔法笛子', outQty: 1, gold: 0, mats: { '安特的樹皮': 1, '奧里哈魯根': 10 }, cap: 4, keepSrcMin: { '安特的樹皮': 3, '奧里哈魯根': 30 }, batchMax: 2 },
@@ -2315,19 +2315,16 @@ export class WorldSimulator {
 
   _buildBotMarketShelfContext(ch) {
     const MARKET_GLOBAL_CAP = 1200;
-    const MARKET_MAT_RESERVE = Math.round(MARKET_GLOBAL_CAP * 0.10);
     const MARKET_BOOK_RESERVE = Math.round(MARKET_GLOBAL_CAP * 0.10);
-    const MARKET_MAX_NON_MAT = MARKET_GLOBAL_CAP - MARKET_MAT_RESERVE;
     const MARKET_MAX_NON_BOOK = MARKET_GLOBAL_CAP - MARKET_BOOK_RESERVE;
-    const MARKET_MAX_OTHER = MARKET_GLOBAL_CAP - MARKET_MAT_RESERVE - MARKET_BOOK_RESERVE;
+    const MARKET_MAT_SAME_ITEM_CAP = 5;
     const canUseMarket = (ch.level || 1) >= 45;
     const maxShelf = ch.personality === 'merchant' ? 15 : 10;
     let myOpenCount = 0;
-    let nonMatOpenCount = 0;
     let nonBookOpenCount = 0;
-    let otherOpenCount = 0;
     const sellerItemCount = new Map();
     const globalBookCount = new Map();
+    const globalMatCount = new Map();
     const classifyMarketCat = (rawName) => {
       const cn = cleanItemName(rawName || '');
       const isM = isSellableMaterial(cn);
@@ -2338,10 +2335,11 @@ export class WorldSimulator {
       for (const l of this.market.list) {
         if (l.status !== 'open' || !l.item) continue;
         const { isM, isB } = classifyMarketCat(l.item.n);
-        if (!isM) nonMatOpenCount++;
         if (!isB) nonBookOpenCount++;
-        if (!isM && !isB) otherOpenCount++;
-        if (isB) {
+        if (isM) {
+          const matCn = cleanItemName(l.item.n);
+          globalMatCount.set(matCn, (globalMatCount.get(matCn) || 0) + 1);
+        } else if (isB) {
           const bkCn = cleanItemName(l.item.n);
           globalBookCount.set(bkCn, (globalBookCount.get(bkCn) || 0) + 1);
         }
@@ -2363,26 +2361,30 @@ export class WorldSimulator {
     const canAcceptMarketCat = (rawName) => {
       if (!hasShelfSpace()) return false;
       const { isM, isB } = classifyMarketCat(rawName);
-      if (isM) return nonBookOpenCount < MARKET_MAX_NON_BOOK;
+      if (isM) {
+        const clean = cleanItemName(rawName);
+        if ((globalMatCount.get(clean) || 0) >= MARKET_MAT_SAME_ITEM_CAP) return false;
+        return nonBookOpenCount < MARKET_MAX_NON_BOOK;
+      }
       if (isB) {
-        if (nonMatOpenCount >= MARKET_MAX_NON_MAT) return false;
         const clean = cleanItemName(rawName);
         const skName = extractSkillName(clean);
         const skDef = skName ? this.gd.skills?.find(s => s.n === skName || s.id === 'sk_' + skName) : null;
         if ((skDef?.tier || 0) >= 7 && (globalBookCount.get(clean) || 0) >= 4) return false;
         return true;
       }
-      return otherOpenCount < MARKET_MAX_OTHER && nonMatOpenCount < MARKET_MAX_NON_MAT && nonBookOpenCount < MARKET_MAX_NON_BOOK;
+      return nonBookOpenCount < MARKET_MAX_NON_BOOK;
     };
     const markListedKey = (it) => {
       const k = itemKeyOf(it);
       sellerItemCount.set(k, (sellerItemCount.get(k) || 0) + 1);
       listedNow++;
       const { isM, isB } = classifyMarketCat(it.n);
-      if (!isM) nonMatOpenCount++;
       if (!isB) nonBookOpenCount++;
-      if (!isM && !isB) otherOpenCount++;
-      if (isB) {
+      if (isM) {
+        const matCn = cleanItemName(it.n);
+        globalMatCount.set(matCn, (globalMatCount.get(matCn) || 0) + 1);
+      } else if (isB) {
         const bkCn = cleanItemName(it.n);
         globalBookCount.set(bkCn, (globalBookCount.get(bkCn) || 0) + 1);
       }
@@ -2798,7 +2800,7 @@ export class WorldSimulator {
     // Re-liquidate in case weapon swap returned an oversupplied old weapon into the bag
     this._liquidateOversuppliedBagEquip(ch);
 
-    // 3. List eligible items on the Exchange (Lv.45+; Merchant 15 slots / others 10 slots; 1200 global cap w/ 10% materials & 10% skill books reserved)
+    // 3. List eligible items on the Exchange (Lv.45+; Merchant 15 slots / others 10 slots; 1200 global cap w/ 10% skill books reserved & max 5 open listings per material)
     const { canUseMarket, canListKey, canAcceptMarketCat, markListedKey, hasShelfSpace, getListedNow } = marketCtx;
     const masteryNeedMap = this._buildMasteryNeedMap(ch);
     const getMastNeed = (c) => masteryNeedMap.get(c) || 0;
