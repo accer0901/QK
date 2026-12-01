@@ -471,15 +471,15 @@ export const REFINE_RECIPES = [
   { out: '詛咒的皮革(火)', outQty: 1, gold: 500, mats: { '奇美拉之皮(獅子)': 5 }, cap: 100 },
   { out: '詛咒的皮革(地)', outQty: 1, gold: 500, mats: { '奇美拉之皮(蛇)': 5 }, cap: 100 },
   { out: '詛咒的皮革(風)', outQty: 1, gold: 500, mats: { '奇美拉之皮(山羊)': 5 }, cap: 100 },
-  // 兩階段寶石提煉（高門檻 + 保留來源原料 + 機率節流，避免搶光屬性斗篷/腰帶/尤米弓材料）
-  { out: '品質鑽石', outQty: 1, gold: 10000, mats: { '鑽石': 50 }, cap: 4, minLv: 30, prob: 0.35, keepSrcMin: { '鑽石': 35 } },
-  { out: '品質紅寶石', outQty: 1, gold: 10000, mats: { '紅寶石': 50 }, cap: 4, minLv: 30, prob: 0.35, keepSrcMin: { '紅寶石': 35 } },
-  { out: '品質藍寶石', outQty: 1, gold: 10000, mats: { '藍寶石': 50 }, cap: 4, minLv: 30, prob: 0.35, keepSrcMin: { '藍寶石': 35 } },
-  { out: '品質綠寶石', outQty: 1, gold: 10000, mats: { '綠寶石': 50 }, cap: 4, minLv: 30, prob: 0.35, keepSrcMin: { '綠寶石': 35 } },
-  { out: '高品質鑽石', outQty: 1, gold: 50000, mats: { '品質鑽石': 10 }, cap: 3, minLv: 35, prob: 0.35, keepSrcMin: { '品質鑽石': 2 } },
-  { out: '高品質紅寶石', outQty: 1, gold: 50000, mats: { '品質紅寶石': 10 }, cap: 3, minLv: 35, prob: 0.35, keepSrcMin: { '品質紅寶石': 5 } },
-  { out: '高品質藍寶石', outQty: 1, gold: 50000, mats: { '品質藍寶石': 10 }, cap: 3, minLv: 35, prob: 0.35, keepSrcMin: { '品質藍寶石': 5 } },
-  { out: '高品質綠寶石', outQty: 1, gold: 50000, mats: { '品質綠寶石': 10 }, cap: 3, minLv: 35, prob: 0.35, keepSrcMin: { '品質綠寶石': 5 } }
+  // 兩階段寶石提煉（適度門檻 + 保留來源原料，讓玩家能從品質順利進階至高品質並供應市場）
+  { out: '品質鑽石', outQty: 1, gold: 10000, mats: { '鑽石': 50 }, cap: 16, minLv: 30, prob: 0.50, keepSrcMin: { '鑽石': 30 } },
+  { out: '品質紅寶石', outQty: 1, gold: 10000, mats: { '紅寶石': 50 }, cap: 16, minLv: 30, prob: 0.50, keepSrcMin: { '紅寶石': 30 } },
+  { out: '品質藍寶石', outQty: 1, gold: 10000, mats: { '藍寶石': 50 }, cap: 16, minLv: 30, prob: 0.50, keepSrcMin: { '藍寶石': 30 } },
+  { out: '品質綠寶石', outQty: 1, gold: 10000, mats: { '綠寶石': 50 }, cap: 16, minLv: 30, prob: 0.50, keepSrcMin: { '綠寶石': 30 } },
+  { out: '高品質鑽石', outQty: 1, gold: 50000, mats: { '品質鑽石': 10 }, cap: 5, minLv: 35, prob: 0.50, keepSrcMin: { '品質鑽石': 2 } },
+  { out: '高品質紅寶石', outQty: 1, gold: 50000, mats: { '品質紅寶石': 10 }, cap: 5, minLv: 35, prob: 0.50, keepSrcMin: { '品質紅寶石': 2 } },
+  { out: '高品質藍寶石', outQty: 1, gold: 50000, mats: { '品質藍寶石': 10 }, cap: 5, minLv: 35, prob: 0.50, keepSrcMin: { '品質藍寶石': 2 } },
+  { out: '高品質綠寶石', outQty: 1, gold: 50000, mats: { '品質綠寶石': 10 }, cap: 5, minLv: 35, prob: 0.50, keepSrcMin: { '品質綠寶石': 2 } }
 ];
 
 const REFINED_MAT_NAMES = new Set(REFINE_RECIPES.map(r => r.out));
@@ -1983,7 +1983,7 @@ export class WorldSimulator {
     const gemIdx = ch.inv.findIndex(x => {
       const gn = cleanItemName(x.n);
       if (!gemOrder.includes(gn) || (x.cnt || 1) <= 0) return false;
-      if (gn.startsWith('高品質') && (x.cnt || 1) <= 2) return false;
+      if ((gn.startsWith('高品質') || gn.startsWith('品質')) && (x.cnt || 1) <= 2) return false;
       return true;
     });
     const socketSlots = ['wpn', 'armor', 'helm', 'cloak', 'shield', 'glove', 'boots', 'ring1'].filter(s => ch.eq[s] && (ch.eq[s].dia || []).length < 2);
@@ -2327,7 +2327,7 @@ export class WorldSimulator {
       '火之氣息': 5, '水之氣息': 5, '地之氣息': 5, '風之氣息': 5,
       '惡魔之氣息': 10, '黑色血痕': 10, 'BOSS結晶': 5,
       '紅寶石': 30, '藍寶石': 30, '綠寶石': 30, '鑽石': 30,
-      '品質紅寶石': 5, '品質藍寶石': 5, '品質綠寶石': 5, '品質鑽石': 5,
+      '品質紅寶石': 2, '品質藍寶石': 2, '品質綠寶石': 2, '品質鑽石': 2,
       '高品質鑽石': ch.cls === 'mage' ? 0 : 1,
       '高品質藍寶石': ch.cls === 'mage' ? 1 : 0,
       '高品質紅寶石': 1,
@@ -2340,7 +2340,7 @@ export class WorldSimulator {
     const isBulkOre = /^(粗糙的米索莉塊|金屬塊|銀礦石)$/.test(clean);
     const isMediumBulkMat = /^(潘的鬃毛|蘑菇汁|安特的樹枝)$/.test(clean);
     const isRareMat = /龍鱗|之氣息|黑色血痕|惡魔之氣息|BOSS結晶|黑色米索莉|純粹的米索莉塊|高品質|古代鑰匙/.test(clean);
-    const minBatch = isRareMat ? 1 : 2;
+    const minBatch = (isRareMat || /^品質/.test(clean)) ? 1 : 2;
     const maxPack = isBulkOre ? 1000 : (isMediumBulkMat ? 100 : (isRareMat ? 5 : 50));
     return { surplusMat, minBatch, maxPack };
   }
@@ -2775,6 +2775,15 @@ export class WorldSimulator {
             const batchCnt = Math.min(avail, maxBatch);
             markListedKey(it);
             this._createMarketListing(bot, i, batchCnt, rng, true);
+          }
+          continue;
+        }
+        if (/^高?品質(鑽石|紅寶石|藍寶石|綠寶石)$/.test(clean)) {
+          const plan = this._getMaterialListingPlan(ch, clean, it.cnt || 1, getMastNeed(clean));
+          if (plan.surplusMat >= plan.minBatch && canListKey(it) && rng() < (ch.basicMatFarmer ? 0.92 : 0.80)) {
+            const batchCnt = Math.min(plan.surplusMat, plan.maxPack);
+            markListedKey(it);
+            this._createMarketListing(bot, i, batchCnt, rng);
           }
           continue;
         }
