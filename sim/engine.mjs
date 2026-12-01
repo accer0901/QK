@@ -472,14 +472,14 @@ export const REFINE_RECIPES = [
   { out: '詛咒的皮革(地)', outQty: 1, gold: 500, mats: { '奇美拉之皮(蛇)': 5 }, cap: 100 },
   { out: '詛咒的皮革(風)', outQty: 1, gold: 500, mats: { '奇美拉之皮(山羊)': 5 }, cap: 100 },
   // 兩階段寶石提煉（適度門檻 + 保留來源原料，讓玩家能從品質順利進階至高品質並供應市場）
-  { out: '品質鑽石', outQty: 1, gold: 10000, mats: { '鑽石': 50 }, cap: 16, minLv: 30, prob: 0.50, keepSrcMin: { '鑽石': 30 } },
-  { out: '品質紅寶石', outQty: 1, gold: 10000, mats: { '紅寶石': 50 }, cap: 16, minLv: 30, prob: 0.50, keepSrcMin: { '紅寶石': 30 } },
-  { out: '品質藍寶石', outQty: 1, gold: 10000, mats: { '藍寶石': 50 }, cap: 16, minLv: 30, prob: 0.50, keepSrcMin: { '藍寶石': 30 } },
-  { out: '品質綠寶石', outQty: 1, gold: 10000, mats: { '綠寶石': 50 }, cap: 16, minLv: 30, prob: 0.50, keepSrcMin: { '綠寶石': 30 } },
-  { out: '高品質鑽石', outQty: 1, gold: 50000, mats: { '品質鑽石': 10 }, cap: 5, minLv: 35, prob: 0.50, keepSrcMin: { '品質鑽石': 2 } },
-  { out: '高品質紅寶石', outQty: 1, gold: 50000, mats: { '品質紅寶石': 10 }, cap: 5, minLv: 35, prob: 0.50, keepSrcMin: { '品質紅寶石': 2 } },
-  { out: '高品質藍寶石', outQty: 1, gold: 50000, mats: { '品質藍寶石': 10 }, cap: 5, minLv: 35, prob: 0.50, keepSrcMin: { '品質藍寶石': 2 } },
-  { out: '高品質綠寶石', outQty: 1, gold: 50000, mats: { '品質綠寶石': 10 }, cap: 5, minLv: 35, prob: 0.50, keepSrcMin: { '品質綠寶石': 2 } }
+  { out: '品質鑽石', outQty: 1, gold: 10000, mats: { '鑽石': 50 }, cap: 16, batchMax: 5, minLv: 30, prob: 0.50, keepSrcMin: { '鑽石': 30 } },
+  { out: '品質紅寶石', outQty: 1, gold: 10000, mats: { '紅寶石': 50 }, cap: 16, batchMax: 5, minLv: 30, prob: 0.50, keepSrcMin: { '紅寶石': 30 } },
+  { out: '品質藍寶石', outQty: 1, gold: 10000, mats: { '藍寶石': 50 }, cap: 16, batchMax: 5, minLv: 30, prob: 0.50, keepSrcMin: { '藍寶石': 30 } },
+  { out: '品質綠寶石', outQty: 1, gold: 10000, mats: { '綠寶石': 50 }, cap: 16, batchMax: 5, minLv: 30, prob: 0.50, keepSrcMin: { '綠寶石': 30 } },
+  { out: '高品質鑽石', outQty: 1, gold: 50000, mats: { '品質鑽石': 10 }, cap: 5, batchMax: 5, minLv: 35, prob: 0.50, keepSrcMin: { '品質鑽石': 2 } },
+  { out: '高品質紅寶石', outQty: 1, gold: 50000, mats: { '品質紅寶石': 10 }, cap: 5, batchMax: 5, minLv: 35, prob: 0.50, keepSrcMin: { '品質紅寶石': 2 } },
+  { out: '高品質藍寶石', outQty: 1, gold: 50000, mats: { '品質藍寶石': 10 }, cap: 5, batchMax: 5, minLv: 35, prob: 0.50, keepSrcMin: { '品質藍寶石': 2 } },
+  { out: '高品質綠寶石', outQty: 1, gold: 50000, mats: { '品質綠寶石': 10 }, cap: 5, batchMax: 5, minLv: 35, prob: 0.50, keepSrcMin: { '品質綠寶石': 2 } }
 ];
 
 const REFINED_MAT_NAMES = new Set(REFINE_RECIPES.map(r => r.out));
@@ -1699,7 +1699,7 @@ export class WorldSimulator {
         if (r.minLv && (ch.level || 1) < r.minLv) continue;
         if (r.skipCls && ch.cls === r.skipCls) continue;
         const targetCap = (hasAshes && r.ashCap) ? r.ashCap : r.cap;
-        const maxRepeats = r.prob ? 1 : (r.batchMax || 1);
+        const maxRepeats = r.batchMax || 1;
         for (let rep = 0; rep < maxRepeats; rep++) {
           if ((ch.gold || 0) < r.gold) break;
           if (invCountAll(r.out) >= targetCap) break;
@@ -1711,7 +1711,7 @@ export class WorldSimulator {
             if (avail < need) { ok = false; break; }
           }
           if (!ok) break;
-          if (r.prob && rng() >= r.prob) break;
+          if (r.prob && rng() >= r.prob) continue;
           ch.gold -= r.gold;
           for (const [mn, need] of Object.entries(r.mats)) consumeMat(mn, need);
           addItemToInv(this.gd, ch, r.out, r.outQty || 1);
