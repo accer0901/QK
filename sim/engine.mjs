@@ -460,7 +460,10 @@ const REFINE_RECIPES = [
   { out: '魔法笛子', outQty: 1, gold: 0, mats: { '安特的樹皮': 1, '奧里哈魯根': 10 }, cap: 4, keepSrcMin: { '安特的樹皮': 3, '奧里哈魯根': 30 } },
   { out: '潘的角', outQty: 1, gold: 0, mats: { '魔法笛子': 1 }, cap: 4 },
   { out: '覆上奧里哈魯根的角', outQty: 1, gold: 0, mats: { '潘的角': 4, '奧里哈魯根': 80, '紅寶石': 3 }, cap: 1, minLv: 30 },
+  { out: '覆上米索莉的角', outQty: 1, gold: 0, mats: { '潘的角': 2, '純粹的米索莉塊': 80 }, cap: 1, minLv: 16, keepSrcMin: { '純粹的米索莉塊': 40 } },
   { out: '奧里哈魯根的劍身', outQty: 1, gold: 0, mats: { '精靈羽翼': 3, '紅寶石': 3, '奧里哈魯根': 150 }, cap: 1, minLv: 30 },
+  { out: '短劍的劍身', outQty: 1, gold: 0, mats: { '精靈羽翼': 1, '純粹的米索莉塊': 50 }, cap: 1, minLv: 18, keepSrcMin: { '純粹的米索莉塊': 40 } },
+  { out: '長劍的劍身', outQty: 1, gold: 0, mats: { '精靈羽翼': 3, '純粹的米索莉塊': 150 }, cap: 1, minLv: 25, keepSrcMin: { '純粹的米索莉塊': 40 } },
   { out: '精靈粉末', outQty: 20, gold: 0, mats: { '元素石': 1 }, cap: 20 },
   { out: '銀', outQty: 1, gold: 500, mats: { '銀礦石': 10 }, cap: 30, skipCls: 'knight' },
   { out: '高級皮革', outQty: 1, gold: 0, mats: { '皮革': 20 }, cap: 35 },
@@ -1827,7 +1830,7 @@ export class WorldSimulator {
     }
 
     const UPGRADE_BASE_NAMES = new Set([
-      '身體腰帶', '精神腰帶', '靈魂腰帶', '銀光鋼爪', '銀光雙刀', '精靈皮盔'
+      '身體腰帶', '精神腰帶', '靈魂腰帶', '銀光鋼爪', '銀光雙刀', '精靈皮盔', '木盾'
     ]);
 
     const openMarketCounts = new Map();
@@ -1839,20 +1842,24 @@ export class WorldSimulator {
 
     for (const r of CRAFT_RECIPES) {
       const lv = ch.level || 1;
-      const isElmBase = r.out === '精靈皮盔'
-        && !this._isEquipOversupplied({ n: '艾爾穆的祝福', en: 0 })
-        && invCountAll('艾爾穆的祝福') < 1
-        && (ch.cls === 'elf' || (lv >= 45 && (openMarketCounts.get('艾爾穆的祝福') || 0) < 4));
-      if (lv < r.minLv || (!isElmBase && r.maxLv && lv > r.maxLv)) continue;
+      const shieldCur = ch.eq?.shield;
+      const shieldWantsSpirit = !shieldCur || getGearTier(this.gd, shieldCur.n) === 'low'
+        || scoreItemForChar(this.gd, ch, { n: '精靈盾牌', en: 0 }) > scoreItemForChar(this.gd, ch, { n: shieldCur.n, en: 0 });
+      const isCraftUpgradeBase = (
+        (r.out === '精靈皮盔' && !this._isEquipOversupplied({ n: '艾爾穆的祝福', en: 0 }) && invCountAll('艾爾穆的祝福') < 1
+          && (ch.cls === 'elf' || (lv >= 45 && (openMarketCounts.get('艾爾穆的祝福') || 0) < 4)))
+        || (r.out === '木盾' && !this._isEquipOversupplied({ n: '精靈盾牌', en: 0 }) && invCountAll('精靈盾牌') < 1 && shieldWantsSpirit)
+      );
+      if (lv < r.minLv || (!isCraftUpgradeBase && r.maxLv && lv > r.maxLv)) continue;
       if (this._isEquipOversupplied({ n: r.out, en: 0 })) continue;
       // Do not craft low-tier equipment (starter/newbie drops handle early game); keep cross-class crafting for mid/high gear
       const outTier = getGearTier(this.gd, r.out);
-      if (outTier === 'low' && !isElmBase) continue;
+      if (outTier === 'low' && !isCraftUpgradeBase) continue;
 
       const isOwnCls = r.cls.includes(ch.cls);
       if (!isOwnCls && lv < 45) continue;
       const outDef = getItemDef(this.gd, r.out);
-      if (!isOwnCls && !isElmBase && (outDef?.sell || 0) < 1500) continue;
+      if (!isOwnCls && !isCraftUpgradeBase && (outDef?.sell || 0) < 1500) continue;
       if (invCountAll(r.out) >= 1) continue;
 
       // Prevent Exchange oversupply for cross-class crafting; phase out cross-class 十字弓 in late game so 尤米弓 takes over
@@ -2822,11 +2829,13 @@ export class WorldSimulator {
       }
 
       // Cheap unmodified basic gear (<=200 sell value, not noSell event/set gear & not needed for mastery) goes straight to NPC instead of clogging Exchange/bag
-      const keepElmHelmBase = clean === '精靈皮盔'
-        && (ch.cls === 'elf' || (ch.level || 1) >= 45)
-        && !this._isEquipOversupplied({ n: '艾爾穆的祝福', en: 0 })
-        && !ch.inv.some((x, xi) => xi > i && cleanItemName(x?.n) === '精靈皮盔');
-      if (isGear && !it.n.startsWith('★') && !hasEquipUpgrades(it) && masteryNeedQty === 0 && !keepElmHelmBase && !def?.noSell && (def.sell || 0) <= 200) {
+      const upgradeTargetMap = { '精靈皮盔': '艾爾穆的祝福', '木盾': '精靈盾牌' };
+      const upgradeTargetName = upgradeTargetMap[clean];
+      const keepCraftUpgradeBase = !!(upgradeTargetName
+        && (clean !== '精靈皮盔' || ch.cls === 'elf' || (ch.level || 1) >= 45)
+        && !this._isEquipOversupplied({ n: upgradeTargetName, en: 0 })
+        && !ch.inv.some((x, xi) => xi > i && cleanItemName(x?.n) === clean));
+      if (isGear && !it.n.startsWith('★') && !hasEquipUpgrades(it) && masteryNeedQty === 0 && !keepCraftUpgradeBase && !def?.noSell && (def.sell || 0) <= 200) {
         ch.gold += Math.max(1, def.sell || 10);
         removeItemFromInv(ch, i, 1);
         continue;
@@ -2853,7 +2862,7 @@ export class WorldSimulator {
       const isHighTier = isBook || isBlessPrefixScroll(clean) || it.n.startsWith('★') || /^古代.+臂甲$/.test(clean) || clean === '德雷克的戒指' || /^曼波/.test(clean) || (isGear && (hasEquipUpgrades(it) || (def.sell || 0) >= 1500));
       const listProb = keepForGamble ? 0.35 : (isHighTier ? 1.0 : (isPirateOrMambo ? 0.85 : (isGear || isScrollOrProp ? 0.55 : 0.45)));
 
-      if (!keepElmHelmBase && !isHalfEnhanced && !isUnfinishedCursed && canListThis && canListKey(it) && rng() < listProb) {
+      if (!keepCraftUpgradeBase && !isHalfEnhanced && !isUnfinishedCursed && canListThis && canListKey(it) && rng() < listProb) {
         const batchCnt = (isGear || isBook) ? 1 : Math.min(it.cnt || 1, 5);
         markListedKey(it);
         this._createMarketListing(bot, i, batchCnt, rng);
@@ -2864,7 +2873,7 @@ export class WorldSimulator {
       const npcThreshold = canUseMarket ? 52 : 32;
       if (def?.noSell && isPirateOrMambo && !hasEquipUpgrades(it) && ch.inv.length > 54) {
         removeItemFromInv(ch, i, 1);
-      } else if (!keepElmHelmBase && !isHalfEnhanced && !isUnfinishedCursed && !keepForGamble && masteryNeedQty === 0 && !isHighTier && !def?.noSell && !isAnyScroll(clean) && (ch.inv.length > npcThreshold || (!canUseMarket && !isBook && !isGear && rng() < 0.35) || (isGear && ch.inv.length > (canUseMarket ? 44 : 28) && !it.n.startsWith('★') && !hasEquipUpgrades(it)))) {
+      } else if (!keepCraftUpgradeBase && !isHalfEnhanced && !isUnfinishedCursed && !keepForGamble && masteryNeedQty === 0 && !isHighTier && !def?.noSell && !isAnyScroll(clean) && (ch.inv.length > npcThreshold || (!canUseMarket && !isBook && !isGear && rng() < 0.35) || (isGear && ch.inv.length > (canUseMarket ? 44 : 28) && !it.n.startsWith('★') && !hasEquipUpgrades(it)))) {
         const sellGold = Math.max(1, (def && def.sell && def.sell < 1000000) ? def.sell : 10) * (isGear ? 1 : (it.cnt || 1));
         ch.gold += sellGold;
         if (isGear) removeItemFromInv(ch, i, 1);
