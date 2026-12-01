@@ -450,7 +450,7 @@ const REFINE_RECIPES = [
   { out: '安特的樹皮', outQty: 1, gold: 0, mats: { '蘑菇汁': 1 }, cap: 12 },
   { out: '純粹的米索莉塊', outQty: 20, gold: 0, mats: { '粗糙的米索莉塊': 1 }, cap: 500, batchMax: 10 },
   { out: '線', outQty: 1, gold: 0, mats: { '潘的鬃毛': 1 }, cap: 20 },
-  { out: '米索莉線', outQty: 1, gold: 0, mats: { '線': 1, '純粹的米索莉塊': 5 }, cap: 55, ashCap: 520, batchMax: 5 },
+  { out: '米索莉線', outQty: 1, gold: 0, mats: { '線': 1, '純粹的米索莉塊': 5 }, cap: 165, ashCap: 520, batchMax: 5 },
   { out: '精靈羽翼', outQty: 1, gold: 0, mats: { '米索莉線': 5, '元素石': 2 }, cap: 10 },
   { out: '奧里哈魯根', outQty: 1, gold: 0, mats: { '純粹的米索莉塊': 10 }, cap: 180, ashCap: 1020, keepSrcMin: { '純粹的米索莉塊': 40 }, batchMax: 5 },
   { out: '芮克妮的網', outQty: 1, gold: 0, mats: { '安特的樹枝': 2 }, cap: 55 },
@@ -1667,7 +1667,20 @@ export class WorldSimulator {
     // 1. Intermediate material refining (respecting Mastery reserves, keepSrcMin & caps)
     if (ch.inv.length > 0) {
       const hasAshes = invCountAll('阿西塔基奧的灰燼') >= 50;
+      const needsOriHorn = (ch.level || 1) >= 30
+        && invCountAll('覆上奧里哈魯根的角') < 1
+        && invCountSafe('潘的角') >= 4
+        && invCountSafe('紅寶石') >= 3;
+      const needsOriPlate = invCountAll('奧里哈魯根金屬板') < 12 && invCountSafe('芮克妮的蛻皮') >= 1;
+      if (needsOriHorn && needsOriPlate) {
+        if (ch._oriChoice !== 'horn' && ch._oriChoice !== 'plate') {
+          ch._oriChoice = rng() < 0.5 ? 'horn' : 'plate';
+        }
+      } else {
+        delete ch._oriChoice;
+      }
       for (const r of REFINE_RECIPES) {
+        if (r.out === '奧里哈魯根金屬板' && ch._oriChoice === 'horn') continue;
         if (r.minLv && (ch.level || 1) < r.minLv) continue;
         if (r.skipCls && ch.cls === r.skipCls) continue;
         const targetCap = (hasAshes && r.ashCap) ? r.ashCap : r.cap;
@@ -1687,6 +1700,9 @@ export class WorldSimulator {
           ch.gold -= r.gold;
           for (const [mn, need] of Object.entries(r.mats)) consumeMat(mn, need);
           addItemToInv(this.gd, ch, r.out, r.outQty || 1);
+          if (r.out === '奧里哈魯根金屬板' || r.out === '覆上奧里哈魯根的角') {
+            delete ch._oriChoice;
+          }
         }
       }
     }
@@ -1811,7 +1827,7 @@ export class WorldSimulator {
     }
 
     const UPGRADE_BASE_NAMES = new Set([
-      '身體腰帶', '精神腰帶', '靈魂腰帶', '銀光鋼爪', '銀光雙刀'
+      '身體腰帶', '精神腰帶', '靈魂腰帶', '銀光鋼爪', '銀光雙刀', '精靈皮盔'
     ]);
 
     const openMarketCounts = new Map();
@@ -1823,16 +1839,20 @@ export class WorldSimulator {
 
     for (const r of CRAFT_RECIPES) {
       const lv = ch.level || 1;
-      if (lv < r.minLv || (r.maxLv && lv > r.maxLv)) continue;
+      const isElmBase = r.out === '精靈皮盔'
+        && !this._isEquipOversupplied({ n: '艾爾穆的祝福', en: 0 })
+        && invCountAll('艾爾穆的祝福') < 1
+        && (ch.cls === 'elf' || (lv >= 45 && (openMarketCounts.get('艾爾穆的祝福') || 0) < 4));
+      if (lv < r.minLv || (!isElmBase && r.maxLv && lv > r.maxLv)) continue;
       if (this._isEquipOversupplied({ n: r.out, en: 0 })) continue;
       // Do not craft low-tier equipment (starter/newbie drops handle early game); keep cross-class crafting for mid/high gear
       const outTier = getGearTier(this.gd, r.out);
-      if (outTier === 'low') continue;
+      if (outTier === 'low' && !isElmBase) continue;
 
       const isOwnCls = r.cls.includes(ch.cls);
       if (!isOwnCls && lv < 45) continue;
       const outDef = getItemDef(this.gd, r.out);
-      if (!isOwnCls && (outDef?.sell || 0) < 1500) continue;
+      if (!isOwnCls && !isElmBase && (outDef?.sell || 0) < 1500) continue;
       if (invCountAll(r.out) >= 1) continue;
 
       // Prevent Exchange oversupply for cross-class crafting; phase out cross-class 十字弓 in late game so 尤米弓 takes over
@@ -2723,7 +2743,7 @@ export class WorldSimulator {
         const canCrossYumi = ch.cls === 'elf' || (ch.level || 1) >= 45;
         const resByItem = {
           '銀礦石': ch.cls === 'knight' ? 10000 : (ch.cls === 'dark' ? 30 : 0),
-          '純粹的米索莉塊': isElfLine ? 120 : 15, '奧里哈魯根': (isElfLine || canCrossYumi) ? 160 : 20, '米索莉線': (isElfLine || canCrossYumi) ? 55 : 10,
+          '純粹的米索莉塊': isElfLine ? 120 : 15, '奧里哈魯根': (isElfLine || canCrossYumi) ? 160 : 20, '米索莉線': (isElfLine || canCrossYumi) ? 165 : 10,
           '精靈羽翼': isElfLine ? 10 : 0, '元素石': isElfLine ? 12 : 6,
           '安特的樹皮': (isElfLine || canCrossYumi) ? 10 : 0, '安特的樹枝': isElfLine ? 25 : 0, '潘的鬃毛': (isElfLine || canCrossYumi) ? 15 : 0,
           '線': (isElfLine || canCrossYumi) ? 20 : 0, '芮克妮的網': isElfLine ? 50 : 0, '芮克妮的蛻皮': (isElfLine || canCrossYumi) ? 10 : 0, '蘑菇汁': (isElfLine || canCrossYumi) ? 10 : 0,
@@ -2802,7 +2822,11 @@ export class WorldSimulator {
       }
 
       // Cheap unmodified basic gear (<=200 sell value, not noSell event/set gear & not needed for mastery) goes straight to NPC instead of clogging Exchange/bag
-      if (isGear && !it.n.startsWith('★') && !hasEquipUpgrades(it) && masteryNeedQty === 0 && !def?.noSell && (def.sell || 0) <= 200) {
+      const keepElmHelmBase = clean === '精靈皮盔'
+        && (ch.cls === 'elf' || (ch.level || 1) >= 45)
+        && !this._isEquipOversupplied({ n: '艾爾穆的祝福', en: 0 })
+        && !ch.inv.some((x, xi) => xi > i && cleanItemName(x?.n) === '精靈皮盔');
+      if (isGear && !it.n.startsWith('★') && !hasEquipUpgrades(it) && masteryNeedQty === 0 && !keepElmHelmBase && !def?.noSell && (def.sell || 0) <= 200) {
         ch.gold += Math.max(1, def.sell || 10);
         removeItemFromInv(ch, i, 1);
         continue;
@@ -2829,7 +2853,7 @@ export class WorldSimulator {
       const isHighTier = isBook || isBlessPrefixScroll(clean) || it.n.startsWith('★') || /^古代.+臂甲$/.test(clean) || clean === '德雷克的戒指' || /^曼波/.test(clean) || (isGear && (hasEquipUpgrades(it) || (def.sell || 0) >= 1500));
       const listProb = keepForGamble ? 0.35 : (isHighTier ? 1.0 : (isPirateOrMambo ? 0.85 : (isGear || isScrollOrProp ? 0.55 : 0.45)));
 
-      if (!isHalfEnhanced && !isUnfinishedCursed && canListThis && canListKey(it) && rng() < listProb) {
+      if (!keepElmHelmBase && !isHalfEnhanced && !isUnfinishedCursed && canListThis && canListKey(it) && rng() < listProb) {
         const batchCnt = (isGear || isBook) ? 1 : Math.min(it.cnt || 1, 5);
         markListedKey(it);
         this._createMarketListing(bot, i, batchCnt, rng);
@@ -2840,7 +2864,7 @@ export class WorldSimulator {
       const npcThreshold = canUseMarket ? 52 : 32;
       if (def?.noSell && isPirateOrMambo && !hasEquipUpgrades(it) && ch.inv.length > 54) {
         removeItemFromInv(ch, i, 1);
-      } else if (!isHalfEnhanced && !isUnfinishedCursed && !keepForGamble && masteryNeedQty === 0 && !isHighTier && !def?.noSell && !isAnyScroll(clean) && (ch.inv.length > npcThreshold || (!canUseMarket && !isBook && !isGear && rng() < 0.35) || (isGear && ch.inv.length > (canUseMarket ? 44 : 28) && !it.n.startsWith('★') && !hasEquipUpgrades(it)))) {
+      } else if (!keepElmHelmBase && !isHalfEnhanced && !isUnfinishedCursed && !keepForGamble && masteryNeedQty === 0 && !isHighTier && !def?.noSell && !isAnyScroll(clean) && (ch.inv.length > npcThreshold || (!canUseMarket && !isBook && !isGear && rng() < 0.35) || (isGear && ch.inv.length > (canUseMarket ? 44 : 28) && !it.n.startsWith('★') && !hasEquipUpgrades(it)))) {
         const sellGold = Math.max(1, (def && def.sell && def.sell < 1000000) ? def.sell : 10) * (isGear ? 1 : (it.cnt || 1));
         ch.gold += sellGold;
         if (isGear) removeItemFromInv(ch, i, 1);
