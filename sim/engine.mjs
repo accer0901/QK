@@ -2388,6 +2388,8 @@ export class WorldSimulator {
     const MARKET_BOOK_RESERVE = Math.round(MARKET_GLOBAL_CAP * 0.10);
     const MARKET_MAX_NON_BOOK = MARKET_GLOBAL_CAP - MARKET_BOOK_RESERVE;
     const MARKET_MAT_SAME_ITEM_CAP = 5;
+    const MARKET_BOOK_SAME_ITEM_CAP = 5;
+    const MARKET_STAR_BOOK_SAME_ITEM_CAP = 6;
     const canUseMarket = (ch.level || 1) >= 45;
     const maxShelf = ch.personality === 'merchant' ? 15 : 10;
     let myOpenCount = 0;
@@ -2401,6 +2403,7 @@ export class WorldSimulator {
       const isB = !isM && !!extractSkillName(cn);
       return { isM, isB };
     };
+    const bookShelfKeyOf = (rawName) => `${String(rawName || '').startsWith('★') ? '★' : ''}${cleanItemName(rawName || '')}`;
     if (canUseMarket) {
       for (const l of this.market.list) {
         if (l.status !== 'open' || !l.item) continue;
@@ -2410,8 +2413,8 @@ export class WorldSimulator {
           const matCn = cleanItemName(l.item.n);
           globalMatCount.set(matCn, (globalMatCount.get(matCn) || 0) + 1);
         } else if (isB) {
-          const bkCn = cleanItemName(l.item.n);
-          globalBookCount.set(bkCn, (globalBookCount.get(bkCn) || 0) + 1);
+          const bkKey = bookShelfKeyOf(l.item.n);
+          globalBookCount.set(bkKey, (globalBookCount.get(bkKey) || 0) + 1);
         }
         if (l.sellerName !== ch.name) continue;
         myOpenCount++;
@@ -2437,11 +2440,9 @@ export class WorldSimulator {
         return nonBookOpenCount < MARKET_MAX_NON_BOOK;
       }
       if (isB) {
-        const clean = cleanItemName(rawName);
-        const skName = extractSkillName(clean);
-        const skDef = skName ? this.gd.skills?.find(s => s.n === skName || s.id === 'sk_' + skName) : null;
-        if ((skDef?.tier || 0) >= 7 && (globalBookCount.get(clean) || 0) >= 4) return false;
-        return true;
+        const bkKey = bookShelfKeyOf(rawName);
+        const cap = String(rawName || '').startsWith('★') ? MARKET_STAR_BOOK_SAME_ITEM_CAP : MARKET_BOOK_SAME_ITEM_CAP;
+        return (globalBookCount.get(bkKey) || 0) < cap;
       }
       return nonBookOpenCount < MARKET_MAX_NON_BOOK;
     };
@@ -2455,8 +2456,8 @@ export class WorldSimulator {
         const matCn = cleanItemName(it.n);
         globalMatCount.set(matCn, (globalMatCount.get(matCn) || 0) + 1);
       } else if (isB) {
-        const bkCn = cleanItemName(it.n);
-        globalBookCount.set(bkCn, (globalBookCount.get(bkCn) || 0) + 1);
+        const bkKey = bookShelfKeyOf(it.n);
+        globalBookCount.set(bkKey, (globalBookCount.get(bkKey) || 0) + 1);
       }
     };
     return {
