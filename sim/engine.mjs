@@ -448,19 +448,19 @@ function extractSkillName(itemName) {
 const REFINE_RECIPES = [
   // Elf Forest & multi-village intermediate material refining (with sane caps to prevent hoarding/dumping)
   { out: '安特的樹皮', outQty: 1, gold: 0, mats: { '蘑菇汁': 1 }, cap: 12 },
-  { out: '純粹的米索莉塊', outQty: 20, gold: 0, mats: { '粗糙的米索莉塊': 1 }, cap: 140 },
+  { out: '純粹的米索莉塊', outQty: 20, gold: 0, mats: { '粗糙的米索莉塊': 1 }, cap: 140, batchMax: 3 },
   { out: '線', outQty: 1, gold: 0, mats: { '潘的鬃毛': 1 }, cap: 20 },
-  { out: '米索莉線', outQty: 1, gold: 0, mats: { '線': 1, '純粹的米索莉塊': 5 }, cap: 55, ashCap: 520 },
+  { out: '米索莉線', outQty: 1, gold: 0, mats: { '線': 1, '純粹的米索莉塊': 5 }, cap: 55, ashCap: 520, batchMax: 5 },
   { out: '精靈羽翼', outQty: 1, gold: 0, mats: { '米索莉線': 5, '元素石': 2 }, cap: 10 },
-  { out: '奧里哈魯根', outQty: 1, gold: 0, mats: { '純粹的米索莉塊': 10 }, cap: 180, ashCap: 1020, keepSrcMin: { '純粹的米索莉塊': 40 } },
+  { out: '奧里哈魯根', outQty: 1, gold: 0, mats: { '純粹的米索莉塊': 10 }, cap: 180, ashCap: 1020, keepSrcMin: { '純粹的米索莉塊': 40 }, batchMax: 5 },
   { out: '芮克妮的網', outQty: 1, gold: 0, mats: { '安特的樹枝': 2 }, cap: 55 },
   { out: '芮克妮的蛻皮', outQty: 1, gold: 0, mats: { '安特的樹皮': 3 }, cap: 12 },
+  { out: '奧里哈魯根金屬板', outQty: 1, gold: 0, mats: { '奧里哈魯根': 30, '芮克妮的蛻皮': 1 }, cap: 12, keepSrcMin: { '奧里哈魯根': 40 }, batchMax: 2 },
+  { out: '米索莉金屬板', outQty: 1, gold: 0, mats: { '純粹的米索莉塊': 50, '芮克妮的蛻皮': 1 }, cap: 6, keepSrcMin: { '純粹的米索莉塊': 40 } },
   { out: '魔法笛子', outQty: 1, gold: 0, mats: { '安特的樹皮': 1, '奧里哈魯根': 10 }, cap: 4, keepSrcMin: { '安特的樹皮': 3, '奧里哈魯根': 30 } },
   { out: '潘的角', outQty: 1, gold: 0, mats: { '魔法笛子': 1 }, cap: 4 },
   { out: '覆上奧里哈魯根的角', outQty: 1, gold: 0, mats: { '潘的角': 4, '奧里哈魯根': 80, '紅寶石': 3 }, cap: 1, minLv: 30 },
   { out: '奧里哈魯根的劍身', outQty: 1, gold: 0, mats: { '精靈羽翼': 3, '紅寶石': 3, '奧里哈魯根': 150 }, cap: 1, minLv: 30 },
-  { out: '奧里哈魯根金屬板', outQty: 1, gold: 0, mats: { '奧里哈魯根': 30, '芮克妮的蛻皮': 1 }, cap: 12, keepSrcMin: { '奧里哈魯根': 48 } },
-  { out: '米索莉金屬板', outQty: 1, gold: 0, mats: { '純粹的米索莉塊': 50, '芮克妮的蛻皮': 1 }, cap: 6, keepSrcMin: { '純粹的米索莉塊': 40 } },
   { out: '精靈粉末', outQty: 20, gold: 0, mats: { '元素石': 1 }, cap: 20 },
   { out: '銀', outQty: 1, gold: 500, mats: { '銀礦石': 10 }, cap: 30, skipCls: 'knight' },
   { out: '高級皮革', outQty: 1, gold: 0, mats: { '皮革': 20 }, cap: 35 },
@@ -474,10 +474,10 @@ const REFINE_RECIPES = [
   { out: '品質紅寶石', outQty: 1, gold: 10000, mats: { '紅寶石': 50 }, cap: 4, minLv: 30, prob: 0.35, keepSrcMin: { '紅寶石': 35 } },
   { out: '品質藍寶石', outQty: 1, gold: 10000, mats: { '藍寶石': 50 }, cap: 4, minLv: 30, prob: 0.35, keepSrcMin: { '藍寶石': 35 } },
   { out: '品質綠寶石', outQty: 1, gold: 10000, mats: { '綠寶石': 50 }, cap: 4, minLv: 30, prob: 0.35, keepSrcMin: { '綠寶石': 35 } },
-  { out: '高品質鑽石', outQty: 1, gold: 50000, mats: { '品質鑽石': 10 }, cap: 3, minLv: 35, prob: 0.35, keepSrcMin: { '品質鑽石': 20 } },
-  { out: '高品質紅寶石', outQty: 1, gold: 50000, mats: { '品質紅寶石': 10 }, cap: 3, minLv: 35, prob: 0.35, keepSrcMin: { '品質紅寶石': 20 } },
-  { out: '高品質藍寶石', outQty: 1, gold: 50000, mats: { '品質藍寶石': 10 }, cap: 3, minLv: 35, prob: 0.35, keepSrcMin: { '品質藍寶石': 20 } },
-  { out: '高品質綠寶石', outQty: 1, gold: 50000, mats: { '品質綠寶石': 10 }, cap: 3, minLv: 35, prob: 0.35, keepSrcMin: { '品質綠寶石': 20 } }
+  { out: '高品質鑽石', outQty: 1, gold: 50000, mats: { '品質鑽石': 10 }, cap: 3, minLv: 35, prob: 0.35, keepSrcMin: { '品質鑽石': 2 } },
+  { out: '高品質紅寶石', outQty: 1, gold: 50000, mats: { '品質紅寶石': 10 }, cap: 3, minLv: 35, prob: 0.35, keepSrcMin: { '品質紅寶石': 5 } },
+  { out: '高品質藍寶石', outQty: 1, gold: 50000, mats: { '品質藍寶石': 10 }, cap: 3, minLv: 35, prob: 0.35, keepSrcMin: { '品質藍寶石': 5 } },
+  { out: '高品質綠寶石', outQty: 1, gold: 50000, mats: { '品質綠寶石': 10 }, cap: 3, minLv: 35, prob: 0.35, keepSrcMin: { '品質綠寶石': 5 } }
 ];
 
 // 象牙塔「克里斯特」兌換（比照真人版配方）
@@ -1664,30 +1664,30 @@ export class WorldSimulator {
       return (d && d.buy > 0) ? d.buy : 0;
     };
 
-    // 1. Intermediate material refining (up to 6 refinements/tick, respecting Mastery reserves & caps)
+    // 1. Intermediate material refining (respecting Mastery reserves, keepSrcMin & caps)
     if (ch.inv.length > 0) {
       const hasAshes = invCountAll('阿西塔基奧的灰燼') >= 50;
-      let refined = 0;
       for (const r of REFINE_RECIPES) {
-        if (refined >= 6) break;
         if (r.minLv && (ch.level || 1) < r.minLv) continue;
         if (r.skipCls && ch.cls === r.skipCls) continue;
-        if ((ch.gold || 0) < r.gold) continue;
         const targetCap = (hasAshes && r.ashCap) ? r.ashCap : r.cap;
-        if (invCountAll(r.out) >= targetCap) continue;
-        let ok = true;
-        for (const [mn, need] of Object.entries(r.mats)) {
-          let avail = invCountSafe(mn);
-          const keepMin = (r.keepSrcMin && typeof r.keepSrcMin === 'object') ? (r.keepSrcMin[mn] || 0) : (r.keepSrcMin || 0);
-          if (keepMin) avail -= keepMin;
-          if (avail < need) { ok = false; break; }
+        const maxRepeats = r.prob ? 1 : (r.batchMax || 1);
+        for (let rep = 0; rep < maxRepeats; rep++) {
+          if ((ch.gold || 0) < r.gold) break;
+          if (invCountAll(r.out) >= targetCap) break;
+          let ok = true;
+          for (const [mn, need] of Object.entries(r.mats)) {
+            let avail = invCountSafe(mn);
+            const keepMin = (r.keepSrcMin && typeof r.keepSrcMin === 'object') ? (r.keepSrcMin[mn] || 0) : (r.keepSrcMin || 0);
+            if (keepMin) avail -= keepMin;
+            if (avail < need) { ok = false; break; }
+          }
+          if (!ok) break;
+          if (r.prob && rng() >= r.prob) break;
+          ch.gold -= r.gold;
+          for (const [mn, need] of Object.entries(r.mats)) consumeMat(mn, need);
+          addItemToInv(this.gd, ch, r.out, r.outQty || 1);
         }
-        if (!ok) continue;
-        if (r.prob && rng() >= r.prob) continue;
-        ch.gold -= r.gold;
-        for (const [mn, need] of Object.entries(r.mats)) consumeMat(mn, need);
-        addItemToInv(this.gd, ch, r.out, r.outQty || 1);
-        refined++;
       }
     }
 
@@ -2727,7 +2727,7 @@ export class WorldSimulator {
           '精靈羽翼': isElfLine ? 10 : 0, '元素石': isElfLine ? 12 : 6,
           '安特的樹皮': (isElfLine || canCrossYumi) ? 10 : 0, '安特的樹枝': isElfLine ? 25 : 0, '潘的鬃毛': (isElfLine || canCrossYumi) ? 15 : 0,
           '線': (isElfLine || canCrossYumi) ? 20 : 0, '芮克妮的網': isElfLine ? 50 : 0, '芮克妮的蛻皮': (isElfLine || canCrossYumi) ? 10 : 0, '蘑菇汁': (isElfLine || canCrossYumi) ? 10 : 0,
-          '奧里哈魯根金屬板': 12, '米索莉金屬板': isElfLine ? 6 : 0,
+          '奧里哈魯根金屬板': (isElfLine || ch.cls === 'dark') ? 8 : 0, '米索莉金屬板': isElfLine ? 6 : 0,
           '覆上奧里哈魯根的角': canCrossYumi ? 1 : 0, '覆上米索莉的角': isElfLine ? 1 : 0,
           '奧里哈魯根的劍身': 1, '長劍的劍身': 1, '短劍的劍身': 1,
           '魔法笛子': (isElfLine || canCrossYumi) ? 3 : 0, '潘的角': (isElfLine || canCrossYumi) ? 4 : 0,
