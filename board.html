@@ -2900,6 +2900,8 @@
           } else {
             marketRuleItems.push('<li><strong>上架時機：</strong>Lv.45+ 依道具類型與過剩狀態於 Pass 1／主迴圈上架（每單最多 1 件或 5 個）</li>');
           }
+        } else {
+          marketRuleItems.push('<li><strong>規則模組未載入最新版：</strong>請按 Ctrl+F5 強制重新整理頁面以同步最新 <code>sim/engine.mjs</code>。</li>');
         }
 
         const rulesSectionHtml = `
@@ -3556,12 +3558,13 @@
 
       async function ensureStaticMeta() {
         if (!GD) {
+          const modBust = '?v=' + Date.now();
           const [gd, cfg, assetsArr, engineMod, rulesMod] = await Promise.all([
             fetchJson('./sim/gamedata.json'),
             fetchJson('./sim/config.json').catch(() => null),
             fetchJson('./assets-index.json').catch(() => []),
-            import('./sim/engine.mjs').catch(() => ({})),
-            import('./sim/core-rules.mjs').catch(() => ({}))
+            import('./sim/engine.mjs' + modBust).catch(() => ({})),
+            import('./sim/core-rules.mjs' + modBust).catch(() => ({}))
           ]);
           GD = gd;
           STATIC_CFG = cfg;

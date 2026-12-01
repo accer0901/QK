@@ -1303,15 +1303,12 @@ export class WorldSimulator {
           notes
         });
       }
-
-      // Inventory management: auto-panacea, learn books, auto-equip, enhance, list on market (Lv.45+), sell junk
-      this._manageBotInventoryAndGear(bot, rng, addTraceNote);
     }
 
     // 2b. Disband dispersed bot parties & open 2/3 auto-join parties per 3 bots on same hunting map
     this._processPartiesForTick(rng);
 
-    // 3. Shared Player-to-Player Market phase (shuffled order again)
+    // 3. Shared Player-to-Player Market BUY phase BEFORE crafting/listing so newly listed items remain visible until next tick
     for (let i = order.length - 1; i > 0; i--) {
       const j = Math.floor(rng() * (i + 1));
       [order[i], order[j]] = [order[j], order[i]];
@@ -1336,6 +1333,16 @@ export class WorldSimulator {
       this._botShopMarket(bot, rng, tickTrades, openByClean, openList);
     }
     this.market.list = this.market.list.filter(l => l.status === 'open');
+
+    // 3a. Inventory management, crafting/refining, enhancing & Exchange LIST phase (runs AFTER buying so purchased mats craft immediately and new listings stay on shelf)
+    this._refreshEquipOversupplyState();
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    for (const idx of order) {
+      this._manageBotInventoryAndGear(this.bots[idx], rng, addTraceNote);
+    }
 
     // 3b. World Boss Collective Raid (every 6-12 ticks mid-tier, every 12-24 ticks high-tier; 8-15 raiders)
     this._runWorldBossRaid(rng);
@@ -2307,7 +2314,7 @@ export class WorldSimulator {
   }
 
   _buildBotMarketShelfContext(ch) {
-    const MARKET_GLOBAL_CAP = 1000;
+    const MARKET_GLOBAL_CAP = 1200;
     const MARKET_MAT_RESERVE = Math.round(MARKET_GLOBAL_CAP * 0.10);
     const MARKET_BOOK_RESERVE = Math.round(MARKET_GLOBAL_CAP * 0.10);
     const MARKET_MAX_NON_MAT = MARKET_GLOBAL_CAP - MARKET_MAT_RESERVE;
@@ -2791,7 +2798,7 @@ export class WorldSimulator {
     // Re-liquidate in case weapon swap returned an oversupplied old weapon into the bag
     this._liquidateOversuppliedBagEquip(ch);
 
-    // 3. List eligible items on the Exchange (Lv.45+; Merchant 15 slots / others 10 slots; 1000 global cap w/ 10% materials & 10% skill books reserved)
+    // 3. List eligible items on the Exchange (Lv.45+; Merchant 15 slots / others 10 slots; 1200 global cap w/ 10% materials & 10% skill books reserved)
     const { canUseMarket, canListKey, canAcceptMarketCat, markListedKey, hasShelfSpace, getListedNow } = marketCtx;
     const masteryNeedMap = this._buildMasteryNeedMap(ch);
     const getMastNeed = (c) => masteryNeedMap.get(c) || 0;

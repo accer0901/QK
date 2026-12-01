@@ -1,6 +1,6 @@
 {
-  "latestTick": 302,
-  "inGameDays": 12.58,
+  "latestTick": 314,
+  "inGameDays": 13.08,
   "snapshotInterval": 100,
   "ticksPerHour": 6,
   "multipliers": {
@@ -22,5 +22,5 @@
     100,
     300
   ],
-  "updatedAt": "2026-12-01T07:29:14.297Z"
+  "updatedAt": "2026-12-01T07:41:50.497Z"
 }
