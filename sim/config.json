@@ -5,8 +5,8 @@
   "world_seed": 20261127,
   "in_game_hours_per_tick": 1,
   "multipliers": {
-    "exp_mul": 1,
-    "gold_mul": 1,
+    "exp_mul": 2,
+    "gold_mul": 5,
     "drop_mul": 1,
     "wb_drop_mul": 1,
     "equip_drop_mul": 1,
