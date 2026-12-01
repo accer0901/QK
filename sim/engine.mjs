@@ -448,7 +448,7 @@ function extractSkillName(itemName) {
 const REFINE_RECIPES = [
   // Elf Forest & multi-village intermediate material refining (with sane caps to prevent hoarding/dumping)
   { out: '安特的樹皮', outQty: 1, gold: 0, mats: { '蘑菇汁': 1 }, cap: 12 },
-  { out: '純粹的米索莉塊', outQty: 20, gold: 0, mats: { '粗糙的米索莉塊': 1 }, cap: 140, batchMax: 3 },
+  { out: '純粹的米索莉塊', outQty: 20, gold: 0, mats: { '粗糙的米索莉塊': 1 }, cap: 500, batchMax: 10 },
   { out: '線', outQty: 1, gold: 0, mats: { '潘的鬃毛': 1 }, cap: 20 },
   { out: '米索莉線', outQty: 1, gold: 0, mats: { '線': 1, '純粹的米索莉塊': 5 }, cap: 55, ashCap: 520, batchMax: 5 },
   { out: '精靈羽翼', outQty: 1, gold: 0, mats: { '米索莉線': 5, '元素石': 2 }, cap: 10 },
