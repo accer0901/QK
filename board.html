@@ -1257,6 +1257,40 @@
       font-size: 0.83rem;
     }
 
+    .mat-rule-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 10px;
+    }
+
+    .mat-rule-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 11px;
+      font-size: 0.82rem;
+      line-height: 1.55;
+    }
+
+    .mat-rule-card h4 {
+      margin: 0 0 6px;
+      font-size: 0.88rem;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .mat-rule-list {
+      margin: 0;
+      padding-inline-start: 16px;
+    }
+
+    .mat-rule-list li + li {
+      margin-block-start: 3px;
+    }
+
     @media (max-width: 960px) {
       .mat-layout {
         grid-template-columns: 1fr;
@@ -1850,6 +1884,7 @@
       let MASTERIES_BY_MAT = new Map();
       let DROP_BY_ITEM = new Map();
       let MAT_ALL_LIST = [];
+      let GET_MAT_RULE_FN = null;
 
       let STATE = {
         mode: 'server',
@@ -1868,7 +1903,8 @@
         levelLogs: [],
         tickLogs: [],
         bagTotals: new Map(),
-        matStats: new Map()
+        matStats: new Map(),
+        oversuppliedKeys: new Set()
       };
 
       function esc(s) {
@@ -2767,9 +2803,21 @@
           ? `買 ${def.buy ? fmtNum(def.buy) : '無'} / 賣 ${def.sell ? fmtNum(def.sell) : '無'}`
           : '無商店價格';
 
+        const ruleInfo = GET_MAT_RULE_FN ? GET_MAT_RULE_FN(GD, name) : null;
+        const isEquipOversupplied = STATE.oversuppliedKeys.has(`${name}#0`);
+        const fmtClsRes = (r) => {
+          if (!r) return '—';
+          if (r.knight === r.elf && r.elf === r.mage && r.mage === r.dark) {
+            return `全職 ${fmtNum(r.knight)} 個`;
+          }
+          return `騎 ${fmtNum(r.knight)}｜妖 ${fmtNum(r.elf)}｜法 ${fmtNum(r.mage)}｜黑 ${fmtNum(r.dark)}`;
+        };
+
         const ruleVal = refRec
           ? `上限 ${fmtNum(refRec.cap || 0)}${refRec.ashCap ? ` (灰燼 ${fmtNum(refRec.ashCap)})` : ''}`
-          : (def?.sell ? `NPC 賣 ${fmtNum(def.sell)} 金` : '純玩家取得');
+          : (ruleInfo && ruleInfo.isSellableMat && !ruleInfo.isBannedMarket && !ruleInfo.isNpcBase
+            ? `級距 ${ruleInfo.minBatch} / ${fmtNum(ruleInfo.maxPack)}`
+            : (def?.sell ? `NPC 賣 ${fmtNum(def.sell)} 金` : '純玩家取得'));
         const ruleSubParts = [];
         if (refRec) {
           if (refRec.batchMax) ruleSubParts.push(`單Tick上限 ${refRec.batchMax}`);
@@ -2781,6 +2829,93 @@
         } else {
           ruleSubParts.push(npcPriceStr);
         }
+
+        // Build structured Production & Listing/Reserve rule cards
+        let prodRuleItems = [];
+        if (refRec) {
+          prodRuleItems.push(`<li><strong>單次提煉：</strong>消耗上述配方${refRec.gold ? ` + ${fmtNum(refRec.gold)} 金` : ''} → 產出 <strong>×${fmtNum(refRec.outQty || 1)}</strong></li>`);
+          prodRuleItems.push(`<li><strong>背包提煉上限 (cap)：</strong>達 <strong>${fmtNum(refRec.cap || 0)}</strong> 個停止${refRec.ashCap ? `（持有灰燼≥50 時擴至 <strong>${fmtNum(refRec.ashCap)}</strong>）` : ''}</li>`);
+          prodRuleItems.push(`<li><strong>單 Tick 上限：</strong>最多嘗試 <strong>${fmtNum(refRec.batchMax || 1)}</strong> 次 · 成功率 <strong>${refRec.prob != null ? Math.round(refRec.prob * 100) + '%' : '100%'}</strong></li>`);
+          const extraConds = [];
+          if (refRec.minLv) extraConds.push(`需 Lv.${refRec.minLv}+`);
+          if (refRec.skipCls) extraConds.push(`${CLS_ZH[refRec.skipCls] || refRec.skipCls}跳過不煉`);
+          if (extraConds.length) prodRuleItems.push(`<li><strong>門檻限制：</strong>${esc(extraConds.join(' · '))}</li>`);
+          if (refRec.keepSrcMin) {
+            const ks = typeof refRec.keepSrcMin === 'object'
+              ? Object.entries(refRec.keepSrcMin).map(([k, v]) => `${k} ≥ ${fmtNum(v)}`).join('、')
+              : `${fmtNum(refRec.keepSrcMin)}`;
+            prodRuleItems.push(`<li><strong>來源保留 (keepSrcMin)：</strong>先扣除 ${esc(ks)} 才往下煉</li>`);
+          }
+          if (name === '奧里哈魯根金屬板' || name === '覆上奧里哈魯根的角') {
+            prodRuleItems.push('<li><strong>聯動分配：</strong>若板與角同時符合製作條件，採 50/50 輪流選擇</li>');
+          }
+          prodRuleItems.push('<li><strong>步驟順序：</strong>步驟 0b 固定先做裝備／試煉，再執行材料提煉</li>');
+        } else if (craftRecs.length) {
+          for (const cr of craftRecs) {
+            const clsTxt = (cr.cls || []).map(c => CLS_ZH[c] || c).join('／') || '全職業';
+            const lvTxt = cr.maxLv ? `Lv.${cr.minLv}~${cr.maxLv}` : `Lv.${cr.minLv || 1}+`;
+            prodRuleItems.push(`<li><strong>${esc(cr.out)}：</strong>${esc(clsTxt)} · ${esc(lvTxt)}${cr.gold ? ` · ${fmtNum(cr.gold)} 金` : ''} · 單次僅做 1 件（高階 65% / 中階 55%）</li>`);
+          }
+          prodRuleItems.push(`<li><strong>過剩鎖定保護：</strong>全服在架＋背包合計 <strong>&gt; 10 件</strong>即鎖定製作與上架，降至 &lt; 10 解鎖${isEquipOversupplied ? ' <span class="badge fail">目前鎖定中</span>' : ''}</li>`);
+        } else {
+          prodRuleItems.push('<li><strong>取得方式：</strong>無前置提煉配方，主要由打怪掉落、開箱或商店取得</li>');
+          if (ruleInfo?.isRawMat || isRaw) {
+            prodRuleItems.push('<li><strong>原物料保護：</strong>🚫 禁止將原物料直接賣給 NPC 商店換金幣</li>');
+          }
+          if (name === '精靈粉末') {
+            prodRuleItems.push('<li><strong>特殊處理：</strong>🚫 停用提煉與上架，身上有即以 1 金直賣 NPC</li>');
+          }
+        }
+
+        let marketRuleItems = [];
+        if (ruleInfo) {
+          if (ruleInfo.isBannedMarket) {
+            marketRuleItems.push(`<li><strong>上架狀態：</strong><span class="badge fail">禁止上架交易所</span>${name === '精靈粉末' ? '（直賣 NPC 1 金）' : ''}</li>`);
+          } else if (ruleInfo.isNpcBase) {
+            marketRuleItems.push('<li><strong>上架狀態：</strong><span class="badge">NPC 商店基礎物</span>（不於交易所上架）</li>');
+          } else if (ruleInfo.isSellableMat) {
+            const pathDesc = ruleInfo.isPriorityPass1
+              ? '⭐ <strong>Pass 1 優先搶貨架</strong>（80% 機率；農夫 92%），避免被雜物擠掉'
+              : ruleInfo.isRawMat
+                ? '⚡ <strong>雙階段上架</strong>：0a-bis 提煉前 50% 預上架 ＋ 步驟 3 主迴圈 70%（農夫 92%）'
+                : '📦 <strong>步驟 3 主迴圈上架</strong>（70% 機率；農夫 92%）';
+            marketRuleItems.push(`<li><strong>上架時機：</strong>${pathDesc}</li>`);
+            marketRuleItems.push(`<li><strong>上架級距：</strong>多餘量達 <strong>${fmtNum(ruleInfo.minBatch)} 個</strong>起賣 · 單筆上限 <strong>${fmtNum(ruleInfo.maxPack)} 個</strong></li>`);
+            const r55Str = fmtClsRes(ruleInfo.res55);
+            const rLowStr = fmtClsRes(ruleInfo.resLow);
+            marketRuleItems.push(`<li><strong>一般玩家保留底線 (Lv.45+)：</strong><strong>${esc(r55Str)}</strong>${rLowStr !== r55Str ? `<br><span style="color:var(--muted)">Lv.&lt;45：${esc(rLowStr)}</span>` : ''}</li>`);
+            marketRuleItems.push('<li><strong>商人 / 基礎農夫：</strong>保留 <strong>0 個</strong>（超過最低多餘量即賣）</li>');
+            const dynNotes = ['職業精通依缺口動態保留'];
+            if (ruleInfo.trialQuests?.length) {
+              dynNotes.push(`未解試煉（${ruleInfo.trialQuests.map(t => `${CLS_ZH[t.cls] || t.cls} Lv.${t.lv}`).join('、')}）至少留 1`);
+            }
+            if (ruleInfo.isGemSocketProtected) {
+              dynNotes.push('背包 ≤ 2 顆時不會被拿去寶石鑲嵌');
+            }
+            marketRuleItems.push(`<li><strong>動態保護：</strong>${esc(dynNotes.join(' · '))}</li>`);
+            marketRuleItems.push('<li><strong>通用門檻：</strong>Lv.45+ 可掛單 · 同玩家同品項最多 1 單 · 個人 10 格（商人 15 格）</li>');
+          } else if (isCrafted) {
+            marketRuleItems.push('<li><strong>上架時機：</strong>有強化／★／非本職高價裝走 Pass 1；其餘未過剩備品走主迴圈</li>');
+            marketRuleItems.push('<li><strong>過剩與轉賣：</strong>全服架上＋背包 <strong>&gt; 10 件</strong>禁上架並清理給 NPC；一般玩家限 1 單（強化／★裝最多 2 單）</li>');
+          } else {
+            marketRuleItems.push('<li><strong>上架時機：</strong>Lv.45+ 依道具類型與過剩狀態於 Pass 1／主迴圈上架（每單最多 1 件或 5 個）</li>');
+          }
+        }
+
+        const rulesSectionHtml = `
+          <div class="mat-sec">
+            <h3>📜 製作／提煉・上架・保留規則</h3>
+            <div class="mat-rule-grid">
+              <div class="mat-rule-card">
+                <h4><span>${refRec ? '⚗️ 提煉製造規則' : (craftRecs.length ? '🛡️ 裝備製作規則' : '🌿 來源與原物料規則')}</span></h4>
+                <ul class="mat-rule-list">${prodRuleItems.join('')}</ul>
+              </div>
+              <div class="mat-rule-card">
+                <h4><span>🏪 上架與保留規則</span></h4>
+                <ul class="mat-rule-list">${marketRuleItems.join('')}</ul>
+              </div>
+            </div>
+          </div>`;
 
         const makeMatChip = (matName, qtyText = '') => `<button type="button" class="mat-chip" data-mat="${esc(matName)}">${iconImg(matName)}<span>${esc(matName)}${qtyText ? ` ×${qtyText}` : ''}</span><span class="mat-chip-metrics">${matStockPillsHtml(matName, true)}</span></button>`;
 
@@ -2878,11 +3013,13 @@
               <div class="mat-kpi-sub">${fmtNum(st.tradeCount)} 筆 · ${fmtNum(st.tradeVolume)} 金</div>
             </div>
             <div class="mat-kpi">
-              <div class="mat-kpi-lbl">${refRec ? '提煉與背包規則' : '道具屬性'}</div>
+              <div class="mat-kpi-lbl">${refRec ? '提煉與背包規則' : '上架級距 / 屬性'}</div>
               <div class="mat-kpi-val" style="font-size:0.92rem">${esc(ruleVal)}</div>
               <div class="mat-kpi-sub">${esc(ruleSubParts.join(' · '))}</div>
             </div>
           </div>
+
+          ${rulesSectionHtml}
 
           <div class="mat-sec">
             <h3>📥 取得來源（配方 / 掉落怪物）</h3>
@@ -3435,6 +3572,7 @@
           CRAFT_RECIPES_DATA = Array.isArray(engineMod?.CRAFT_RECIPES) ? engineMod.CRAFT_RECIPES : [];
           KRISTA_RECIPES_DATA = Array.isArray(engineMod?.KRISTA_EXCHANGE_RECIPES) ? engineMod.KRISTA_EXCHANGE_RECIPES : [];
           CRAFT_ITEMS_SET = engineMod?.CRAFT_OR_TRIAL_ITEMS instanceof Set ? engineMod.CRAFT_OR_TRIAL_ITEMS : new Set();
+          GET_MAT_RULE_FN = typeof engineMod?.getMaterialRuleInfo === 'function' ? engineMod.getMaterialRuleInfo : null;
           TRIAL_QUESTS_DATA = Array.isArray(rulesMod?.TRIAL_QUESTS) ? rulesMod.TRIAL_QUESTS : [];
           MASTERY_DEFS_DATA = Array.isArray(rulesMod?.MASTERY_DEFS) ? rulesMod.MASTERY_DEFS : [];
           buildMaterialMetadataIndex();
@@ -4072,6 +4210,7 @@
             STATE.dailyEvent = statusData.dailyEvent || statusData.summary?.dailyEvent || null;
             STATE.pledges = statusData.pledges || statusData.summary?.pledges || [];
             STATE.parties = statusData.parties || statusData.summary?.parties || [];
+            STATE.oversuppliedKeys = new Set(statusData.oversuppliedEquipKeys || statusData.summary?.oversuppliedEquipKeys || []);
           } catch {
             // Static GitHub Pages fallback: strictly read latest.json pushed by GitHub Actions
             const idx = await fetchJson('./world/index.json');
@@ -4086,6 +4225,7 @@
             STATE.dailyEvent = snap.dailyEvent || idx.dailyEvent || null;
             STATE.pledges = snap.pledges || [];
             STATE.parties = snap.parties || [];
+            STATE.oversuppliedKeys = new Set(snap.oversuppliedEquipKeys || []);
             statusData = {
               viewingTick: snap.tick,
               latestTick: STATE.latestTick,

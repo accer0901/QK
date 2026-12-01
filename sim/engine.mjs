@@ -452,7 +452,7 @@ export const REFINE_RECIPES = [
   { out: '線', outQty: 1, gold: 0, mats: { '潘的鬃毛': 1 }, cap: 100, batchMax: 100 },
   { out: '米索莉線', outQty: 1, gold: 0, mats: { '線': 1, '純粹的米索莉塊': 5 }, cap: 200, ashCap: 550, batchMax: 50 },
   { out: '精靈羽翼', outQty: 1, gold: 0, mats: { '米索莉線': 5, '元素石': 2 }, cap: 10, batchMax: 2 },
-  { out: '奧里哈魯根', outQty: 1, gold: 0, mats: { '純粹的米索莉塊': 10 }, cap: 200, ashCap: 1100, keepSrcMin: { '純粹的米索莉塊': 40 }, batchMax: 5 },
+  { out: '奧里哈魯根', outQty: 1, gold: 0, mats: { '純粹的米索莉塊': 10 }, cap: 200, ashCap: 1100, keepSrcMin: { '純粹的米索莉塊': 40 }, batchMax: 50 },
   { out: '芮克妮的網', outQty: 1, gold: 0, mats: { '安特的樹枝': 2 }, cap: 55, batchMax: 2 },
   { out: '芮克妮的蛻皮', outQty: 1, gold: 0, mats: { '安特的樹皮': 3 }, cap: 15, batchMax: 5 },
   { out: '奧里哈魯根金屬板', outQty: 1, gold: 0, mats: { '奧里哈魯根': 30, '芮克妮的蛻皮': 1 }, cap: 15, keepSrcMin: { '奧里哈魯根': 40 }, batchMax: 5 },
@@ -491,6 +491,95 @@ function isRawMaterial(gd, itemName) {
     && !isNpcShopBaseItem(gd, clean)
     && clean !== '精靈粉末'
     && clean !== '海賊寶箱';
+}
+
+const ALL_TRIALS_DONE_SENTINEL = Object.fromEntries(TRIAL_QUESTS.map(t => [t.id, 1]));
+
+function computeMaterialListingPlan(ch, clean, cnt, masteryNeedQty = 0) {
+  const neededForOwnTrial = TRIAL_QUESTS.some(t =>
+    t.cls === ch.cls && !ch.trialsDone?.[t.id] && (t.req[clean] || 0) > 0
+  );
+  const isCraftMat = /^(皮革|高級皮革|金屬塊|銀礦石|銀|純粹的米索莉塊|粗糙的米索莉塊|奧里哈魯根|奧里哈魯根金屬板|米索莉金屬板|線|米索莉線|精靈羽翼|元素石|精靈玉|魔法寶石|安特的樹枝|安特的樹皮|潘的鬃毛|潘的角|魔法笛子|芮克妮的網|芮克妮的蛻皮|蘑菇汁|覆上米索莉的角|覆上奧里哈魯根的角|長劍的劍身|短劍的劍身|奧里哈魯根的劍身|奇美拉之皮\(龍\)|奇美拉之皮\(山羊\)|奇美拉之皮\(獅子\)|奇美拉之皮\(蛇\)|詛咒的皮革\(水\)|詛咒的皮革\(火\)|詛咒的皮革\(地\)|詛咒的皮革\(風\)|阿西塔基奧的灰燼|一級黑魔石|二級黑魔石|三級黑魔石|四級黑魔石|綠寶石|紅寶石|藍寶石|鑽石|品質鑽石|品質綠寶石|品質紅寶石|品質藍寶石|高品質鑽石|高品質綠寶石|高品質紅寶石|高品質藍寶石|古代鑰匙|光明的鱗片|人魚之鱗|火龍鱗|水龍鱗|地龍鱗|風龍鱗|火之氣息|水之氣息|地之氣息|風之氣息|惡魔之氣息|黑色血痕|BOSS結晶)$/.test(clean);
+  const isElfLine = ch.cls === 'elf' || ch.cls === 'knight';
+  const isDarkBowLine = ch.cls === 'dark' || ch.cls === 'elf';
+  const canCrossYumi = ch.cls === 'elf' || (ch.level || 1) >= 45;
+  const resByItem = {
+    '銀礦石': ch.cls === 'knight' ? 10000 : (ch.cls === 'dark' ? 30 : 0),
+    '純粹的米索莉塊': isElfLine ? 120 : 15, '奧里哈魯根': (isElfLine || canCrossYumi) ? 160 : 20, '米索莉線': (isElfLine || canCrossYumi) ? 165 : 10,
+    '精靈羽翼': isElfLine ? 10 : 0, '元素石': isElfLine ? 12 : 6,
+    '安特的樹皮': (isElfLine || canCrossYumi) ? 10 : 0, '安特的樹枝': isElfLine ? 25 : 0, '潘的鬃毛': (isElfLine || canCrossYumi) ? 15 : 0,
+    '線': (isElfLine || canCrossYumi) ? 20 : 0, '芮克妮的網': isElfLine ? 50 : 0, '芮克妮的蛻皮': (isElfLine || canCrossYumi) ? 10 : 0, '蘑菇汁': (isElfLine || canCrossYumi) ? 10 : 0,
+    '奧里哈魯根金屬板': (isElfLine || ch.cls === 'dark') ? 8 : 0, '米索莉金屬板': isElfLine ? 6 : 0,
+    '覆上奧里哈魯根的角': canCrossYumi ? 1 : 0, '覆上米索莉的角': isElfLine ? 1 : 0,
+    '奧里哈魯根的劍身': 1, '長劍的劍身': 1, '短劍的劍身': 1,
+    '魔法笛子': (isElfLine || canCrossYumi) ? 3 : 0, '潘的角': (isElfLine || canCrossYumi) ? 4 : 0,
+    '三級黑魔石': isDarkBowLine ? 100 : 15, '四級黑魔石': isDarkBowLine ? 20 : 5,
+    '高級皮革': isDarkBowLine ? 30 : 10, '金屬塊': ch.cls === 'knight' ? 200 : 10,
+    '詛咒的皮革(水)': 100, '詛咒的皮革(火)': 100, '詛咒的皮革(地)': 100, '詛咒的皮革(風)': 100,
+    '奇美拉之皮(龍)': 15, '奇美拉之皮(獅子)': 15, '奇美拉之皮(蛇)': 15, '奇美拉之皮(山羊)': 15,
+    '阿西塔基奧的灰燼': 300, '人魚之鱗': 100, '光明的鱗片': 50, '銀': ch.cls === 'dark' ? 30 : 0,
+    '水龍鱗': 15, '火龍鱗': 15, '地龍鱗': 15, '風龍鱗': 15,
+    '火之氣息': 5, '水之氣息': 5, '地之氣息': 5, '風之氣息': 5,
+    '惡魔之氣息': 10, '黑色血痕': 10, 'BOSS結晶': 5,
+    '紅寶石': 30, '藍寶石': 30, '綠寶石': 30, '鑽石': 30,
+    '品質紅寶石': 2, '品質藍寶石': 2, '品質綠寶石': 2, '品質鑽石': 2,
+    '高品質鑽石': ch.cls === 'mage' ? 0 : 1,
+    '高品質藍寶石': ch.cls === 'mage' ? 1 : 0,
+    '高品質紅寶石': 1,
+    '高品質綠寶石': 1,
+    '古代鑰匙': 1
+  };
+  const baseCraftRes = (ch.personality !== 'merchant' && !ch.basicMatFarmer && isCraftMat) ? (resByItem[clean] ?? 5) : 0;
+  const craftReserve = Math.max(neededForOwnTrial ? 1 : 0, masteryNeedQty, baseCraftRes);
+  const surplusMat = cnt - craftReserve;
+  const isBulkOre = /^(粗糙的米索莉塊|金屬塊|銀礦石)$/.test(clean);
+  const isMediumBulkMat = /^(潘的鬃毛|蘑菇汁|安特的樹枝)$/.test(clean);
+  const isRareMat = /龍鱗|之氣息|黑色血痕|惡魔之氣息|BOSS結晶|黑色米索莉|純粹的米索莉塊|高品質|古代鑰匙/.test(clean);
+  const minBatch = (isRareMat || /^品質/.test(clean)) ? 1 : 2;
+  const maxPack = isBulkOre ? 1000 : (isMediumBulkMat ? 100 : 50);
+  return { surplusMat, minBatch, maxPack };
+}
+
+export function getMaterialRuleInfo(gd, rawName) {
+  const clean = cleanItemName(rawName);
+  const sample = (cls, level = 55) => {
+    const p = computeMaterialListingPlan(
+      { cls, level, personality: 'balanced', basicMatFarmer: false, trialsDone: ALL_TRIALS_DONE_SENTINEL },
+      clean,
+      100000,
+      0
+    );
+    return { res: 100000 - p.surplusMat, minBatch: p.minBatch, maxPack: p.maxPack };
+  };
+  const res55 = {
+    knight: sample('knight', 55).res,
+    elf: sample('elf', 55).res,
+    mage: sample('mage', 55).res,
+    dark: sample('dark', 55).res
+  };
+  const resLow = {
+    knight: sample('knight', 30).res,
+    elf: sample('elf', 30).res,
+    mage: sample('mage', 30).res,
+    dark: sample('dark', 30).res
+  };
+  const pSample = sample('elf', 55);
+  return {
+    name: clean,
+    isSellableMat: isSellableMaterial(clean),
+    isRawMat: isRawMaterial(gd, clean),
+    isNpcBase: isNpcShopBaseItem(gd, clean),
+    isBannedMarket: clean === '精靈粉末' || clean === '祝福粉末' || clean === '藍鑽',
+    isPriorityPass1: /^高?品質(鑽石|紅寶石|藍寶石|綠寶石)$/.test(clean),
+    isGemSocketProtected: /^高?品質(鑽石|紅寶石|藍寶石|綠寶石)$/.test(clean),
+    minBatch: pSample.minBatch,
+    maxPack: pSample.maxPack,
+    res55,
+    resLow,
+    trialQuests: TRIAL_QUESTS.filter(t => (t.req?.[clean] || 0) > 0).map(t => ({ cls: t.cls, lv: t.lv, qty: t.req[clean] })),
+    refine: REFINE_RECIPES.find(r => r.out === clean) || null,
+    crafts: CRAFT_RECIPES.filter(r => r.out === clean)
+  };
 }
 
 // 象牙塔「克里斯特」兌換（比照真人版配方）
@@ -2302,48 +2391,7 @@ export class WorldSimulator {
   }
 
   _getMaterialListingPlan(ch, clean, cnt, masteryNeedQty = 0) {
-    const neededForOwnTrial = TRIAL_QUESTS.some(t =>
-      t.cls === ch.cls && !ch.trialsDone?.[t.id] && (t.req[clean] || 0) > 0
-    );
-    const isCraftMat = /^(皮革|高級皮革|金屬塊|銀礦石|銀|純粹的米索莉塊|粗糙的米索莉塊|奧里哈魯根|奧里哈魯根金屬板|米索莉金屬板|線|米索莉線|精靈羽翼|元素石|精靈玉|魔法寶石|安特的樹枝|安特的樹皮|潘的鬃毛|潘的角|魔法笛子|芮克妮的網|芮克妮的蛻皮|蘑菇汁|覆上米索莉的角|覆上奧里哈魯根的角|長劍的劍身|短劍的劍身|奧里哈魯根的劍身|奇美拉之皮\(龍\)|奇美拉之皮\(山羊\)|奇美拉之皮\(獅子\)|奇美拉之皮\(蛇\)|詛咒的皮革\(水\)|詛咒的皮革\(火\)|詛咒的皮革\(地\)|詛咒的皮革\(風\)|阿西塔基奧的灰燼|一級黑魔石|二級黑魔石|三級黑魔石|四級黑魔石|綠寶石|紅寶石|藍寶石|鑽石|品質鑽石|品質綠寶石|品質紅寶石|品質藍寶石|高品質鑽石|高品質綠寶石|高品質紅寶石|高品質藍寶石|古代鑰匙|光明的鱗片|人魚之鱗|火龍鱗|水龍鱗|地龍鱗|風龍鱗|火之氣息|水之氣息|地之氣息|風之氣息|惡魔之氣息|黑色血痕|BOSS結晶)$/.test(clean);
-    const isElfLine = ch.cls === 'elf' || ch.cls === 'knight';
-    const isDarkBowLine = ch.cls === 'dark' || ch.cls === 'elf';
-    const canCrossYumi = ch.cls === 'elf' || (ch.level || 1) >= 45;
-    const resByItem = {
-      '銀礦石': ch.cls === 'knight' ? 10000 : (ch.cls === 'dark' ? 30 : 0),
-      '純粹的米索莉塊': isElfLine ? 120 : 15, '奧里哈魯根': (isElfLine || canCrossYumi) ? 160 : 20, '米索莉線': (isElfLine || canCrossYumi) ? 165 : 10,
-      '精靈羽翼': isElfLine ? 10 : 0, '元素石': isElfLine ? 12 : 6,
-      '安特的樹皮': (isElfLine || canCrossYumi) ? 10 : 0, '安特的樹枝': isElfLine ? 25 : 0, '潘的鬃毛': (isElfLine || canCrossYumi) ? 15 : 0,
-      '線': (isElfLine || canCrossYumi) ? 20 : 0, '芮克妮的網': isElfLine ? 50 : 0, '芮克妮的蛻皮': (isElfLine || canCrossYumi) ? 10 : 0, '蘑菇汁': (isElfLine || canCrossYumi) ? 10 : 0,
-      '奧里哈魯根金屬板': (isElfLine || ch.cls === 'dark') ? 8 : 0, '米索莉金屬板': isElfLine ? 6 : 0,
-      '覆上奧里哈魯根的角': canCrossYumi ? 1 : 0, '覆上米索莉的角': isElfLine ? 1 : 0,
-      '奧里哈魯根的劍身': 1, '長劍的劍身': 1, '短劍的劍身': 1,
-      '魔法笛子': (isElfLine || canCrossYumi) ? 3 : 0, '潘的角': (isElfLine || canCrossYumi) ? 4 : 0,
-      '三級黑魔石': isDarkBowLine ? 100 : 15, '四級黑魔石': isDarkBowLine ? 20 : 5,
-      '高級皮革': isDarkBowLine ? 30 : 10, '金屬塊': ch.cls === 'knight' ? 200 : 10,
-      '詛咒的皮革(水)': 100, '詛咒的皮革(火)': 100, '詛咒的皮革(地)': 100, '詛咒的皮革(風)': 100,
-      '奇美拉之皮(龍)': 15, '奇美拉之皮(獅子)': 15, '奇美拉之皮(蛇)': 15, '奇美拉之皮(山羊)': 15,
-      '阿西塔基奧的灰燼': 300, '人魚之鱗': 100, '光明的鱗片': 50, '銀': ch.cls === 'dark' ? 30 : 0,
-      '水龍鱗': 15, '火龍鱗': 15, '地龍鱗': 15, '風龍鱗': 15,
-      '火之氣息': 5, '水之氣息': 5, '地之氣息': 5, '風之氣息': 5,
-      '惡魔之氣息': 10, '黑色血痕': 10, 'BOSS結晶': 5,
-      '紅寶石': 30, '藍寶石': 30, '綠寶石': 30, '鑽石': 30,
-      '品質紅寶石': 2, '品質藍寶石': 2, '品質綠寶石': 2, '品質鑽石': 2,
-      '高品質鑽石': ch.cls === 'mage' ? 0 : 1,
-      '高品質藍寶石': ch.cls === 'mage' ? 1 : 0,
-      '高品質紅寶石': 1,
-      '高品質綠寶石': 1,
-      '古代鑰匙': 1
-    };
-    const baseCraftRes = (ch.personality !== 'merchant' && !ch.basicMatFarmer && isCraftMat) ? (resByItem[clean] ?? 5) : 0;
-    const craftReserve = Math.max(neededForOwnTrial ? 1 : 0, masteryNeedQty, baseCraftRes);
-    const surplusMat = cnt - craftReserve;
-    const isBulkOre = /^(粗糙的米索莉塊|金屬塊|銀礦石)$/.test(clean);
-    const isMediumBulkMat = /^(潘的鬃毛|蘑菇汁|安特的樹枝)$/.test(clean);
-    const isRareMat = /龍鱗|之氣息|黑色血痕|惡魔之氣息|BOSS結晶|黑色米索莉|純粹的米索莉塊|高品質|古代鑰匙/.test(clean);
-    const minBatch = (isRareMat || /^品質/.test(clean)) ? 1 : 2;
-    const maxPack = isBulkOre ? 1000 : (isMediumBulkMat ? 100 : 50);
-    return { surplusMat, minBatch, maxPack };
+    return computeMaterialListingPlan(ch, clean, cnt, masteryNeedQty);
   }
 
   _manageBotInventoryAndGear(bot, rng, addTraceNote = null) {
