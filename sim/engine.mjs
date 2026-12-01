@@ -701,7 +701,10 @@ export class WorldSimulator {
       this.createdAt = state.createdAt || new Date().toISOString();
       this.updatedAt = state.updatedAt || new Date().toISOString();
       this.bots = state.bots || [];
-      this.market = state.market || { seq: 0, list: [], log: [], totalTrades: 0, totalVolume: 0, totalTax: 0 };
+      this.market = state.market || { seq: 0, list: [], log: [], totalTrades: 0, totalVolume: 0, totalTax: 0, priceMult: {} };
+      if (!this.market.priceMult || typeof this.market.priceMult !== 'object') {
+        this.market.priceMult = {};
+      }
       if (this.market.totalTax == null) {
         const baseTaxRate = this.cfg?.multipliers?.market_tax ?? 0.1;
         this.market.totalTax = Math.round((this.market.totalVolume || 0) * baseTaxRate);
@@ -747,7 +750,7 @@ export class WorldSimulator {
       this.createdAt = new Date().toISOString();
       this.updatedAt = this.createdAt;
       this.bots = [];
-      this.market = { seq: 0, list: [], log: [], totalTrades: 0, totalVolume: 0, totalTax: 0 };
+      this.market = { seq: 0, list: [], log: [], totalTrades: 0, totalVolume: 0, totalTax: 0, priceMult: {} };
       this.events = [];
       this.bossState = { nextMidTick: 8, nextHighTick: 18, totalKills: 0 };
       this.dailyEvent = null;
@@ -1173,6 +1176,7 @@ export class WorldSimulator {
         totalTrades: this.market.totalTrades || 0,
         totalVolume: this.market.totalVolume || 0,
         totalTax: this.market.totalTax || 0,
+        priceMult: this.market.priceMult || {},
         list: this.market.list,
         log: this._pruneMarketLog()
       },
@@ -1209,6 +1213,8 @@ export class WorldSimulator {
       refreshDailyEventWithLiveSignals(this.dailyEvent, this._liveSignals);
     }
     const tickTrades = [];
+    this._tickSoldKeys = new Map();
+    this._tickUnmetDemand = new Set();
     this._unitPriceCache?.clear();
     this._econCtx = this._computeEconomyContext();
 
@@ -1333,6 +1339,11 @@ export class WorldSimulator {
       this._botShopMarket(bot, rng, tickTrades, openByClean, openList);
     }
     this.market.list = this.market.list.filter(l => l.status === 'open');
+
+    // Update dynamic scarcity/oversupply price multipliers from this tick's trades & unmet demand before sellers price new listings
+    this._updateMarketPriceMultAfterBuy();
+    this._unitPriceCache?.clear();
+    this._econCtx = this._computeEconomyContext();
 
     // 3a. Inventory management, crafting/refining, enhancing & Exchange LIST phase (runs AFTER buying so purchased mats craft immediately and new listings stay on shelf)
     this._refreshEquipOversupplyState();
@@ -1482,8 +1493,53 @@ export class WorldSimulator {
     return skDef ? (skDef.tier || 0) <= 7 : clean === '魔法書(指定傳送)';
   }
 
+  _adjustMarketPriceMult(key, factor) {
+    if (!key) return;
+    if (!this.market.priceMult || typeof this.market.priceMult !== 'object') {
+      this.market.priceMult = {};
+    }
+    const prev = Number(this.market.priceMult[key] ?? 1);
+    const next = Math.max(0.25, Math.min(4.50, prev * factor));
+    const rounded = Math.round(next * 1000) / 1000;
+    if (Math.abs(rounded - 1) < 0.005) delete this.market.priceMult[key];
+    else this.market.priceMult[key] = rounded;
+  }
+
+  _updateMarketPriceMultAfterBuy() {
+    if (!this.market.priceMult || typeof this.market.priceMult !== 'object') {
+      this.market.priceMult = {};
+    }
+    const openByKey = new Map();
+    for (const l of (this.market.list || [])) {
+      if (l.status !== 'open' || !l.item) continue;
+      const k = `${cleanItemName(l.item.n)}#${l.item.en || 0}`;
+      openByKey.set(k, (openByKey.get(k) || 0) + (l.item.cnt || 1));
+    }
+    const touched = new Set();
+    for (const [key] of (this._tickSoldKeys || [])) {
+      touched.add(key);
+      const isSoldOut = (openByKey.get(key) || 0) === 0;
+      this._adjustMarketPriceMult(key, isSoldOut ? 1.07 : 1.02);
+    }
+    for (const key of (this._tickUnmetDemand || [])) {
+      if (touched.has(key) || (openByKey.get(key) || 0) > 0) continue;
+      touched.add(key);
+      this._adjustMarketPriceMult(key, 1.03);
+    }
+    for (const [key, rawVal] of Object.entries(this.market.priceMult)) {
+      if (touched.has(key)) continue;
+      const v = Number(rawVal || 1);
+      const decayed = 1 + (v - 1) * 0.99;
+      const rounded = Math.round(decayed * 1000) / 1000;
+      if (Math.abs(rounded - 1) < 0.005) delete this.market.priceMult[key];
+      else this.market.priceMult[key] = rounded;
+    }
+  }
+
   _processExpiredListings(rng) {
     const remaining = [];
+    const discountedKeys = new Set();
+    const expiredKeys = new Set();
     for (const listing of this.market.list) {
       if (listing.status !== 'open') continue;
 
@@ -1494,9 +1550,13 @@ export class WorldSimulator {
           listing.buyout = Math.max(listing.price + 100, Math.round((listing.buyout * 0.9) / 100) * 100);
         }
         listing.discounted90 = true;
+        if (listing.item) discountedKeys.add(`${cleanItemName(listing.item.n)}#${listing.item.en || 0}`);
       }
 
       if (this.tick >= listing.expireTick) {
+        if (!listing.isHumanOrder && listing.item && !(listing.auc && listing.bid > 0 && listing.bidderName)) {
+          expiredKeys.add(`${cleanItemName(listing.item.n)}#${listing.item.en || 0}`);
+        }
         if (listing.auc && listing.bid > 0 && listing.bidderName) {
           // Resolve auction to highest bidder
           const seller = this._findBotByName(listing.sellerName);
@@ -1556,6 +1616,8 @@ export class WorldSimulator {
       }
     }
     this.market.list = remaining;
+    for (const key of discountedKeys) this._adjustMarketPriceMult(key, 0.96);
+    for (const key of expiredKeys) this._adjustMarketPriceMult(key, 0.94);
   }
 
   _recordTrade(listing, buyerName, price, tax, net) {
@@ -1563,6 +1625,10 @@ export class WorldSimulator {
     this.market.totalVolume = (this.market.totalVolume || 0) + price;
     if (!listing.isHumanOrder) {
       this.market.totalTax = (this.market.totalTax || 0) + Math.max(0, Number(tax || 0));
+    }
+    if (listing.item && this._tickSoldKeys) {
+      const tk = `${cleanItemName(listing.item.n)}#${listing.item.en || 0}`;
+      this._tickSoldKeys.set(tk, (this._tickSoldKeys.get(tk) || 0) + (listing.item.cnt || 1));
     }
     this.market.log.unshift({
       tick: this.tick,
@@ -1725,16 +1791,20 @@ export class WorldSimulator {
       }
     }
 
-    // Supply pressure from active Exchange listings by exact clean#en tier (plenty of +6 won't discount scarce +9)
-    const openCnt = econ.openCounts?.get(`${clean}#${en}`) || 0;
-    const supplyMul = openCnt === 0 ? 1.12 : Math.max(0.75, 1 - openCnt * 0.025);
-    let marketUnit = unit * supplyMul;
+    // Supply pressure & dynamic market scarcity drift by exact clean#en tier
+    const tierKey = `${clean}#${en}`;
+    const openCnt = econ.openCounts?.get(tierKey) || 0;
+    const supplyMul = openCnt === 0 ? 1.45 : Math.max(0.55, 1.25 - openCnt * 0.025);
+    const driftMul = Math.max(0.25, Math.min(4.50, Number(this.market?.priceMult?.[tierKey] ?? 1)));
+    let marketUnit = unit * supplyMul * driftMul;
 
-    // Blend recent real Exchange trade VWAP if available, while never violating monotonic tier floor
-    const trStat = econ.tradeStats?.get(`${clean}#${en}`);
+    // Blend recent real Exchange trade VWAP dynamically (up to 75% weight once >=5 trades exist)
+    const trStat = econ.tradeStats?.get(tierKey);
     if (trStat && trStat.cnt > 0) {
-      const vwap = trStat.sum / trStat.cnt;
-      marketUnit = marketUnit * 0.6 + vwap * 0.4;
+      const rawVwap = trStat.sum / trStat.cnt;
+      const vwap = Math.max(unit * 0.18, Math.min(unit * 5.5, rawVwap));
+      const vwapWeight = Math.min(0.75, 0.20 + trStat.cnt * 0.11);
+      marketUnit = marketUnit * (1 - vwapWeight) + vwap * vwapWeight;
     }
     if (en > 0) {
       const safe = def?.type === '飾品' ? 0 : (+(def?.safe) || 0);
@@ -3584,7 +3654,10 @@ export class WorldSimulator {
     for (const name of desiredNames) {
       if (targetAdded >= 12) break;
       const bucket = localIndex.get(name);
-      if (!bucket || !bucket.length) continue;
+      if (!bucket || !bucket.length) {
+        if (this._tickUnmetDemand) this._tickUnmetDemand.add(`${cleanItemName(name)}#0`);
+        continue;
+      }
       const start = Math.floor(rng() * bucket.length);
       for (let k = 0; k < Math.min(2, bucket.length); k++) {
         const l = bucket[(start + k) % bucket.length];

@@ -2792,11 +2792,16 @@
         const isCrafted = craftRecs.length > 0;
         const isRaw = CRAFT_ITEMS_SET.has(name) && !isRefined && name !== '精靈粉末' && name !== '海賊寶箱' && !(def?.buy > 0 && (def?.sell == null || def.sell < def.buy));
 
+        const dynPriceMult = Number(STATE.market?.priceMult?.[`${name}#0`] ?? 1);
+        const dynPriceBadge = dynPriceMult >= 1.05
+          ? `<span class="badge win">📈 稀缺看漲 ${dynPriceMult.toFixed(2)}×</span>`
+          : (dynPriceMult <= 0.95 ? `<span class="badge fail">📉 寬鬆折價 ${dynPriceMult.toFixed(2)}×</span>` : '');
         const roleBadges = [
           `<span class="badge">${esc(st.cat.label)}</span>`,
           isRefined ? '<span class="badge balanced">⚗️ 提煉半成品</span>' : (isCrafted ? '<span class="badge gambler">🛡️ 製作裝備</span>' : '<span class="badge conservative">🌿 基礎／任務材料</span>'),
           isRaw ? '<span class="badge" title="模擬玩家禁止把原物料賣給NPC商店">🚫 原物料禁賣NPC</span>' : '',
-          name === '精靈粉末' ? '<span class="badge fail">🚫 停用提煉／直賣NPC</span>' : ''
+          name === '精靈粉末' ? '<span class="badge fail">🚫 停用提煉／直賣NPC</span>' : '',
+          dynPriceBadge
         ].filter(Boolean).join(' ');
 
         const npcPriceStr = def
@@ -3007,7 +3012,7 @@
             <div class="mat-kpi">
               <div class="mat-kpi-lbl">架上 / 行情均價</div>
               <div class="mat-kpi-val">${st.mktAvg ? fmtNum(st.mktAvg) + ' 金' : '暫無報價'}</div>
-              <div class="mat-kpi-sub">${st.mktMax ? `${fmtNum(st.mktMin)} ~ ${fmtNum(st.mktMax)} 金` : '尚無掛單或成交'}</div>
+              <div class="mat-kpi-sub">${st.mktMax ? `${fmtNum(st.mktMin)} ~ ${fmtNum(st.mktMax)} 金` : '尚無掛單或成交'} · 稀缺指數 ${dynPriceMult.toFixed(2)}×</div>
             </div>
             <div class="mat-kpi">
               <div class="mat-kpi-lbl">近 50 Tick 成交</div>
