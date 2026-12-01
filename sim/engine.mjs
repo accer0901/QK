@@ -1679,7 +1679,107 @@ export class WorldSimulator {
       return (d && d.buy > 0) ? d.buy : 0;
     };
 
-    // 1. Intermediate material refining (respecting Mastery reserves, keepSrcMin & caps)
+    // 1. Class Trial Quests & Equipment Crafting (先完成試煉與做裝，再進行材料提煉，避免先煉掉做裝庫存)
+    for (const t of TRIAL_QUESTS) {
+      ch.trialsDone = ch.trialsDone || {};
+      if (t.cls !== ch.cls || (ch.level || 1) < t.lv || ch.trialsDone[t.id]) continue;
+      const hasAll = Object.entries(t.req).every(([mn, cnt]) => invCountAll(mn) >= cnt);
+      if (!hasAll) continue;
+
+      for (const [mn, cnt] of Object.entries(t.req)) consumeMat(mn, cnt, false);
+      ch.trialsDone[t.id] = this.tick;
+      for (const rwName of t.rw) {
+        addItemToInv(this.gd, ch, rwName, 1);
+      }
+      this._pushEvent(`【試煉完成】${ch.name} 完成 Lv.${t.lv} 職業試煉，獲得「${t.rw.join('、')}」！`);
+      break;
+    }
+
+    const UPGRADE_BASE_NAMES = new Set([
+      '身體腰帶', '精神腰帶', '靈魂腰帶', '銀光鋼爪', '銀光雙刀', '精靈皮盔', '木盾'
+    ]);
+
+    const openMarketCounts = new Map();
+    for (const l of (this.market?.list || [])) {
+      if (l.status !== 'open' || !l.item) continue;
+      const cn = cleanItemName(l.item.n);
+      openMarketCounts.set(cn, (openMarketCounts.get(cn) || 0) + 1);
+    }
+
+    for (const r of CRAFT_RECIPES) {
+      const lv = ch.level || 1;
+      const shieldCur = ch.eq?.shield;
+      const shieldWantsSpirit = !shieldCur || getGearTier(this.gd, shieldCur.n) === 'low'
+        || scoreItemForChar(this.gd, ch, { n: '精靈盾牌', en: 0 }) > scoreItemForChar(this.gd, ch, { n: shieldCur.n, en: 0 });
+      const isCraftUpgradeBase = (
+        (r.out === '精靈皮盔' && !this._isEquipOversupplied({ n: '艾爾穆的祝福', en: 0 }) && invCountAll('艾爾穆的祝福') < 1
+          && (ch.cls === 'elf' || (lv >= 45 && (openMarketCounts.get('艾爾穆的祝福') || 0) < 4)))
+        || (r.out === '木盾' && !this._isEquipOversupplied({ n: '精靈盾牌', en: 0 }) && invCountAll('精靈盾牌') < 1 && shieldWantsSpirit)
+      );
+      if (lv < r.minLv || (!isCraftUpgradeBase && r.maxLv && lv > r.maxLv)) continue;
+      if (this._isEquipOversupplied({ n: r.out, en: 0 })) continue;
+      // Do not craft low-tier equipment (starter/newbie drops handle early game); keep cross-class crafting for mid/high gear
+      const outTier = getGearTier(this.gd, r.out);
+      const isAllowedLowCraft = r.out === '鎖子甲破壞者';
+      if (outTier === 'low' && !isCraftUpgradeBase && !isAllowedLowCraft) continue;
+      const effOutTier = isAllowedLowCraft ? 'mid' : outTier;
+
+      const isOwnCls = r.cls.includes(ch.cls);
+      if (!isOwnCls && lv < 45) continue;
+      const outDef = getItemDef(this.gd, r.out);
+      if (!isOwnCls && !isCraftUpgradeBase && (outDef?.sell || 0) < 1500) continue;
+      if (invCountAll(r.out) >= 1) continue;
+
+      // Prevent Exchange oversupply for cross-class crafting; phase out cross-class 十字弓 in late game so 尤米弓 takes over
+      const marketOpen = openMarketCounts.get(r.out) || 0;
+      const marketCap = (effOutTier === 'high' || r.out === '尤米弓') ? 4 : (r.out === '十字弓' && this.tick > 450 ? 1 : 2);
+      if (!isOwnCls && (marketOpen >= marketCap || (this.market?.list?.length || 0) >= 420)) continue;
+
+      const outSlot = getEquipSlot(this.gd, r.out);
+      const isPureNpcMats = Object.keys(r.mats).every(mn => npcBuyCost(mn) > 0);
+      if (isPureNpcMats) {
+        if (!outSlot) continue;
+        const eqTarget = outSlot === 'ring' ? ch.eq?.ring1 : ch.eq?.[outSlot];
+        const curScore = eqTarget ? scoreItemForChar(this.gd, ch, eqTarget) : 0;
+        if (scoreItemForChar(this.gd, ch, { n: r.out, en: 0 }) <= curScore) continue;
+      } else if (!UPGRADE_BASE_NAMES.has(r.out) && outSlot && isOwnCls) {
+        const eqTarget = outSlot === 'ring' ? ch.eq?.ring1 : ch.eq?.[outSlot];
+        const curTier = eqTarget ? getGearTier(this.gd, eqTarget.n) : 'low';
+        const curBase = eqTarget ? scoreItemForChar(this.gd, ch, { n: eqTarget.n, en: 0 }) : 0;
+        const candBase = scoreItemForChar(this.gd, ch, { n: r.out, en: 0 });
+        if (eqTarget && curTier === 'high' && candBase <= curBase) continue;
+        if (eqTarget && effOutTier === 'mid' && curTier !== 'low' && candBase <= curBase) continue;
+      }
+
+      let npcGold = 0;
+      let canCraft = true;
+      for (const [mn, cnt] of Object.entries(r.mats)) {
+        const have = invCountSafe(mn);
+        if (have < cnt) {
+          const buyUnit = npcBuyCost(mn);
+          if (buyUnit > 0) {
+            npcGold += (cnt - have) * buyUnit;
+          } else {
+            canCraft = false;
+            break;
+          }
+        }
+      }
+      if (!canCraft || (ch.gold || 0) < r.gold + npcGold) continue;
+      const craftProb = outTier === 'high' ? 0.65 : 0.55;
+      if (rng() > craftProb) continue;
+
+      ch.gold -= (r.gold + npcGold);
+      for (const [mn, cnt] of Object.entries(r.mats)) {
+        const have = Math.min(cnt, invCountSafe(mn));
+        if (have > 0) consumeMat(mn, have);
+      }
+      addItemToInv(this.gd, ch, r.out, 1);
+      this._pushEvent(`【${r.kind}裝備】${ch.name} 收集材料完成了「${r.out}」！`);
+      break;
+    }
+
+    // 2. Intermediate material refining (respecting Mastery reserves, keepSrcMin & caps)
     if (ch.inv.length > 0) {
       const hasAshes = invCountAll('阿西塔基奧的灰燼') >= 50;
       const needsOriHorn = (ch.level || 1) >= 30
@@ -1722,7 +1822,7 @@ export class WorldSimulator {
       }
     }
 
-    // 2. Dark Elf Black Stone Refinement (提煉黑魔石: 二級 -> 三級 -> 四級)
+    // 2a. Dark Elf Black Stone Refinement (提煉黑魔石: 二級 -> 三級 -> 四級)
     if (ch.cls === 'dark' && (ch.level || 1) >= 35 && (ch.gold || 0) >= 2000000) {
       const wis = Math.min(35, ch.eff?.wis || ch.attr?.wis || 8);
       const p12 = Math.min(0.80, 0.035 + (ch.level || 1) * 0.01 + (wis - 8) * 0.0125);
@@ -1824,105 +1924,6 @@ export class WorldSimulator {
         const matDesc = Object.entries(kr.mats).map(([mn, need]) => `${mn}×${need}`).join('、');
         this._pushEvent(`【克里斯特兌換】${ch.name} 花費 ${kr.gold.toLocaleString()} 金幣與 ${matDesc}，兌換了「${kr.out}」！`);
       }
-    }
-
-    for (const t of TRIAL_QUESTS) {
-      ch.trialsDone = ch.trialsDone || {};
-      if (t.cls !== ch.cls || (ch.level || 1) < t.lv || ch.trialsDone[t.id]) continue;
-      const hasAll = Object.entries(t.req).every(([mn, cnt]) => invCountAll(mn) >= cnt);
-      if (!hasAll) continue;
-
-      for (const [mn, cnt] of Object.entries(t.req)) consumeMat(mn, cnt, false);
-      ch.trialsDone[t.id] = this.tick;
-      for (const rwName of t.rw) {
-        addItemToInv(this.gd, ch, rwName, 1);
-      }
-      this._pushEvent(`【試煉完成】${ch.name} 完成 Lv.${t.lv} 職業試煉，獲得「${t.rw.join('、')}」！`);
-      break;
-    }
-
-    const UPGRADE_BASE_NAMES = new Set([
-      '身體腰帶', '精神腰帶', '靈魂腰帶', '銀光鋼爪', '銀光雙刀', '精靈皮盔', '木盾'
-    ]);
-
-    const openMarketCounts = new Map();
-    for (const l of (this.market?.list || [])) {
-      if (l.status !== 'open' || !l.item) continue;
-      const cn = cleanItemName(l.item.n);
-      openMarketCounts.set(cn, (openMarketCounts.get(cn) || 0) + 1);
-    }
-
-    for (const r of CRAFT_RECIPES) {
-      const lv = ch.level || 1;
-      const shieldCur = ch.eq?.shield;
-      const shieldWantsSpirit = !shieldCur || getGearTier(this.gd, shieldCur.n) === 'low'
-        || scoreItemForChar(this.gd, ch, { n: '精靈盾牌', en: 0 }) > scoreItemForChar(this.gd, ch, { n: shieldCur.n, en: 0 });
-      const isCraftUpgradeBase = (
-        (r.out === '精靈皮盔' && !this._isEquipOversupplied({ n: '艾爾穆的祝福', en: 0 }) && invCountAll('艾爾穆的祝福') < 1
-          && (ch.cls === 'elf' || (lv >= 45 && (openMarketCounts.get('艾爾穆的祝福') || 0) < 4)))
-        || (r.out === '木盾' && !this._isEquipOversupplied({ n: '精靈盾牌', en: 0 }) && invCountAll('精靈盾牌') < 1 && shieldWantsSpirit)
-      );
-      if (lv < r.minLv || (!isCraftUpgradeBase && r.maxLv && lv > r.maxLv)) continue;
-      if (this._isEquipOversupplied({ n: r.out, en: 0 })) continue;
-      // Do not craft low-tier equipment (starter/newbie drops handle early game); keep cross-class crafting for mid/high gear
-      const outTier = getGearTier(this.gd, r.out);
-      const isAllowedLowCraft = r.out === '鎖子甲破壞者';
-      if (outTier === 'low' && !isCraftUpgradeBase && !isAllowedLowCraft) continue;
-      const effOutTier = isAllowedLowCraft ? 'mid' : outTier;
-
-      const isOwnCls = r.cls.includes(ch.cls);
-      if (!isOwnCls && lv < 45) continue;
-      const outDef = getItemDef(this.gd, r.out);
-      if (!isOwnCls && !isCraftUpgradeBase && (outDef?.sell || 0) < 1500) continue;
-      if (invCountAll(r.out) >= 1) continue;
-
-      // Prevent Exchange oversupply for cross-class crafting; phase out cross-class 十字弓 in late game so 尤米弓 takes over
-      const marketOpen = openMarketCounts.get(r.out) || 0;
-      const marketCap = (effOutTier === 'high' || r.out === '尤米弓') ? 4 : (r.out === '十字弓' && this.tick > 450 ? 1 : 2);
-      if (!isOwnCls && (marketOpen >= marketCap || (this.market?.list?.length || 0) >= 420)) continue;
-
-      const outSlot = getEquipSlot(this.gd, r.out);
-      const isPureNpcMats = Object.keys(r.mats).every(mn => npcBuyCost(mn) > 0);
-      if (isPureNpcMats) {
-        if (!outSlot) continue;
-        const eqTarget = outSlot === 'ring' ? ch.eq?.ring1 : ch.eq?.[outSlot];
-        const curScore = eqTarget ? scoreItemForChar(this.gd, ch, eqTarget) : 0;
-        if (scoreItemForChar(this.gd, ch, { n: r.out, en: 0 }) <= curScore) continue;
-      } else if (!UPGRADE_BASE_NAMES.has(r.out) && outSlot && isOwnCls) {
-        const eqTarget = outSlot === 'ring' ? ch.eq?.ring1 : ch.eq?.[outSlot];
-        const curTier = eqTarget ? getGearTier(this.gd, eqTarget.n) : 'low';
-        const curBase = eqTarget ? scoreItemForChar(this.gd, ch, { n: eqTarget.n, en: 0 }) : 0;
-        const candBase = scoreItemForChar(this.gd, ch, { n: r.out, en: 0 });
-        if (eqTarget && curTier === 'high' && candBase <= curBase) continue;
-        if (eqTarget && effOutTier === 'mid' && curTier !== 'low' && candBase <= curBase) continue;
-      }
-
-      let npcGold = 0;
-      let canCraft = true;
-      for (const [mn, cnt] of Object.entries(r.mats)) {
-        const have = invCountSafe(mn);
-        if (have < cnt) {
-          const buyUnit = npcBuyCost(mn);
-          if (buyUnit > 0) {
-            npcGold += (cnt - have) * buyUnit;
-          } else {
-            canCraft = false;
-            break;
-          }
-        }
-      }
-      if (!canCraft || (ch.gold || 0) < r.gold + npcGold) continue;
-      const craftProb = outTier === 'high' ? 0.65 : 0.55;
-      if (rng() > craftProb) continue;
-
-      ch.gold -= (r.gold + npcGold);
-      for (const [mn, cnt] of Object.entries(r.mats)) {
-        const have = Math.min(cnt, invCountSafe(mn));
-        if (have > 0) consumeMat(mn, have);
-      }
-      addItemToInv(this.gd, ch, r.out, 1);
-      this._pushEvent(`【${r.kind}裝備】${ch.name} 收集材料完成了「${r.out}」！`);
-      break;
     }
   }
 
