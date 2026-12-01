@@ -2338,9 +2338,10 @@ export class WorldSimulator {
     const craftReserve = Math.max(neededForOwnTrial ? 1 : 0, masteryNeedQty, baseCraftRes);
     const surplusMat = cnt - craftReserve;
     const isBulkOre = /^(粗糙的米索莉塊|金屬塊|銀礦石)$/.test(clean);
+    const isMediumBulkMat = /^(潘的鬃毛|蘑菇汁|安特的樹枝)$/.test(clean);
     const isRareMat = /龍鱗|之氣息|黑色血痕|惡魔之氣息|BOSS結晶|黑色米索莉|純粹的米索莉塊|高品質|古代鑰匙/.test(clean);
     const minBatch = isRareMat ? 1 : 2;
-    const maxPack = isBulkOre ? 1000 : (isRareMat ? 5 : 50);
+    const maxPack = isBulkOre ? 1000 : (isMediumBulkMat ? 100 : (isRareMat ? 5 : 50));
     return { surplusMat, minBatch, maxPack };
   }
 
