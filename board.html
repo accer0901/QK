@@ -1147,8 +1147,26 @@
       color: var(--accent);
     }
 
+    .mat-chip[aria-pressed="true"] {
+      border: 2px solid var(--accent);
+      background: color-mix(in srgb, var(--accent) 13%, var(--surface));
+    }
+
     .mat-chip.gear-chip {
       border-style: dashed;
+    }
+
+    .mat-chip-metrics {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 0.7rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mat-stat-pill.compact {
+      padding: 0 5px;
+      line-height: 1.45;
     }
 
     .mat-detail-hdr {
@@ -2547,8 +2565,13 @@
         return null;
       }
 
+      function matStockPillsHtml(nm, compact = false) {
+        const cst = getMatStat(nm);
+        const cls = compact ? 'mat-stat-pill compact' : 'mat-stat-pill';
+        return `<span class="${cls} ${cst.supply > 0 ? 'has-shelf' : 'zero'}" title="交易所架上供應量">架 ${fmtNum(cst.supply)}</span><span class="${cls} ${cst.bagTotal > 0 ? 'has-bag' : 'zero'}" title="全服玩家背包總量">包 ${fmtNum(cst.bagTotal)}</span>`;
+      }
+
       function renderTreeNodeHtml(node, mode) {
-        const st = getMatStat(node.name);
         const isSelected = MAT_UI.selected === node.name;
         const secondaryRefs = mode === 'flow'
           ? (REFINES_BY_MAT.get(node.name) || []).filter(r => Object.keys(r.mats || {})[0] !== node.name)
@@ -2563,15 +2586,14 @@
             ${node.ratioLabel ? `<span class="badge">${esc(node.ratioLabel)}</span>` : `<span class="badge">${esc(roleTag)}</span>`}
           </span>
           <span class="mat-node-metrics">
-            <span class="mat-stat-pill ${st.supply > 0 ? 'has-shelf' : 'zero'}" title="交易所架上供應量">架 ${fmtNum(st.supply)}</span>
-            <span class="mat-stat-pill ${st.bagTotal > 0 ? 'has-bag' : 'zero'}" title="全服玩家背包總量">包 ${fmtNum(st.bagTotal)}</span>
+            ${matStockPillsHtml(node.name, false)}
           </span>
         </button>`;
 
         const chipsHtml = (secondaryRefs.length || craftUses.length)
           ? `<div class="mat-sub-refs">
-              ${secondaryRefs.map(r => `<button type="button" class="mat-chip" data-mat="${esc(r.out)}" title="亦作為輔助原料提煉 ${esc(r.out)}">↳ 亦提煉：${esc(r.out)}</button>`).join('')}
-              ${craftUses.map(r => `<button type="button" class="mat-chip gear-chip" data-mat="${esc(r.out)}" title="可製作裝備：${esc(r.out)} (×${r.mats[node.name] || 1})">🔨 ${esc(r.out)} ×${fmtNum(r.mats[node.name] || 1)}</button>`).join('')}
+              ${secondaryRefs.map(r => `<button type="button" class="mat-chip" data-mat="${esc(r.out)}" aria-pressed="${MAT_UI.selected === r.out ? 'true' : 'false'}" title="亦作為輔助原料提煉 ${esc(r.out)}"><span>↳ 亦提煉：${esc(r.out)}</span><span class="mat-chip-metrics">${matStockPillsHtml(r.out, true)}</span></button>`).join('')}
+              ${craftUses.map(r => `<button type="button" class="mat-chip gear-chip" data-mat="${esc(r.out)}" aria-pressed="${MAT_UI.selected === r.out ? 'true' : 'false'}" title="可製作裝備：${esc(r.out)} (×${r.mats[node.name] || 1})"><span>🔨 ${esc(r.out)} ×${fmtNum(r.mats[node.name] || 1)}</span><span class="mat-chip-metrics">${matStockPillsHtml(r.out, true)}</span></button>`).join('')}
             </div>`
           : '';
 
@@ -2760,7 +2782,7 @@
           ruleSubParts.push(npcPriceStr);
         }
 
-        const makeMatChip = (matName, qtyText = '') => `<button type="button" class="mat-chip" data-mat="${esc(matName)}">${iconImg(matName)}<span>${esc(matName)}${qtyText ? ` ×${qtyText}` : ''}</span></button>`;
+        const makeMatChip = (matName, qtyText = '') => `<button type="button" class="mat-chip" data-mat="${esc(matName)}">${iconImg(matName)}<span>${esc(matName)}${qtyText ? ` ×${qtyText}` : ''}</span><span class="mat-chip-metrics">${matStockPillsHtml(matName, true)}</span></button>`;
 
         // Sources section
         const sourceRecipes = [];
@@ -2790,7 +2812,7 @@
           usesHtmlParts.push(`<div class="mat-recipe-row"><span class="badge balanced">提煉成</span>${downRefines.map(r => makeMatChip(r.out, `需${fmtNum(r.mats[name] || 1)}產${fmtNum(r.outQty || 1)}`)).join('')}</div>`);
         }
         if (downCrafts.length) {
-          usesHtmlParts.push(`<div class="mat-recipe-row"><span class="badge gambler">製作裝備</span>${downCrafts.map(r => `<button type="button" class="mat-chip gear-chip" data-mat="${esc(r.out)}">${iconImg(r.out)}<span>${esc(r.out)} (需×${fmtNum(r.mats[name] || 1)})</span></button>`).join('')}</div>`);
+          usesHtmlParts.push(`<div class="mat-recipe-row"><span class="badge gambler">製作裝備</span>${downCrafts.map(r => `<button type="button" class="mat-chip gear-chip" data-mat="${esc(r.out)}">${iconImg(r.out)}<span>${esc(r.out)} (需×${fmtNum(r.mats[name] || 1)})</span><span class="mat-chip-metrics">${matStockPillsHtml(r.out, true)}</span></button>`).join('')}</div>`);
         }
         if (downTrials.length) {
           usesHtmlParts.push(`<div class="mat-recipe-row"><span class="badge">職業試煉</span>${downTrials.map(t => `<span class="ev-pill">${esc(CLS_ZH[t.cls] || t.cls)} Lv.${t.lv} 需×${t.qty} → ${esc(t.rw.join('、'))}</span>`).join('')}</div>`);
@@ -2959,10 +2981,10 @@
         const wrap = document.getElementById('matTreeWrap');
         if (wrap) {
           let matchedBtn = null;
-          for (const btn of wrap.querySelectorAll('.mat-node-btn[data-mat]')) {
+          for (const btn of wrap.querySelectorAll('.mat-node-btn[data-mat], .mat-chip[data-mat]')) {
             const match = btn.dataset.mat === clean;
             btn.setAttribute('aria-pressed', match ? 'true' : 'false');
-            if (match && !matchedBtn) matchedBtn = btn;
+            if (match && !matchedBtn && btn.classList.contains('mat-node-btn')) matchedBtn = btn;
           }
           if (syncTreeIntoView) {
             if (matchedBtn) {
