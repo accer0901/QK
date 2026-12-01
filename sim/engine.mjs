@@ -150,7 +150,7 @@ function isPanaceaItem(itemName) {
   return /^萬能藥\((STR|DEX|CON|INT|WIS|CHA)\)$/.test(c) || c === '純白的萬能藥';
 }
 
-const CRAFT_OR_TRIAL_ITEMS = new Set([
+export const CRAFT_OR_TRIAL_ITEMS = new Set([
   // Crafting & trial materials (including bone/skull/ghoul/ent/pan/mermaid/serpent/spider/orc trial drops + intermediate refine mats)
   '皮革', '高級皮革', '金屬塊', '純粹的米索莉塊', '粗糙的米索莉塊', '黑色米索莉', '米索莉金屬板', '米索莉線',
   '奧里哈魯根', '奧里哈魯根金屬板', '線', '銀', '皮帶', '精靈羽翼', '精靈粉末', '魔法笛子', '藍色長笛',
@@ -445,7 +445,7 @@ function extractSkillName(itemName) {
   return m ? m[1] : null;
 }
 
-const REFINE_RECIPES = [
+export const REFINE_RECIPES = [
   // Elf Forest & multi-village intermediate material refining (with sane caps to prevent hoarding/dumping)
   { out: '安特的樹皮', outQty: 1, gold: 0, mats: { '蘑菇汁': 1 }, cap: 100, batchMax: 100 },
   { out: '純粹的米索莉塊', outQty: 20, gold: 0, mats: { '粗糙的米索莉塊': 1 }, cap: 200, batchMax: 10 },
@@ -494,14 +494,14 @@ function isRawMaterial(gd, itemName) {
 }
 
 // 象牙塔「克里斯特」兌換（比照真人版配方）
-const KRISTA_EXCHANGE_RECIPES = [
+export const KRISTA_EXCHANGE_RECIPES = [
   { out: '賦予武器祝福卷軸', gold: 1000000, mats: { '對武器施法的卷軸': 100 } },
   { out: '賦予盔甲祝福卷軸', gold: 1000000, mats: { '對盔甲施法的卷軸': 100 } },
   { out: '賦予飾品祝福卷軸', gold: 1000000, mats: { '對飾品施法的卷軸': 5 } },
   { out: '解除詛咒的卷軸', gold: 1000000, mats: { '祝福的 對武器施法的卷軸': 1, '祝福的 對盔甲施法的卷軸': 1 } }
 ];
 
-const CRAFT_RECIPES = [
+export const CRAFT_RECIPES = [
   // Sealed / Ancient equipment (Ivory Tower)
   { out: '古老的劍', kind: '製作', cls: ['knight', 'elf', 'dark'], minLv: 30, gold: 0, mats: { '受封印 被遺忘的劍': 1, '古代的卷軸': 1 } },
   { out: '古老的巨劍', kind: '製作', cls: ['knight'], minLv: 30, gold: 0, mats: { '受封印 被遺忘的巨劍': 1, '古代的卷軸': 1 } },

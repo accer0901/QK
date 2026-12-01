@@ -922,6 +922,339 @@
       color: var(--muted);
     }
 
+    /* Material Tree Tab */
+    .mat-layout {
+      display: grid;
+      grid-template-columns: minmax(320px, 1.05fr) minmax(360px, 1.25fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .mat-tree-card,
+    .mat-detail-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .mat-detail-card {
+      position: sticky;
+      inset-block-start: 12px;
+      max-block-size: calc(100vh - 24px);
+      overflow-y: auto;
+    }
+
+    .mat-group-box {
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--surface-2);
+      padding: 8px 10px;
+      margin-block-end: 10px;
+    }
+
+    .mat-group-box > summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.94rem;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      list-style: none;
+    }
+
+    .mat-group-box > summary::-webkit-details-marker { display: none; }
+
+    .mat-group-box > summary::before {
+      content: "▸";
+      display: inline-block;
+      margin-inline-end: 6px;
+      transition: transform 0.14s ease;
+    }
+
+    .mat-group-box[open] > summary::before {
+      transform: rotate(90deg);
+    }
+
+    .mat-tree-list {
+      list-style: none;
+      margin: 8px 0 2px;
+      padding: 0;
+    }
+
+    .mat-tree-list .mat-tree-list {
+      margin: 4px 0 4px 11px;
+      padding-inline-start: 14px;
+      border-inline-start: 1px dashed var(--border);
+    }
+
+    .mat-tree-item {
+      position: relative;
+      margin-block: 4px;
+    }
+
+    .mat-tree-list .mat-tree-list > .mat-tree-item::before {
+      content: "";
+      position: absolute;
+      inset-inline-start: -14px;
+      inset-block-start: 18px;
+      inline-size: 12px;
+      border-block-start: 1px dashed var(--border);
+    }
+
+    .mat-node-wrap {
+      display: flex;
+      align-items: flex-start;
+      gap: 4px;
+    }
+
+    .mat-branch-det {
+      inline-size: 100%;
+    }
+
+    .mat-branch-sum {
+      list-style: none;
+      display: flex;
+      align-items: stretch;
+      gap: 4px;
+    }
+
+    .mat-branch-sum::-webkit-details-marker { display: none; }
+
+    .mat-twist {
+      flex: none;
+      inline-size: 24px;
+      min-block-size: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 0.78rem;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .mat-branch-det[open] > .mat-branch-sum .mat-twist {
+      color: var(--accent);
+      border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+    }
+
+    .mat-twist-spacer {
+      flex: none;
+      inline-size: 24px;
+    }
+
+    .mat-node-btn {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 10px;
+      padding: 6px 10px;
+      min-block-size: 36px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.87rem;
+      text-align: start;
+      cursor: pointer;
+    }
+
+    .mat-node-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .mat-node-btn[aria-pressed="true"] {
+      border: 2px solid var(--accent);
+      background: color-mix(in srgb, var(--accent) 13%, var(--surface));
+    }
+
+    .mat-node-main {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      min-inline-size: 0;
+    }
+
+    .mat-node-title {
+      font-weight: 700;
+    }
+
+    .mat-node-metrics {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.76rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+      margin-inline-start: auto;
+    }
+
+    .mat-stat-pill {
+      padding: 1px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      white-space: nowrap;
+    }
+
+    .mat-stat-pill.has-shelf {
+      color: var(--link);
+      border-color: color-mix(in srgb, var(--link) 45%, var(--border));
+    }
+
+    .mat-stat-pill.has-bag {
+      color: var(--text);
+    }
+
+    .mat-stat-pill.zero {
+      opacity: 0.58;
+    }
+
+    .mat-sub-refs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin: 4px 0 4px 28px;
+    }
+
+    .mat-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+
+    .mat-chip:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .mat-chip.gear-chip {
+      border-style: dashed;
+    }
+
+    .mat-detail-hdr {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-block-end: 10px;
+      border-block-end: 1px solid var(--border);
+      margin-block-end: 12px;
+    }
+
+    .mat-detail-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .mat-detail-title .item-icon {
+      width: 36px;
+      height: 36px;
+    }
+
+    .mat-detail-title h2 {
+      margin: 0;
+      font-size: 1.15rem;
+      color: var(--accent);
+    }
+
+    .mat-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 8px;
+      margin-block-end: 14px;
+    }
+
+    .mat-kpi {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .mat-kpi-lbl {
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .mat-kpi-val {
+      font-size: 1.05rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      margin-block: 2px;
+    }
+
+    .mat-kpi-sub {
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .mat-sec {
+      margin-block-start: 14px;
+      padding-block-start: 10px;
+      border-block-start: 1px solid var(--border);
+    }
+
+    .mat-sec h3 {
+      margin: 0 0 8px;
+      font-size: 0.94rem;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .mat-recipe-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      margin-block-end: 6px;
+      font-size: 0.83rem;
+    }
+
+    @media (max-width: 960px) {
+      .mat-layout {
+        grid-template-columns: 1fr;
+      }
+      .mat-detail-card {
+        position: static;
+        max-block-size: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .mat-group-box > summary::before {
+        transition: none;
+      }
+    }
+
     @media (max-width: 640px) {
       .wrap { padding: 10px 10px max(18px, env(safe-area-inset-bottom, 0px)); }
       .actions { inline-size: 100%; }
@@ -1107,6 +1440,7 @@
       <button type="button" role="tab" id="tab-shops" aria-selected="true">交易所貨架 (<span id="cShops">0</span>)</button>
       <button type="button" role="tab" id="tab-npcs" aria-selected="false">模擬玩家總覽 (<span id="cNpcs">104</span>)</button>
       <button type="button" role="tab" id="tab-market" aria-selected="false">全服行情基準 (<span id="cMarket">0</span>)</button>
+      <button type="button" role="tab" id="tab-mats" aria-selected="false">材料樹狀圖 (<span id="cMats">0</span>)</button>
       <button type="button" role="tab" id="tab-events" aria-selected="false">世界快報 (<span id="cEvents">0</span>)</button>
       <button type="button" role="tab" id="tab-trades" aria-selected="false">近50 Tick 交易紀錄 (<span id="cTrades">0</span>)</button>
       <button type="button" role="tab" id="tab-levels" aria-selected="false">升級打怪紀錄 (<span id="cLevels">0</span>)</button>
@@ -1404,6 +1738,30 @@
       </div>
       <div class="pager" id="pgTickLogs" aria-label="前100 Tick 紀錄分頁"></div>
     </section>
+
+    <!-- Panel 8: Material Tree & Inventory Inspector -->
+    <section role="tabpanel" id="panel-mats" aria-labelledby="tab-mats" hidden>
+      <div class="controls">
+        <input type="search" id="qMatTree" placeholder="搜尋材料、成品裝備、掉落怪物或用途…" aria-label="搜尋材料樹狀圖">
+        <select id="fMatMode" aria-label="樹狀圖檢視模式">
+          <option value="flow">🌿 材料流向樹（原料 → 提煉 → 成品）</option>
+          <option value="reverse">🔨 製作逆向樹（成品／提煉 ← 子材料）</option>
+        </select>
+        <select id="fMatGroup" aria-label="篩選材料體系">
+          <option value="all">全部材料體系</option>
+        </select>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.88rem;cursor:pointer;">
+          <input type="checkbox" id="chkMatStockOnly"> 只顯示有庫存或架上有貨
+        </label>
+        <button type="button" class="btn" id="btnMatExpandAll" style="min-block-size:36px;padding:5px 10px">全部展開</button>
+        <button type="button" class="btn" id="btnMatCollapseAll" style="min-block-size:36px;padding:5px 10px">全部收合</button>
+        <span class="count-note" id="nMatTree">共 0 種材料</span>
+      </div>
+      <div class="mat-layout">
+        <div class="mat-tree-card" id="matTreeWrap" aria-label="所有材料樹狀圖"></div>
+        <aside class="mat-detail-card" id="matDetailWrap" aria-live="polite" aria-label="材料細項與玩家持有明細"></aside>
+      </div>
+    </section>
   </div>
 
   <dialog id="npcDlg" closedby="any" aria-labelledby="npcDlgTitle">
@@ -1457,6 +1815,24 @@
       let STATIC_CFG = null;
       let ASSETS_MAP = new Map();
       let ZONE_NAMES = {};
+      let REFINE_RECIPES_DATA = [];
+      let CRAFT_RECIPES_DATA = [];
+      let KRISTA_RECIPES_DATA = [];
+      let TRIAL_QUESTS_DATA = [];
+      let MASTERY_DEFS_DATA = [];
+      let CRAFT_ITEMS_SET = new Set();
+      let REFINE_BY_OUT = new Map();
+      let REFINES_BY_MAT = new Map();
+      let PRIMARY_REFINES_BY_MAT = new Map();
+      let CRAFTS_BY_OUT = new Map();
+      let CRAFTS_BY_MAT = new Map();
+      let KRISTA_BY_OUT = new Map();
+      let KRISTA_BY_MAT = new Map();
+      let TRIALS_BY_MAT = new Map();
+      let MASTERIES_BY_MAT = new Map();
+      let DROP_BY_ITEM = new Map();
+      let MAT_ALL_LIST = [];
+
       let STATE = {
         mode: 'server',
         tick: 0,
@@ -1473,7 +1849,8 @@
         trades: [],
         levelLogs: [],
         tickLogs: [],
-        bagTotals: new Map()
+        bagTotals: new Map(),
+        matStats: new Map()
       };
 
       function esc(s) {
@@ -1499,7 +1876,7 @@
           return { key: 'book', label: '技能書' };
         }
         if (/卷軸/.test(clean) || def?.type === 'scroll') return { key: 'scroll', label: '卷軸' };
-        if (MAT_RE.test(clean)) return { key: 'material', label: '材料' };
+        if (CRAFT_ITEMS_SET.has(clean) || MAT_RE.test(clean)) return { key: 'material', label: '材料' };
         return { key: 'item', label: '道具' };
       }
 
@@ -2004,17 +2381,668 @@
         rows = sortRowsData(rows, keyFns[st.idx] || keyFns[2], types[st.idx] || 'number', st.dir);
         document.getElementById('nMkt').textContent = `顯示 ${fmtNum(rows.length)} 項`;
         const pg = paginateSlice(rows, 'market');
-        document.getElementById('tbMarket').innerHTML = pg.slice.map(r => `<tr>
-          <th><span class="item-cell">${iconImg(r.n)}<span>${esc(r.n)}</span></span></th>
+        document.getElementById('tbMarket').innerHTML = pg.slice.map(r => {
+          const nameCell = r.catKey === 'material'
+            ? `<button type="button" class="link-btn js-open-mat" data-mat="${esc(r.n)}">${esc(r.n)}</button>`
+            : `<span>${esc(r.n)}</span>`;
+          return `<tr>
+          <th><span class="item-cell">${iconImg(r.n)}${nameCell}</span></th>
           <td><span class="badge">${esc(r.catLabel)}</span></td>
           <td data-align="end"><strong>${fmtNum(r.avg)}</strong></td>
           <td data-align="end">${fmtNum(r.min)} ~ ${fmtNum(r.max)}</td>
           <td data-align="end">${fmtNum(r.supply)}</td>
           <td data-align="end">${fmtNum(r.bagTotal)}</td>
           <td data-align="end">${fmtNum(r.tradeCount)}</td>
-        </tr>`).join('') || '<tr><td colspan="7" style="color:var(--muted);text-align:center">尚無符合行情資料</td></tr>';
+        </tr>`;
+        }).join('') || '<tr><td colspan="7" style="color:var(--muted);text-align:center">尚無符合行情資料</td></tr>';
         renderPager('pgMarket', 'market', pg, renderMarket);
       }
+
+      // Material Tree & Detail Inspector
+      const MAT_FLOW_GROUPS = [
+        { key: 'elf', label: '🌲 妖精森林・米索莉・奧里哈魯根體系' },
+        { key: 'gem', label: '💎 寶石合成與鑲嵌體系' },
+        { key: 'craft', label: '🛡️ 皮革・金屬・銀礦・布料・奇美拉體系' },
+        { key: 'dark', label: '🌑 黑暗妖精・黑魔石體系' },
+        { key: 'endgame', label: '🐉 龍鱗・氣息・BOSS・海音・海賊體系' },
+        { key: 'trial', label: '📜 職業試煉・不死族・封印古裝材料' },
+        { key: 'other', label: '📦 其他製作／掉落材料' }
+      ];
+      const MAT_REV_GROUPS = [
+        { key: 'refine', label: '⚗️ 提煉半成品配方（從原料提煉）' },
+        { key: 'gear', label: '🛡️ 裝備製作配方（成品所需全部材料）' },
+        { key: 'krista', label: '📜 象牙塔克里斯特兌換' }
+      ];
+
+      function classifyMatFlowGroup(name) {
+        const c = cleanName(name);
+        if (/^(粗糙的米索莉塊|純粹的米索莉塊|奧里哈魯根|奧里哈魯根金屬板|米索莉金屬板|黑色米索莉|潘的鬃毛|線|米索莉線|精靈羽翼|蘑菇汁|安特的樹皮|安特的樹枝|芮克妮的網|芮克妮的蛻皮|魔法笛子|藍色長笛|潘的角|覆上奧里哈魯根的角|覆上米索莉的角|奧里哈魯根的劍身|長劍的劍身|短劍的劍身|元素石|精靈玉|魔法寶石|精靈粉末)$/.test(c)) return 'elf';
+        if (/(鑽石|紅寶石|藍寶石|綠寶石)$/.test(c)) return 'gem';
+        if (/^(皮革|高級皮革|皮帶|金屬塊|銀礦石|銀|白色布料|紅色布料|藍色布料)$/.test(c) || /^(奇美拉之皮|詛咒的皮革)/.test(c)) return 'craft';
+        if (/黑魔石$/.test(c)) return 'dark';
+        if (/龍鱗$|之氣息$|^(黑色血痕|BOSS結晶|祝福粉末|阿西塔基奧的灰燼|月光碎片|格利芬羽毛|人魚之鱗|蛇女之鱗|光明的鱗片|海賊藏寶圖碎片|海賊寶箱)$/.test(c)) return 'endgame';
+        if (/^(骨頭碎片|不死族|骷髏頭|食屍鬼|妖魔長老|雪怪首級|食人巨魔的血|變形怪的血|古老的交易文件|黑騎士的誓約|龍龜甲|墮落鑰匙|古代鑰匙|夏洛伯之爪|死亡誓約|夜之視野|受詛咒的精靈書|古代的卷軸)/.test(c) || /(妖魔魔法書|被遺忘的)/.test(c)) return 'trial';
+        return 'other';
+      }
+
+      const MAT_UI = {
+        selected: null,
+        holderQuery: '',
+        holderSort: 'total:desc',
+        openKeys: new Set([
+          'flow:grp:elf', 'flow:grp:gem', 'flow:grp:craft', 'flow:grp:dark', 'flow:grp:endgame', 'flow:grp:trial',
+          'flow:粗糙的米索莉塊', 'flow:純粹的米索莉塊', 'flow:奧里哈魯根',
+          'flow:蘑菇汁', 'flow:安特的樹皮', 'flow:潘的鬃毛', 'flow:線', 'flow:安特的樹枝',
+          'flow:魔法笛子', 'flow:潘的角', 'flow:米索莉線', 'flow:精靈羽翼',
+          'flow:鑽石', 'flow:品質鑽石', 'flow:紅寶石', 'flow:品質紅寶石',
+          'flow:藍寶石', 'flow:品質藍寶石', 'flow:綠寶石', 'flow:品質綠寶石',
+          'flow:皮革', 'flow:高級皮革', 'flow:銀礦石', 'flow:海賊藏寶圖碎片',
+          'rev:grp:refine', 'rev:grp:gear', 'rev:grp:krista'
+        ])
+      };
+
+      function getMatStat(name) {
+        const clean = cleanName(name);
+        return STATE.matStats.get(clean) || {
+          n: clean, cat: itemCat(clean), bagTotal: 0, supply: 0, eqCount: 0,
+          listingCount: 0, listings: [], holders: [], holderCount: 0,
+          shelfMin: 0, shelfMax: 0, shelfAvg: 0, tradeCount: 0, tradeQty: 0,
+          tradeVolume: 0, tradeAvg: 0, mktMin: 0, mktMax: 0, mktAvg: 0,
+          recentTrades: [], circulating: 0
+        };
+      }
+
+      function syncMatGroupOptions() {
+        const mode = document.getElementById('fMatMode')?.value || 'flow';
+        const sel = document.getElementById('fMatGroup');
+        if (!sel) return;
+        const prev = sel.value;
+        const defs = mode === 'reverse' ? MAT_REV_GROUPS : MAT_FLOW_GROUPS;
+        sel.innerHTML = '<option value="all">全部體系 / 分類</option>' + defs.map(g => `<option value="${esc(g.key)}">${esc(g.label)}</option>`).join('');
+        if (Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
+        else sel.value = 'all';
+      }
+
+      function buildFlowTreeChildren(name, visited) {
+        const nextVisited = new Set(visited);
+        nextVisited.add(name);
+        const children = [];
+        for (const r of (PRIMARY_REFINES_BY_MAT.get(name) || [])) {
+          if (nextVisited.has(r.out)) continue;
+          const extraMats = Object.entries(r.mats || {}).filter(([k]) => k !== name);
+          const ratioStr = (r.outQty || 1) > 1
+            ? `×${r.mats[name] || 1} → ${r.outQty}`
+            : `← ×${r.mats[name] || 1}` + (extraMats.length ? ' + ' + extraMats.map(([k, q]) => `${k}×${q}`).join('、') : '');
+          children.push({
+            name: r.out,
+            tkey: `flow:${r.out}`,
+            roleLabel: '提煉品',
+            ratioLabel: ratioStr,
+            children: buildFlowTreeChildren(r.out, nextVisited)
+          });
+        }
+        if (name === '海賊藏寶圖碎片' && !nextVisited.has('海賊寶箱')) {
+          children.push({
+            name: '海賊寶箱',
+            tkey: 'flow:海賊寶箱',
+            roleLabel: '合成寶箱',
+            ratioLabel: '碎片兌換開啟',
+            children: []
+          });
+        }
+        return children;
+      }
+
+      function buildReverseChildren(targetName, visited) {
+        const nextVisited = new Set(visited);
+        nextVisited.add(targetName);
+        const ref = REFINE_BY_OUT.get(targetName);
+        const crafts = CRAFTS_BY_OUT.get(targetName);
+        const kristas = KRISTA_BY_OUT.get(targetName);
+        const recipe = ref || (crafts && crafts[0]) || (kristas && kristas[0]) || null;
+        if (!recipe || !recipe.mats) return [];
+        const nodes = [];
+        for (const [matName, reqQty] of Object.entries(recipe.mats)) {
+          if (nextVisited.has(matName)) continue;
+          const subRef = REFINE_BY_OUT.get(matName);
+          const outQtyNote = subRef && (subRef.outQty || 1) > 1 ? ` (單次產×${subRef.outQty})` : '';
+          nodes.push({
+            name: matName,
+            tkey: `rev:${targetName}>${matName}`,
+            roleLabel: subRef ? '提煉子材' : (CRAFTS_BY_OUT.has(matName) ? '前置裝備' : '基礎原料'),
+            ratioLabel: `需 ×${fmtNum(reqQty)}${outQtyNote}`,
+            children: buildReverseChildren(matName, nextVisited)
+          });
+        }
+        return nodes;
+      }
+
+      function collectNodeSearchText(node) {
+        const parts = [node.name, node.ratioLabel || ''];
+        for (const d of (DROP_BY_ITEM.get(node.name) || [])) {
+          parts.push(d.monName);
+          for (const z of (d.zones || [])) parts.push(z.name);
+        }
+        for (const c of (CRAFTS_BY_MAT.get(node.name) || [])) parts.push(c.out);
+        for (const t of (TRIALS_BY_MAT.get(node.name) || [])) parts.push(...(t.rw || []));
+        return parts.join(' ').toLowerCase();
+      }
+
+      function filterTreeBranch(node, q, stockOnly) {
+        const childRes = [];
+        for (const ch of (node.children || [])) {
+          const filtered = filterTreeBranch(ch, q, stockOnly);
+          if (filtered) childRes.push(filtered);
+        }
+        const st = getMatStat(node.name);
+        const hasStock = (st.bagTotal > 0 || st.supply > 0);
+        const selfMatchesQ = !q || collectNodeSearchText(node).includes(q);
+        const selfVisible = selfMatchesQ && (!stockOnly || hasStock);
+        if (selfVisible || childRes.length > 0) {
+          return Object.assign({}, node, {
+            children: childRes,
+            forceOpen: Boolean(q && childRes.length > 0)
+          });
+        }
+        return null;
+      }
+
+      function renderTreeNodeHtml(node, mode) {
+        const st = getMatStat(node.name);
+        const isSelected = MAT_UI.selected === node.name;
+        const secondaryRefs = mode === 'flow'
+          ? (REFINES_BY_MAT.get(node.name) || []).filter(r => Object.keys(r.mats || {})[0] !== node.name)
+          : [];
+        const craftUses = mode === 'flow' ? (CRAFTS_BY_MAT.get(node.name) || []) : [];
+        const hasChildren = (node.children && node.children.length > 0);
+        const roleTag = node.roleLabel || (REFINE_BY_OUT.has(node.name) ? '提煉品' : '基礎原料');
+        const btnHtml = `<button type="button" class="mat-node-btn" data-mat="${esc(node.name)}" aria-pressed="${isSelected ? 'true' : 'false'}">
+          <span class="mat-node-main">
+            ${iconImg(node.name)}
+            <span class="mat-node-title">${esc(node.name)}</span>
+            ${node.ratioLabel ? `<span class="badge">${esc(node.ratioLabel)}</span>` : `<span class="badge">${esc(roleTag)}</span>`}
+          </span>
+          <span class="mat-node-metrics">
+            <span class="mat-stat-pill ${st.supply > 0 ? 'has-shelf' : 'zero'}" title="交易所架上供應量">架 ${fmtNum(st.supply)}</span>
+            <span class="mat-stat-pill ${st.bagTotal > 0 ? 'has-bag' : 'zero'}" title="全服玩家背包總量">包 ${fmtNum(st.bagTotal)}</span>
+          </span>
+        </button>`;
+
+        const chipsHtml = (secondaryRefs.length || craftUses.length)
+          ? `<div class="mat-sub-refs">
+              ${secondaryRefs.map(r => `<button type="button" class="mat-chip" data-mat="${esc(r.out)}" title="亦作為輔助原料提煉 ${esc(r.out)}">↳ 亦提煉：${esc(r.out)}</button>`).join('')}
+              ${craftUses.map(r => `<button type="button" class="mat-chip gear-chip" data-mat="${esc(r.out)}" title="可製作裝備：${esc(r.out)} (×${r.mats[node.name] || 1})">🔨 ${esc(r.out)} ×${fmtNum(r.mats[node.name] || 1)}</button>`).join('')}
+            </div>`
+          : '';
+
+        if (!hasChildren) {
+          return `<li class="mat-tree-item">
+            <div class="mat-node-wrap"><span class="mat-twist-spacer" aria-hidden="true"></span>${btnHtml}</div>
+            ${chipsHtml}
+          </li>`;
+        }
+
+        const isOpen = node.forceOpen || MAT_UI.openKeys.has(node.tkey);
+        return `<li class="mat-tree-item">
+          <details class="mat-branch-det" data-tkey="${esc(node.tkey)}"${isOpen ? ' open' : ''}>
+            <summary class="mat-branch-sum">
+              <span class="mat-twist" aria-hidden="true">${isOpen ? '▾' : '▸'}</span>
+              ${btnHtml}
+            </summary>
+            ${chipsHtml}
+            <ul class="mat-tree-list">${node.children.map(ch => renderTreeNodeHtml(ch, mode)).join('')}</ul>
+          </details>
+        </li>`;
+      }
+
+      function renderMaterialTree() {
+        syncMatGroupOptions();
+        const wrap = document.getElementById('matTreeWrap');
+        if (!wrap) return;
+        const q = (document.getElementById('qMatTree')?.value || '').trim().toLowerCase();
+        const mode = document.getElementById('fMatMode')?.value || 'flow';
+        const grpFilter = document.getElementById('fMatGroup')?.value || 'all';
+        const stockOnly = !!document.getElementById('chkMatStockOnly')?.checked;
+
+        let groups = [];
+        if (mode === 'flow') {
+          const allTracked = Array.from(new Set(MAT_ALL_LIST.concat(Array.from(STATE.matStats.keys()).filter(k => getMatStat(k).cat.key === 'material'))));
+          const rootMats = allTracked.filter(name => !REFINE_BY_OUT.has(name) && name !== '海賊寶箱');
+          const byGroup = new Map(MAT_FLOW_GROUPS.map(g => [g.key, []]));
+          for (const rootName of rootMats) {
+            const gk = classifyMatFlowGroup(rootName);
+            const node = {
+              name: rootName,
+              tkey: `flow:${rootName}`,
+              roleLabel: '基礎原料',
+              ratioLabel: '',
+              children: buildFlowTreeChildren(rootName, new Set())
+            };
+            byGroup.get(gk).push(node);
+          }
+          for (const gDef of MAT_FLOW_GROUPS) {
+            if (grpFilter !== 'all' && grpFilter !== gDef.key) continue;
+            const rawNodes = (byGroup.get(gDef.key) || []).sort((a, b) => collator.compare(a.name, b.name));
+            const filtered = rawNodes.map(n => filterTreeBranch(n, q, stockOnly)).filter(Boolean);
+            if (filtered.length) groups.push({ key: `flow:grp:${gDef.key}`, label: gDef.label, nodes: filtered });
+          }
+        } else {
+          const revMap = {
+            refine: REFINE_RECIPES_DATA.map(r => ({
+              name: r.out,
+              tkey: `rev:refine:${r.out}`,
+              roleLabel: '提煉成品',
+              ratioLabel: `產×${r.outQty || 1}${r.gold ? ` · ${fmtNum(r.gold)}金` : ''}`,
+              children: buildReverseChildren(r.out, new Set())
+            })),
+            gear: CRAFT_RECIPES_DATA.map(r => ({
+              name: r.out,
+              tkey: `rev:gear:${r.out}`,
+              roleLabel: '成品裝備',
+              ratioLabel: `Lv.${r.minLv || 1}+${r.gold ? ` · ${fmtNum(r.gold)}金` : ''}`,
+              children: buildReverseChildren(r.out, new Set())
+            })),
+            krista: KRISTA_RECIPES_DATA.map(r => ({
+              name: r.out,
+              tkey: `rev:krista:${r.out}`,
+              roleLabel: '克里斯特',
+              ratioLabel: r.gold ? `${fmtNum(r.gold)}金` : '',
+              children: buildReverseChildren(r.out, new Set())
+            }))
+          };
+          for (const gDef of MAT_REV_GROUPS) {
+            if (grpFilter !== 'all' && grpFilter !== gDef.key) continue;
+            const filtered = (revMap[gDef.key] || []).map(n => filterTreeBranch(n, q, stockOnly)).filter(Boolean);
+            if (filtered.length) groups.push({ key: `rev:grp:${gDef.key}`, label: gDef.label, nodes: filtered });
+          }
+        }
+
+        const uniqueVisible = new Set();
+        const collectNames = (n) => { uniqueVisible.add(n.name); (n.children || []).forEach(collectNames); };
+        groups.forEach(g => g.nodes.forEach(collectNames));
+
+        document.getElementById('nMatTree').textContent = `顯示 ${fmtNum(uniqueVisible.size)} 項節點（全服材料總庫存 ${fmtNum(MAT_ALL_LIST.reduce((s, n) => s + getMatStat(n).bagTotal, 0))} · 架上 ${fmtNum(MAT_ALL_LIST.reduce((s, n) => s + getMatStat(n).supply, 0))}）`;
+
+        if (!MAT_UI.selected || (!STATE.matStats.has(MAT_UI.selected) && uniqueVisible.size)) {
+          const firstPreferred = uniqueVisible.has('潘的鬃毛') ? '潘的鬃毛' : (Array.from(uniqueVisible)[0] || MAT_ALL_LIST[0] || null);
+          MAT_UI.selected = firstPreferred;
+        }
+
+        wrap.innerHTML = groups.map(g => {
+          const isGrpOpen = Boolean(q) || MAT_UI.openKeys.has(g.key);
+          return `<details class="mat-group-box" data-tkey="${esc(g.key)}"${isGrpOpen ? ' open' : ''}>
+            <summary><span>${esc(g.label)}</span><span class="badge">${fmtNum(g.nodes.length)} 分支</span></summary>
+            <ul class="mat-tree-list">${g.nodes.map(n => renderTreeNodeHtml(n, mode)).join('')}</ul>
+          </details>`;
+        }).join('') || '<div style="padding:18px;text-align:center;color:var(--muted)">查無符合條件的材料節點</div>';
+
+        renderMaterialDetail();
+      }
+
+      function renderMatHoldersBody() {
+        const tbody = document.getElementById('tbMatHolders');
+        const cntEl = document.getElementById('nMatHolders');
+        if (!tbody || !MAT_UI.selected) return;
+        const st = getMatStat(MAT_UI.selected);
+        const q = (MAT_UI.holderQuery || '').trim().toLowerCase();
+        const [sortKey, sortDir] = (MAT_UI.holderSort || 'total:desc').split(':');
+        const dirFactor = sortDir === 'asc' ? 1 : -1;
+
+        let rows = (st.holders || []).slice();
+        if (q) {
+          rows = rows.filter(h => `${h.name} ${h.account} ${h.clsZh} ${h.persZh} ${h.place}`.toLowerCase().includes(q));
+        }
+        rows.sort((a, b) => {
+          let va = a.totalQty, vb = b.totalQty;
+          if (sortKey === 'bag') { va = a.bagQty; vb = b.bagQty; }
+          else if (sortKey === 'shop') { va = a.shopQty; vb = b.shopQty; }
+          else if (sortKey === 'lv') { va = a.lv; vb = b.lv; }
+          if (va !== vb) return dirFactor * (va - vb);
+          return collator.compare(a.name, b.name);
+        });
+
+        if (cntEl) cntEl.textContent = `顯示 ${fmtNum(rows.length)} / ${fmtNum(st.holders.length)} 人`;
+        tbody.innerHTML = rows.map(h => `<tr>
+          <th scope="row"><button type="button" class="link-btn js-open-player" data-name="${esc(h.name)}">${esc(h.name)}</button><br><span style="font-size:0.74rem;color:var(--muted)">${esc(h.account)}</span></th>
+          <td>${esc(h.clsZh)} Lv.${h.lv} <span class="badge ${esc(h.pers)}">${esc(h.persZh)}</span></td>
+          <td>${esc(h.place)}</td>
+          <td data-align="end"><strong>${fmtNum(h.bagQty)}</strong></td>
+          <td data-align="end">${h.shopQty > 0 ? `<strong style="color:var(--link)">${fmtNum(h.shopQty)}</strong>` : '<span style="color:var(--muted)">0</span>'}</td>
+          <td data-align="end"><strong>${fmtNum(h.totalQty)}</strong>${h.eqQty > 0 ? ` <span class="badge">穿${h.eqQty}</span>` : ''}</td>
+        </tr>`).join('') || '<tr><td colspan="6" style="color:var(--muted);text-align:center">目前沒有模擬玩家持有此材料</td></tr>';
+      }
+
+      function renderMaterialDetail() {
+        const box = document.getElementById('matDetailWrap');
+        if (!box) return;
+        const name = MAT_UI.selected;
+        if (!name) {
+          box.innerHTML = '<div style="padding:20px;color:var(--muted);text-align:center">請從左側樹狀圖點選任一材料或成品查看細項</div>';
+          return;
+        }
+        const st = getMatStat(name);
+        const def = itemDef(name);
+        const refRec = REFINE_BY_OUT.get(name);
+        const craftRecs = CRAFTS_BY_OUT.get(name) || [];
+        const kristaRecs = KRISTA_BY_OUT.get(name) || [];
+        const drops = DROP_BY_ITEM.get(name) || [];
+        const downRefines = REFINES_BY_MAT.get(name) || [];
+        const downCrafts = CRAFTS_BY_MAT.get(name) || [];
+        const downTrials = TRIALS_BY_MAT.get(name) || [];
+        const downMasteries = MASTERIES_BY_MAT.get(name) || [];
+        const isRefined = Boolean(refRec);
+        const isCrafted = craftRecs.length > 0;
+        const isRaw = CRAFT_ITEMS_SET.has(name) && !isRefined && name !== '精靈粉末' && name !== '海賊寶箱' && !(def?.buy > 0 && (def?.sell == null || def.sell < def.buy));
+
+        const roleBadges = [
+          `<span class="badge">${esc(st.cat.label)}</span>`,
+          isRefined ? '<span class="badge balanced">⚗️ 提煉半成品</span>' : (isCrafted ? '<span class="badge gambler">🛡️ 製作裝備</span>' : '<span class="badge conservative">🌿 基礎／任務材料</span>'),
+          isRaw ? '<span class="badge" title="模擬玩家禁止把原物料賣給NPC商店">🚫 原物料禁賣NPC</span>' : '',
+          name === '精靈粉末' ? '<span class="badge fail">🚫 停用提煉／直賣NPC</span>' : ''
+        ].filter(Boolean).join(' ');
+
+        const npcPriceStr = def
+          ? `買 ${def.buy ? fmtNum(def.buy) : '無'} / 賣 ${def.sell ? fmtNum(def.sell) : '無'}`
+          : '無商店價格';
+
+        const ruleVal = refRec
+          ? `上限 ${fmtNum(refRec.cap || 0)}${refRec.ashCap ? ` (灰燼 ${fmtNum(refRec.ashCap)})` : ''}`
+          : (def?.sell ? `NPC 賣 ${fmtNum(def.sell)} 金` : '純玩家取得');
+        const ruleSubParts = [];
+        if (refRec) {
+          if (refRec.batchMax) ruleSubParts.push(`單Tick上限 ${refRec.batchMax}`);
+          if (refRec.minLv) ruleSubParts.push(`Lv.${refRec.minLv}+`);
+          if (refRec.prob != null) ruleSubParts.push(`成功率 ${Math.round(refRec.prob * 100)}%`);
+          if (refRec.keepSrcMin) {
+            ruleSubParts.push('保留來源 ' + Object.entries(refRec.keepSrcMin).map(([k, v]) => `${k}≥${v}`).join('、'));
+          }
+        } else {
+          ruleSubParts.push(npcPriceStr);
+        }
+
+        const makeMatChip = (matName, qtyText = '') => `<button type="button" class="mat-chip" data-mat="${esc(matName)}">${iconImg(matName)}<span>${esc(matName)}${qtyText ? ` ×${qtyText}` : ''}</span></button>`;
+
+        // Sources section
+        const sourceRecipes = [];
+        if (refRec) sourceRecipes.push(Object.assign({ label: '提煉配方' }, refRec));
+        for (const r of craftRecs) sourceRecipes.push(Object.assign({ label: '裝備製作' }, r));
+        for (const r of kristaRecs) sourceRecipes.push(Object.assign({ label: '克里斯特兌換' }, r));
+
+        const srcRecipesHtml = sourceRecipes.map(r => `<div class="mat-recipe-row">
+          <span class="badge">${esc(r.label)}</span>
+          ${Object.entries(r.mats || {}).map(([k, q]) => makeMatChip(k, fmtNum(q))).join('<span>+</span>')}
+          ${r.gold ? `<span class="badge">+ ${fmtNum(r.gold)} 金</span>` : ''}
+          <span>→</span>
+          <strong>${esc(r.out)} ×${fmtNum(r.outQty || 1)}</strong>
+        </div>`).join('');
+
+        const dropsHtml = drops.length
+          ? `<div style="display:flex;flex-wrap:wrap;gap:6px">${drops.slice(0, 24).map(d => {
+              const zLabel = (d.zones || []).slice(0, 2).map(z => z.name).join('/') || '世界地圖';
+              const rateText = d.isBreathe ? '氣息掉落' : `${d.rate}%`;
+              return `<span class="ev-pill">${esc(zLabel)}｜${esc(d.monName)} Lv.${d.monLv} (${esc(rateText)})</span>`;
+            }).join('')}${drops.length > 24 ? `<span class="badge">另有 ${drops.length - 24} 種怪物掉落</span>` : ''}</div>`
+          : '';
+
+        // Usages section
+        const usesHtmlParts = [];
+        if (downRefines.length) {
+          usesHtmlParts.push(`<div class="mat-recipe-row"><span class="badge balanced">提煉成</span>${downRefines.map(r => makeMatChip(r.out, `需${fmtNum(r.mats[name] || 1)}產${fmtNum(r.outQty || 1)}`)).join('')}</div>`);
+        }
+        if (downCrafts.length) {
+          usesHtmlParts.push(`<div class="mat-recipe-row"><span class="badge gambler">製作裝備</span>${downCrafts.map(r => `<button type="button" class="mat-chip gear-chip" data-mat="${esc(r.out)}">${iconImg(r.out)}<span>${esc(r.out)} (需×${fmtNum(r.mats[name] || 1)})</span></button>`).join('')}</div>`);
+        }
+        if (downTrials.length) {
+          usesHtmlParts.push(`<div class="mat-recipe-row"><span class="badge">職業試煉</span>${downTrials.map(t => `<span class="ev-pill">${esc(CLS_ZH[t.cls] || t.cls)} Lv.${t.lv} 需×${t.qty} → ${esc(t.rw.join('、'))}</span>`).join('')}</div>`);
+        }
+        if (downMasteries.length) {
+          usesHtmlParts.push(`<div class="mat-recipe-row"><span class="badge collector">精通進階</span>${downMasteries.map(m => `<span class="ev-pill">${esc(m.n)} 階${m.step} (需×${fmtNum(m.qty)})</span>`).join('')}</div>`);
+        }
+
+        // Open shelf listings
+        const listingsRowsHtml = st.listings.map(l => `<tr>
+          <th scope="row"><button type="button" class="link-btn js-open-player" data-name="${esc(l.sellerName)}">${esc(l.sellerName)}</button></th>
+          <td data-align="end">×${fmtNum(l.cnt)}</td>
+          <td data-align="end"><strong>${fmtNum(l.unitPrice)}</strong> 金</td>
+          <td data-align="end">${fmtNum(l.price)} 金</td>
+          <td data-align="end">T${l.listedTick}</td>
+        </tr>`).join('') || '<tr><td colspan="5" style="color:var(--muted);text-align:center">目前交易所架上無此材料掛單</td></tr>';
+
+        // Recent trades
+        const tradesRowsHtml = st.recentTrades.slice(0, 40).map(t => `<tr>
+          <td data-align="end">T${t.tick}</td>
+          <td data-align="end">×${fmtNum(t.c)}</td>
+          <td data-align="end">${fmtNum(t.unitPrice)} 金</td>
+          <td data-align="end">${fmtNum(t.p)} 金</td>
+          <td><button type="button" class="link-btn js-open-player" data-name="${esc(t.seller)}">${esc(t.seller)}</button> → <button type="button" class="link-btn js-open-player" data-name="${esc(t.buyer)}">${esc(t.buyer)}</button></td>
+        </tr>`).join('') || '<tr><td colspan="5" style="color:var(--muted);text-align:center">近 50 Tick 尚無此材料成交紀錄</td></tr>';
+
+        box.innerHTML = `
+          <div class="mat-detail-hdr">
+            <div class="mat-detail-title">
+              ${iconImg(name)}
+              <div>
+                <h2>${esc(name)}</h2>
+                <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:4px">${roleBadges}</div>
+              </div>
+            </div>
+            <div style="font-size:0.8rem;color:var(--muted)">NPC：${esc(npcPriceStr)}</div>
+          </div>
+
+          <div class="mat-kpi-grid">
+            <div class="mat-kpi">
+              <div class="mat-kpi-lbl">架上供應</div>
+              <div class="mat-kpi-val" style="color:var(--link)">${fmtNum(st.supply)} 個</div>
+              <div class="mat-kpi-sub">${fmtNum(st.listingCount)} 筆掛單</div>
+            </div>
+            <div class="mat-kpi">
+              <div class="mat-kpi-lbl">全服背包總量</div>
+              <div class="mat-kpi-val">${fmtNum(st.bagTotal)} 個</div>
+              <div class="mat-kpi-sub">${fmtNum(st.holders.filter(h => h.bagQty > 0).length)} 位玩家背包持有</div>
+            </div>
+            <div class="mat-kpi">
+              <div class="mat-kpi-lbl">全服流通總量</div>
+              <div class="mat-kpi-val" style="color:var(--accent)">${fmtNum(st.circulating)} 個</div>
+              <div class="mat-kpi-sub">架上 + 背包合計${st.eqCount ? ` · 穿戴 ${st.eqCount}` : ''}</div>
+            </div>
+            <div class="mat-kpi">
+              <div class="mat-kpi-lbl">架上 / 行情均價</div>
+              <div class="mat-kpi-val">${st.mktAvg ? fmtNum(st.mktAvg) + ' 金' : '暫無報價'}</div>
+              <div class="mat-kpi-sub">${st.mktMax ? `${fmtNum(st.mktMin)} ~ ${fmtNum(st.mktMax)} 金` : '尚無掛單或成交'}</div>
+            </div>
+            <div class="mat-kpi">
+              <div class="mat-kpi-lbl">近 50 Tick 成交</div>
+              <div class="mat-kpi-val" style="color:var(--ok)">${fmtNum(st.tradeQty)} 個</div>
+              <div class="mat-kpi-sub">${fmtNum(st.tradeCount)} 筆 · ${fmtNum(st.tradeVolume)} 金</div>
+            </div>
+            <div class="mat-kpi">
+              <div class="mat-kpi-lbl">${refRec ? '提煉與背包規則' : '道具屬性'}</div>
+              <div class="mat-kpi-val" style="font-size:0.92rem">${esc(ruleVal)}</div>
+              <div class="mat-kpi-sub">${esc(ruleSubParts.join(' · '))}</div>
+            </div>
+          </div>
+
+          <div class="mat-sec">
+            <h3>📥 取得來源（配方 / 掉落怪物）</h3>
+            ${srcRecipesHtml || ''}
+            ${dropsHtml || (!srcRecipesHtml ? '<div style="font-size:0.83rem;color:var(--muted)">無一般怪物掉落資料（可能由活動、開箱或商店取得）</div>' : '')}
+          </div>
+
+          <div class="mat-sec">
+            <h3>📤 用途去向（可提煉 / 製作裝備 / 試煉 / 精通）</h3>
+            ${usesHtmlParts.join('') || '<div style="font-size:0.83rem;color:var(--muted)">此項目目前為終端道具或無下游製作配方</div>'}
+          </div>
+
+          <div class="mat-sec">
+            <h3><span>🎒 誰擁有多少（全服玩家背包與掛單明細）</span><span class="count-note" id="nMatHolders"></span></h3>
+            <div class="controls" style="margin-block-end:8px">
+              <input type="search" id="qMatHolders" value="${esc(MAT_UI.holderQuery)}" placeholder="搜尋玩家名稱、帳號或職業…" aria-label="搜尋持有玩家">
+              <select id="sMatHolders" aria-label="持有玩家排序">
+                <option value="total:desc"${MAT_UI.holderSort === 'total:desc' ? ' selected' : ''}>合計持有 多→少</option>
+                <option value="bag:desc"${MAT_UI.holderSort === 'bag:desc' ? ' selected' : ''}>背包數量 多→少</option>
+                <option value="shop:desc"${MAT_UI.holderSort === 'shop:desc' ? ' selected' : ''}>架上掛單 多→少</option>
+                <option value="lv:desc"${MAT_UI.holderSort === 'lv:desc' ? ' selected' : ''}>玩家等級 高→低</option>
+              </select>
+            </div>
+            <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-mat-holders" style="max-block-size:360px">
+              <table id="tblMatHolders" style="min-inline-size:520px;--label-1:'玩家';--label-2:'職業/等級';--label-3:'位置';--label-4:'背包';--label-5:'架上';--label-6:'合計';">
+                <caption id="cap-mat-holders" class="sr-only-caption">${esc(name)} 持有玩家清單</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">玩家（點開看詳情）</th>
+                    <th scope="col">職業 / 性格</th>
+                    <th scope="col">目前位置</th>
+                    <th scope="col" data-align="end">背包</th>
+                    <th scope="col" data-align="end">架上</th>
+                    <th scope="col" data-align="end">合計</th>
+                  </tr>
+                </thead>
+                <tbody id="tbMatHolders"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="mat-sec">
+            <h3>🏪 目前交易所架上掛單（${fmtNum(st.listingCount)} 筆）</h3>
+            <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-mat-shelf" style="max-block-size:240px">
+              <table style="min-inline-size:440px;--label-1:'賣家';--label-2:'數量';--label-3:'單價';--label-4:'總價';--label-5:'上架';">
+                <caption id="cap-mat-shelf" class="sr-only-caption">${esc(name)} 架上掛單</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">賣家</th>
+                    <th scope="col" data-align="end">數量</th>
+                    <th scope="col" data-align="end">單價</th>
+                    <th scope="col" data-align="end">總價</th>
+                    <th scope="col" data-align="end">Tick</th>
+                  </tr>
+                </thead>
+                <tbody>${listingsRowsHtml}</tbody>
+              </table>
+            </div>
+          </div>
+
+          <details class="mat-sec" style="padding-top:10px">
+            <summary style="cursor:pointer;font-weight:700;font-size:0.92rem">📜 近 50 Tick 成交紀錄（共 ${fmtNum(st.tradeCount)} 筆 / ${fmtNum(st.tradeQty)} 個）</summary>
+            <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-mat-trades" style="margin-top:8px;max-block-size:240px">
+              <table style="min-inline-size:460px;--label-1:'Tick';--label-2:'數量';--label-3:'單價';--label-4:'總額';--label-5:'買賣雙方';">
+                <caption id="cap-mat-trades" class="sr-only-caption">${esc(name)} 近期成交</caption>
+                <thead>
+                  <tr>
+                    <th scope="col" data-align="end">Tick</th>
+                    <th scope="col" data-align="end">數量</th>
+                    <th scope="col" data-align="end">單價</th>
+                    <th scope="col" data-align="end">總額</th>
+                    <th scope="col">賣家 → 買家</th>
+                  </tr>
+                </thead>
+                <tbody>${tradesRowsHtml}</tbody>
+              </table>
+            </div>
+          </details>
+        `;
+
+        renderMatHoldersBody();
+        document.getElementById('qMatHolders')?.addEventListener('input', (e) => {
+          MAT_UI.holderQuery = e.target.value;
+          renderMatHoldersBody();
+        });
+        document.getElementById('sMatHolders')?.addEventListener('change', (e) => {
+          MAT_UI.holderSort = e.target.value;
+          renderMatHoldersBody();
+        });
+      }
+
+      function selectMaterialAndOpen(name, syncTreeIntoView = false) {
+        if (!name) return;
+        const clean = cleanName(name);
+        MAT_UI.selected = clean;
+        const wrap = document.getElementById('matTreeWrap');
+        if (wrap) {
+          let matchedBtn = null;
+          for (const btn of wrap.querySelectorAll('.mat-node-btn[data-mat]')) {
+            const match = btn.dataset.mat === clean;
+            btn.setAttribute('aria-pressed', match ? 'true' : 'false');
+            if (match && !matchedBtn) matchedBtn = btn;
+          }
+          if (syncTreeIntoView) {
+            if (matchedBtn) {
+              let p = matchedBtn.parentElement;
+              while (p && p !== wrap) {
+                if (p.tagName === 'DETAILS') {
+                  p.open = true;
+                  if (p.dataset.tkey) MAT_UI.openKeys.add(p.dataset.tkey);
+                }
+                p = p.parentElement;
+              }
+              matchedBtn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            }
+          }
+        }
+        renderMaterialDetail();
+        if (!syncTreeIntoView && window.matchMedia('(max-width: 960px)').matches) {
+          document.getElementById('matDetailWrap')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        }
+      }
+
+      const matTreeWrapEl = document.getElementById('matTreeWrap');
+      if (matTreeWrapEl) {
+        matTreeWrapEl.addEventListener('toggle', (e) => {
+          const det = e.target;
+          if (det?.tagName !== 'DETAILS' || !det.dataset.tkey) return;
+          if (det.open) MAT_UI.openKeys.add(det.dataset.tkey);
+          else MAT_UI.openKeys.delete(det.dataset.tkey);
+          const tw = det.querySelector(':scope > summary .mat-twist');
+          if (tw) tw.textContent = det.open ? '▾' : '▸';
+        }, true);
+
+        matTreeWrapEl.addEventListener('click', (e) => {
+          const nodeBtn = e.target.closest('.mat-node-btn[data-mat]');
+          if (nodeBtn) {
+            e.preventDefault();
+            selectMaterialAndOpen(nodeBtn.dataset.mat, false);
+            return;
+          }
+          const chipBtn = e.target.closest('.mat-chip[data-mat]');
+          if (chipBtn) {
+            selectMaterialAndOpen(chipBtn.dataset.mat, true);
+          }
+        });
+      }
+
+      document.getElementById('matDetailWrap')?.addEventListener('click', (e) => {
+        const chipBtn = e.target.closest('.mat-chip[data-mat]');
+        if (chipBtn) selectMaterialAndOpen(chipBtn.dataset.mat, true);
+      });
+
+      document.getElementById('qMatTree')?.addEventListener('input', renderMaterialTree);
+      document.getElementById('fMatMode')?.addEventListener('change', renderMaterialTree);
+      document.getElementById('fMatGroup')?.addEventListener('change', renderMaterialTree);
+      document.getElementById('chkMatStockOnly')?.addEventListener('change', renderMaterialTree);
+
+      document.getElementById('btnMatExpandAll')?.addEventListener('click', () => {
+        const wrap = document.getElementById('matTreeWrap');
+        if (!wrap) return;
+        for (const det of wrap.querySelectorAll('details[data-tkey]')) {
+          det.open = true;
+          MAT_UI.openKeys.add(det.dataset.tkey);
+        }
+      });
+      document.getElementById('btnMatCollapseAll')?.addEventListener('click', () => {
+        const wrap = document.getElementById('matTreeWrap');
+        if (!wrap) return;
+        for (const det of wrap.querySelectorAll('details[data-tkey]')) {
+          det.open = false;
+          MAT_UI.openKeys.delete(det.dataset.tkey);
+        }
+      });
+
+      document.body.addEventListener('click', (e) => {
+        const matJumpBtn = e.target.closest('.js-open-mat');
+        if (matJumpBtn && matJumpBtn.dataset.mat) {
+          selectTab(document.getElementById('tab-mats'));
+          selectMaterialAndOpen(matJumpBtn.dataset.mat, true);
+        }
+      });
 
       const EVENT_PAGES = [
         { key: 'eco', label: '🌍 世界生態與王', tags: ['市場風向', '新血加入', '世界王討伐', '世界王逃脫'] },
@@ -2280,18 +3308,114 @@
         return res.json();
       }
 
+      function buildMaterialMetadataIndex() {
+        REFINE_BY_OUT = new Map();
+        REFINES_BY_MAT = new Map();
+        PRIMARY_REFINES_BY_MAT = new Map();
+        CRAFTS_BY_OUT = new Map();
+        CRAFTS_BY_MAT = new Map();
+        KRISTA_BY_OUT = new Map();
+        KRISTA_BY_MAT = new Map();
+        TRIALS_BY_MAT = new Map();
+        MASTERIES_BY_MAT = new Map();
+        DROP_BY_ITEM = new Map();
+
+        const pushMap = (map, key, val) => {
+          if (!map.has(key)) map.set(key, []);
+          map.get(key).push(val);
+        };
+
+        for (const r of REFINE_RECIPES_DATA) {
+          REFINE_BY_OUT.set(r.out, r);
+          const keys = Object.keys(r.mats || {});
+          if (keys.length) pushMap(PRIMARY_REFINES_BY_MAT, keys[0], r);
+          for (const m of keys) pushMap(REFINES_BY_MAT, m, r);
+        }
+        for (const r of CRAFT_RECIPES_DATA) {
+          pushMap(CRAFTS_BY_OUT, r.out, r);
+          for (const m of Object.keys(r.mats || {})) pushMap(CRAFTS_BY_MAT, m, r);
+        }
+        for (const r of KRISTA_RECIPES_DATA) {
+          pushMap(KRISTA_BY_OUT, r.out, r);
+          for (const m of Object.keys(r.mats || {})) pushMap(KRISTA_BY_MAT, m, r);
+        }
+        for (const t of TRIAL_QUESTS_DATA) {
+          for (const [m, q] of Object.entries(t.req || {})) {
+            pushMap(TRIALS_BY_MAT, m, { id: t.id, cls: t.cls, lv: t.lv, qty: q, rw: t.rw || [] });
+          }
+        }
+        for (const m of MASTERY_DEFS_DATA) {
+          (m.acc || []).forEach((reqs, idx) => {
+            for (const [matName, q] of (reqs || [])) {
+              pushMap(MASTERIES_BY_MAT, matName, { key: m.key, n: m.n, cls: m.cls, step: idx + 1, qty: q });
+            }
+          });
+        }
+
+        const monZonesMap = new Map();
+        for (const z of (GD?.zones || [])) {
+          if (z.safe) continue;
+          for (const mon of (z.mobs || [])) {
+            pushMap(monZonesMap, mon, { id: z.id, name: z.name || z.id, recLv: z.recLv || 1 });
+          }
+        }
+        for (const [monName, dt] of Object.entries(GD?.dropTable || {})) {
+          const monLv = GD?.mons?.[monName]?.lv || 1;
+          const zones = monZonesMap.get(monName) || [];
+          for (const [dropName, rate] of (dt?.explicit || [])) {
+            const clean = cleanName(dropName);
+            pushMap(DROP_BY_ITEM, clean, { monName, monLv, rate: Number(rate || 0), zones, isBreathe: false });
+          }
+        }
+        for (const [monName, breathName] of Object.entries(GD?.breatheDrops || {})) {
+          const monLv = GD?.mons?.[monName]?.lv || 1;
+          const zones = monZonesMap.get(monName) || [];
+          pushMap(DROP_BY_ITEM, cleanName(breathName), { monName, monLv, rate: 0, zones, isBreathe: true });
+        }
+        for (const arr of DROP_BY_ITEM.values()) {
+          arr.sort((a, b) => (b.rate - a.rate) || (a.monLv - b.monLv));
+        }
+
+        const allMats = new Set(CRAFT_ITEMS_SET);
+        for (const r of REFINE_RECIPES_DATA) {
+          allMats.add(r.out);
+          for (const m of Object.keys(r.mats || {})) {
+            const def = itemDef(m);
+            if (!def || !['武器', '防具', '飾品', '技能書'].includes(def.type)) allMats.add(m);
+          }
+        }
+        for (const r of CRAFT_RECIPES_DATA) {
+          for (const m of Object.keys(r.mats || {})) {
+            const def = itemDef(m);
+            if (!def || !['武器', '防具', '飾品', '技能書'].includes(def.type)) {
+              if (!/卷軸$/.test(m)) allMats.add(m);
+            }
+          }
+        }
+        MAT_ALL_LIST = Array.from(allMats);
+      }
+
       async function ensureStaticMeta() {
         if (!GD) {
-          const [gd, cfg, assetsArr] = await Promise.all([
+          const [gd, cfg, assetsArr, engineMod, rulesMod] = await Promise.all([
             fetchJson('./sim/gamedata.json'),
             fetchJson('./sim/config.json').catch(() => null),
-            fetchJson('./assets-index.json').catch(() => [])
+            fetchJson('./assets-index.json').catch(() => []),
+            import('./sim/engine.mjs').catch(() => ({})),
+            import('./sim/core-rules.mjs').catch(() => ({}))
           ]);
           GD = gd;
           STATIC_CFG = cfg;
           ZONE_NAMES = {};
           for (const z of (gd.zones || [])) ZONE_NAMES[z.id] = z.name;
           if (Array.isArray(assetsArr)) ASSETS_MAP = new Map(assetsArr);
+          REFINE_RECIPES_DATA = Array.isArray(engineMod?.REFINE_RECIPES) ? engineMod.REFINE_RECIPES : [];
+          CRAFT_RECIPES_DATA = Array.isArray(engineMod?.CRAFT_RECIPES) ? engineMod.CRAFT_RECIPES : [];
+          KRISTA_RECIPES_DATA = Array.isArray(engineMod?.KRISTA_EXCHANGE_RECIPES) ? engineMod.KRISTA_EXCHANGE_RECIPES : [];
+          CRAFT_ITEMS_SET = engineMod?.CRAFT_OR_TRIAL_ITEMS instanceof Set ? engineMod.CRAFT_OR_TRIAL_ITEMS : new Set();
+          TRIAL_QUESTS_DATA = Array.isArray(rulesMod?.TRIAL_QUESTS) ? rulesMod.TRIAL_QUESTS : [];
+          MASTERY_DEFS_DATA = Array.isArray(rulesMod?.MASTERY_DEFS) ? rulesMod.MASTERY_DEFS : [];
+          buildMaterialMetadataIndex();
         } else {
           STATIC_CFG = await fetchJson('./sim/config.json').catch(() => STATIC_CFG);
         }
@@ -2483,6 +3607,143 @@
           tradeCount: a.tradeCount,
           search: a.search
         }));
+
+        // Detailed material & crafting item statistics (bag + shelf + holders + trades)
+        const matStats = new Map();
+        const touchMat = (rawName) => {
+          const clean = cleanName(rawName);
+          if (!clean) return null;
+          if (!matStats.has(clean)) {
+            matStats.set(clean, {
+              n: clean,
+              cat: itemCat(clean),
+              bagTotal: 0,
+              supply: 0,
+              eqCount: 0,
+              listingCount: 0,
+              listings: [],
+              holdersMap: new Map(),
+              shelfSum: 0,
+              shelfMin: Infinity,
+              shelfMax: 0,
+              tradeCount: 0,
+              tradeQty: 0,
+              tradeVolume: 0,
+              tradeSumUnit: 0,
+              tradeMin: Infinity,
+              tradeMax: 0,
+              recentTrades: []
+            });
+          }
+          return matStats.get(clean);
+        };
+        const touchHolder = (st, bot) => {
+          const ch = bot.char;
+          if (!st.holdersMap.has(ch.name)) {
+            const homeId = ch.home || getVillageForZone(ch.huntZone || ch.zone);
+            const zoneId = ch.zone || homeId;
+            st.holdersMap.set(ch.name, {
+              name: ch.name,
+              account: bot.account || '',
+              cls: ch.cls,
+              clsZh: CLS_ZH[ch.cls] || ch.cls,
+              pers: ch.personality || 'balanced',
+              persZh: PERS_ZH[ch.personality] || '穩健型',
+              lv: ch.level || 1,
+              place: ZONE_NAMES[zoneId] || zoneId || '-',
+              bagQty: 0,
+              shopQty: 0,
+              eqQty: 0,
+              totalQty: 0
+            });
+          }
+          return st.holdersMap.get(ch.name);
+        };
+
+        for (const mName of MAT_ALL_LIST) touchMat(mName);
+        for (const r of REFINE_RECIPES_DATA) {
+          touchMat(r.out);
+          for (const k of Object.keys(r.mats || {})) touchMat(k);
+        }
+        for (const r of CRAFT_RECIPES_DATA) {
+          touchMat(r.out);
+          for (const k of Object.keys(r.mats || {})) touchMat(k);
+        }
+        for (const r of KRISTA_RECIPES_DATA) {
+          touchMat(r.out);
+          for (const k of Object.keys(r.mats || {})) touchMat(k);
+        }
+
+        for (const bot of bots) {
+          const ch = bot.char;
+          for (const it of (ch.inv || [])) {
+            const st = touchMat(it.n);
+            if (!st) continue;
+            const q = Number(it.cnt || 1);
+            st.bagTotal += q;
+            const h = touchHolder(st, bot);
+            h.bagQty += q;
+            h.totalQty += q;
+          }
+          for (const eq of Object.values(ch.eq || {})) {
+            if (!eq || !eq.n) continue;
+            const c = cleanName(eq.n);
+            if (!matStats.has(c)) continue;
+            const st = matStats.get(c);
+            st.eqCount += 1;
+            const h = touchHolder(st, bot);
+            h.eqQty += 1;
+          }
+        }
+
+        for (const s of STATE.shops) {
+          const st = touchMat(s.n);
+          if (!st) continue;
+          const cnt = Math.max(1, s.cnt || 1);
+          const unitP = Math.round((s.price || 0) / cnt);
+          st.supply += cnt;
+          st.listingCount += 1;
+          st.shelfSum += unitP;
+          if (unitP < st.shelfMin) st.shelfMin = unitP;
+          if (unitP > st.shelfMax) st.shelfMax = unitP;
+          st.listings.push(Object.assign({ unitPrice: unitP }, s));
+          const bot = STATE.botsByName.get(s.sellerName);
+          if (bot) {
+            const h = touchHolder(st, bot);
+            h.shopQty += cnt;
+            h.totalQty += cnt;
+          }
+        }
+
+        for (const t of STATE.trades) {
+          const st = touchMat(t.n);
+          if (!st) continue;
+          const qty = Math.max(1, t.c || 1);
+          const unitP = Math.round((t.p || 0) / qty);
+          st.tradeCount += 1;
+          st.tradeQty += qty;
+          st.tradeVolume += (t.p || 0);
+          st.tradeSumUnit += unitP;
+          if (unitP < st.tradeMin) st.tradeMin = unitP;
+          if (unitP > st.tradeMax) st.tradeMax = unitP;
+          st.recentTrades.push(Object.assign({ unitPrice: unitP }, t));
+        }
+
+        for (const st of matStats.values()) {
+          st.listings.sort((a, b) => (a.unitPrice - b.unitPrice) || (b.listedTick - a.listedTick));
+          st.recentTrades.sort((a, b) => (b.tick - a.tick));
+          st.holders = Array.from(st.holdersMap.values()).filter(h => h.bagQty > 0 || h.shopQty > 0 || h.eqQty > 0);
+          st.holderCount = st.holders.filter(h => h.bagQty > 0 || h.shopQty > 0).length;
+          st.shelfAvg = st.listingCount ? Math.round(st.shelfSum / st.listingCount) : 0;
+          st.tradeAvg = st.tradeCount ? Math.round(st.tradeSumUnit / st.tradeCount) : 0;
+          const totalUnitsW = st.listingCount + st.tradeCount;
+          st.mktAvg = totalUnitsW ? Math.round((st.shelfSum + st.tradeSumUnit) / totalUnitsW) : 0;
+          const rawMin = Math.min(st.shelfMin, st.tradeMin);
+          st.mktMin = rawMin === Infinity ? 0 : rawMin;
+          st.mktMax = Math.max(st.shelfMax, st.tradeMax);
+          st.circulating = st.bagTotal + st.supply;
+        }
+        STATE.matStats = matStats;
       }
 
       function renderMultipliers(rawMuls) {
@@ -2760,6 +4021,7 @@
         document.getElementById('cShops').textContent = fmtNum(STATE.shops.length);
         document.getElementById('cNpcs').textContent = fmtNum(bots.length);
         document.getElementById('cMarket').textContent = fmtNum(STATE.mktRef.length);
+        document.getElementById('cMats').textContent = fmtNum(MAT_ALL_LIST.length || STATE.matStats.size);
         document.getElementById('cEvents').textContent = fmtNum(STATE.events.length);
         document.getElementById('cTrades').textContent = fmtNum(STATE.trades.length);
         document.getElementById('cLevels').textContent = fmtNum(STATE.levelLogs.length);
@@ -2821,6 +4083,7 @@
           renderShops();
           renderNpcs();
           renderMarket();
+          renderMaterialTree();
           renderEvents();
           renderTrades();
           renderLevels();
