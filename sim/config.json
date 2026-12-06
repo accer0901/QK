@@ -1,0 +1,26 @@
+{
+  "ticks_per_hour": 6,
+  "snapshot_interval": 100,
+  "bot_count": 104,
+  "world_seed": 20261127,
+  "in_game_hours_per_tick": 1,
+  "multipliers": {
+    "exp_mul": 2,
+    "gold_mul": 1,
+    "drop_mul": 1,
+    "wb_drop_mul": 1,
+    "equip_drop_mul": 1,
+    "scroll_drop_mul": 1,
+    "scroll_item_muls": {
+      "祝福的 對盔甲施法的卷軸": 10,
+      "賦予盔甲祝福卷軸": 10
+    },
+    "enhance_mul": 1,
+    "catchup_exp_mul": 1,
+    "pet_exp_mul": 1,
+    "rare_rate_pct": 0.01,
+    "market_tax": 0.1
+  },
+  "auto_tick_enabled": true,
+  "server_port": 3000
+}

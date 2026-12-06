@@ -1,0 +1,11 @@
+{
+  "name": "qoo-tools",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@babel/generator": "^7.26.0",
+    "@babel/parser": "^7.26.0",
+    "@babel/traverse": "^7.26.0",
+    "@babel/types": "^7.26.0"
+  }
+}

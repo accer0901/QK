@@ -1,0 +1,4327 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>亞丁世界 104 人模擬生態與交易所紀錄看板</title>
+  <style>
+    :root {
+      --bg-light: #f6f7fb;
+      --surface-light: #ffffff;
+      --surface-2-light: #eef1f7;
+      --border-light: #d5dce8;
+      --text-light: #171d29;
+      --muted-light: #56637a;
+      --accent-light: #9a6700;
+      --accent-ink-light: #ffffff;
+      --ok-light: #137333;
+      --warn-light: #b33818;
+      --link-light: #0d5bd9;
+
+      --bg-dark: #0e1118;
+      --surface-dark: #161b26;
+      --surface-2-dark: #1d2433;
+      --border-dark: #2c364d;
+      --text-dark: #eaeef7;
+      --muted-dark: #9aa7c0;
+      --accent-dark: #e6b84c;
+      --accent-ink-dark: #161207;
+      --ok-dark: #5de08d;
+      --warn-dark: #ff8c69;
+      --link-dark: #7db7ff;
+
+      --bg: var(--bg-light);
+      --surface: var(--surface-light);
+      --surface-2: var(--surface-2-light);
+      --border: var(--border-light);
+      --text: var(--text-light);
+      --muted: var(--muted-light);
+      --accent: var(--accent-light);
+      --accent-ink: var(--accent-ink-light);
+      --ok: var(--ok-light);
+      --warn: var(--warn-light);
+      --link: var(--link-light);
+
+      color-scheme: light dark;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: var(--bg-dark);
+        --surface: var(--surface-dark);
+        --surface-2: var(--surface-2-dark);
+        --border: var(--border-dark);
+        --text: var(--text-dark);
+        --muted: var(--muted-dark);
+        --accent: var(--accent-dark);
+        --accent-ink: var(--accent-ink-dark);
+        --ok: var(--ok-dark);
+        --warn: var(--warn-dark);
+        --link: var(--link-dark);
+      }
+    }
+
+    @supports (color: light-dark(white, black)) {
+      :root {
+        --bg: light-dark(var(--bg-light), var(--bg-dark));
+        --surface: light-dark(var(--surface-light), var(--surface-dark));
+        --surface-2: light-dark(var(--surface-2-light), var(--surface-2-dark));
+        --border: light-dark(var(--border-light), var(--border-dark));
+        --text: light-dark(var(--text-light), var(--text-dark));
+        --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --accent: light-dark(var(--accent-light), var(--accent-dark));
+        --accent-ink: light-dark(var(--accent-ink-light), var(--accent-ink-dark));
+        --ok: light-dark(var(--ok-light), var(--ok-dark));
+        --warn: light-dark(var(--warn-light), var(--warn-dark));
+        --link: light-dark(var(--link-light), var(--link-dark));
+        accent-color: var(--accent);
+        scrollbar-color: var(--border) var(--bg);
+      }
+    }
+
+    @supports not (scrollbar-color: auto) {
+      .table-wrapper, body { scrollbar-width: auto; }
+      .table-wrapper::-webkit-scrollbar, body::-webkit-scrollbar { width: 10px; height: 10px; }
+      .table-wrapper::-webkit-scrollbar-thumb, body::-webkit-scrollbar-thumb { background: var(--border); }
+      .table-wrapper::-webkit-scrollbar-track, body::-webkit-scrollbar-track { background: var(--bg); }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      overflow-wrap: break-word;
+    }
+
+    .wrap {
+      max-inline-size: 1280px;
+      margin-inline: auto;
+      padding: clamp(12px, 2.5vw, 24px);
+    }
+
+    header.topbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 18px;
+      align-items: center;
+      justify-content: space-between;
+      padding-block-end: 16px;
+      border-block-end: 1px solid var(--border);
+      margin-block-end: 18px;
+    }
+
+    .title-group h1 {
+      margin: 0 0 4px;
+      font-size: clamp(1.2rem, 2.4vw, 1.65rem);
+      color: var(--accent);
+      letter-spacing: 0.02em;
+    }
+
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 13px;
+      min-block-size: 38px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .btn.primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+    }
+
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn:focus-visible, input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .tick-ctrl {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 8px;
+    }
+
+    .tick-ctrl input {
+      width: 68px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 4px 6px;
+      font: inherit;
+      font-size: 0.86rem;
+    }
+
+    .tick-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+      gap: 8px;
+      margin-block-end: 14px;
+    }
+
+    .tick-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 8px 6px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      font: inherit;
+      transition: border-color .15s, background-color .15s, transform .1s;
+    }
+
+    .tick-card:hover {
+      border-color: var(--accent);
+      background: var(--surface-2);
+    }
+
+    .tick-card.active {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .tick-card strong { font-size: 0.96rem; color: var(--accent); }
+    .tick-card span { font-size: 0.74rem; color: var(--muted); }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 12px;
+      margin-block-end: 18px;
+    }
+
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 15px;
+    }
+
+    .kpi-label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-block-end: 4px;
+    }
+
+    .kpi-val {
+      font-size: 1.35rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+
+    .kpi-sub {
+      font-size: 0.79rem;
+      color: var(--muted);
+      margin-block-start: 3px;
+    }
+
+    /* Collapsible Cards & Ticker */
+    .ticker-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-block-end: 14px;
+    }
+
+    .ticker-box summary {
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--accent);
+      user-select: none;
+    }
+
+    .tier-intro-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
+      gap: 10px;
+      margin-block-start: 10px;
+    }
+
+    .tier-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.85rem;
+    }
+
+    .tier-card-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-block-end: 6px;
+      font-weight: 700;
+    }
+
+    .tier-card p {
+      margin: 4px 0;
+      color: var(--muted);
+    }
+
+    .tier-live {
+      font-size: 0.8rem;
+      color: var(--text);
+      margin-block-start: 6px;
+      padding-block-start: 6px;
+      border-block-start: 1px dashed var(--border);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ticker-list {
+      margin: 8px 0 0;
+      padding-inline-start: 18px;
+      font-size: 0.86rem;
+      display: grid;
+      gap: 4px;
+    }
+
+    /* Multipliers Panel & Copy Button */
+    .mul-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+      gap: 8px;
+      margin-block-start: 10px;
+    }
+
+    .mul-item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.83rem;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .mul-item-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .mul-item-name {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .mul-item-val {
+      font-weight: 700;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mul-item-sub {
+      font-size: 0.76rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mul-scroll-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-block-start: 10px;
+      align-items: center;
+      font-size: 0.82rem;
+    }
+
+    .mul-scroll-tag {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mul-copy-wrap {
+      margin-block-start: 10px;
+      padding-block-start: 10px;
+      border-block-start: 1px dashed var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+    }
+
+    .mul-pre {
+      margin: 0;
+      flex: 1 1 320px;
+      min-inline-size: 0;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+      overflow-x: auto;
+      white-space: nowrap;
+      color: var(--text);
+    }
+
+    .copy {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      flex: none;
+    }
+
+    .copy-button {
+      min-inline-size: 44px;
+      min-block-size: 36px;
+    }
+
+    .copy-ico::before {
+      content: "📋";
+    }
+
+    .copy-button[data-copied] {
+      background: var(--ok);
+      border-color: var(--ok);
+      color: #ffffff;
+    }
+
+    .copy-button[data-copied] .copy-ico::before {
+      content: "✓";
+    }
+
+    .copy-button[data-failed] {
+      background: var(--warn);
+      border-color: var(--warn);
+      color: #ffffff;
+    }
+
+    .copy-button[data-failed] .copy-ico::before {
+      content: "✕";
+    }
+
+    .copy .tip {
+      position: absolute;
+      inset-block-end: calc(100% + 6px);
+      inset-inline-start: 50%;
+      transform: translateX(-50%);
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      white-space: nowrap;
+      background: var(--text);
+      color: var(--bg);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.16s ease;
+    }
+
+    .copy-button[data-copied] + .tip,
+    .copy-button[data-failed] + .tip {
+      opacity: 1;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .copy .tip {
+        transition: opacity 0.01s linear;
+      }
+    }
+
+    /* Tabs */
+    .tablist {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      scroll-snap-type: inline proximity;
+      border-block-end: 1px solid var(--border);
+      margin-block-end: 14px;
+      scrollbar-width: thin;
+    }
+
+    .tablist button[role="tab"] {
+      flex: none;
+      scroll-snap-align: start;
+      position: relative;
+      padding: 10px 15px;
+      background: transparent;
+      border: 0;
+      color: var(--muted);
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .tablist button[role="tab"][aria-selected="true"] {
+      color: var(--accent);
+    }
+
+    .tablist button[role="tab"][aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      border-block-end: 3px solid var(--accent);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-block-end: 12px;
+    }
+
+    .controls input[type="search"],
+    .controls select {
+      min-block-size: 38px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.9rem;
+    }
+
+    .controls input[type="search"] {
+      flex: 1 1 220px;
+      max-inline-size: 360px;
+    }
+
+    .count-note {
+      margin-inline-start: auto;
+      font-size: 0.86rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sr-only-caption,
+    .sr-status {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    /* Responsive + Sortable Tables */
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      max-block-size: min(640px, 72vh);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      container-type: inline-size;
+    }
+
+    .table-wrapper table {
+      inline-size: 100%;
+      min-inline-size: 700px;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.9rem;
+    }
+
+    thead {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+      background: var(--surface-2);
+    }
+
+    th, td {
+      padding: 9px 12px;
+      border-block-end: 1px solid var(--border);
+      text-align: start;
+      vertical-align: middle;
+    }
+
+    th[data-align="end"], td[data-align="end"] {
+      text-align: end;
+      font-variant-numeric: tabular-nums;
+    }
+
+    th { font-weight: 700; color: var(--muted); }
+    thead th { white-space: nowrap; }
+    thead th:has(> button) { padding: 0; }
+
+    thead th > button {
+      inline-size: 100%;
+      min-block-size: 40px;
+      padding: 8px 12px;
+      background: transparent;
+      border: 0;
+      color: inherit;
+      font: inherit;
+      font-weight: 700;
+      text-align: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      justify-content: space-between;
+    }
+
+    thead th[data-align="end"] > button { justify-content: flex-end; }
+    .sort-ind::after { content: "↕"; opacity: 0.35; font-size: 0.8em; }
+    th[aria-sort="ascending"] .sort-ind::after { content: "▲"; opacity: 1; color: var(--accent); }
+    th[aria-sort="descending"] .sort-ind::after { content: "▼"; opacity: 1; color: var(--accent); }
+
+    tbody th {
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 600;
+      text-align: start;
+    }
+
+    tbody th:first-child {
+      position: sticky;
+      inset-inline-start: 0;
+      z-index: 1;
+    }
+
+    tbody tr:hover td, tbody tr:hover th {
+      background: var(--surface-2);
+    }
+
+    .item-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .item-icon {
+      width: 26px;
+      height: 26px;
+      image-rendering: pixelated;
+      flex: none;
+      border-radius: 4px;
+      background: rgba(0, 0, 0, 0.22);
+      object-fit: contain;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      white-space: nowrap;
+    }
+
+    .badge.merchant { color: var(--warn); border-color: var(--warn); }
+    .badge.gambler { color: var(--accent); border-color: var(--accent); }
+    .badge.balanced { color: var(--link); border-color: var(--link); }
+    .badge.conservative { color: var(--ok); border-color: var(--ok); }
+    .badge.collector { color: #c084fc; border-color: #a855f7; }
+    .badge.grinder { color: #38bdf8; border-color: #0284c7; }
+    .badge.win { color: var(--ok); border-color: var(--ok); }
+    .badge.fail { color: var(--warn); border-color: var(--warn); }
+
+    .link-btn {
+      background: none;
+      border: 0;
+      padding: 2px 0;
+      color: var(--link);
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      text-align: start;
+    }
+
+    .pager {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+      margin-block-start: 10px;
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--surface);
+      font-size: 0.86rem;
+    }
+
+    .pager-btns {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pager button {
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .pager button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    .pager button:disabled { opacity: 0.42; cursor: not-allowed; }
+    .pager select {
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font: inherit;
+    }
+
+    @container (width < 640px) {
+      .table-wrapper table { min-inline-size: 0; }
+      .table-wrapper table, .table-wrapper thead, .table-wrapper tbody, .table-wrapper th, .table-wrapper td { display: block; }
+      .table-wrapper thead { display: none; }
+      .table-wrapper tr {
+        display: flex;
+        flex-direction: column;
+        margin: 10px 4px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow: hidden;
+        background: var(--surface);
+      }
+      .table-wrapper tbody th {
+        order: -1;
+        position: static;
+        inset-inline-start: auto;
+        background: var(--surface-2);
+        border-block-end: 1px solid var(--border);
+        white-space: normal;
+        padding: 10px 12px;
+      }
+      .table-wrapper td {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 4px 12px;
+        text-align: end;
+        padding: 8px 12px;
+      }
+      .table-wrapper td::before {
+        flex: 0 0 auto;
+        color: var(--muted);
+        font-weight: 600;
+        text-align: start;
+        font-size: 0.84rem;
+      }
+      .table-wrapper td:nth-child(1)::before { content: var(--label-1) ": "; }
+      .table-wrapper td:nth-child(2)::before { content: var(--label-2) ": "; }
+      .table-wrapper td:nth-child(3)::before { content: var(--label-3) ": "; }
+      .table-wrapper td:nth-child(4)::before { content: var(--label-4) ": "; }
+      .table-wrapper td:nth-child(5)::before { content: var(--label-5) ": "; }
+      .table-wrapper td:nth-child(6)::before { content: var(--label-6) ": "; }
+      .table-wrapper td:nth-child(7)::before { content: var(--label-7) ": "; }
+    }
+
+    /* Modal Dialog */
+    dialog#npcDlg {
+      max-inline-size: min(760px, 94vw);
+      inline-size: 100%;
+      max-block-size: 88vh;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    dialog#npcDlg::backdrop {
+      background: rgba(0, 0, 0, 0.62);
+      backdrop-filter: blur(2px);
+    }
+
+    .dlg-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 16px;
+      border-block-end: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+
+    .dlg-hdr h2 {
+      margin: 0;
+      font-size: 1.08rem;
+      color: var(--accent);
+    }
+
+    .dlg-body {
+      padding: 14px 16px;
+      overflow-y: auto;
+      max-block-size: calc(88vh - 64px);
+    }
+
+    .eq-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+      gap: 8px;
+      margin-block: 10px 14px;
+    }
+
+    .eq-card {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface-2);
+      font-size: 0.86rem;
+    }
+
+    .dlg-table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .dlg-shop {
+      inline-size: 100%;
+      min-inline-size: 460px;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+
+    .dlg-shop th, .dlg-shop td {
+      padding: 7px 9px;
+      border-block-end: 1px solid var(--border);
+    }
+
+    /* Daily Market Event Banner */
+    .event-banner {
+      background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+      border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--border));
+      border-radius: 10px;
+      padding: 12px 15px;
+      margin-block-end: 14px;
+    }
+
+    .event-banner-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-block-end: 6px;
+    }
+
+    .event-banner-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .event-banner-meta {
+      font-size: 0.79rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .event-banner-desc {
+      margin: 0 0 6px;
+      font-size: 0.87rem;
+      line-height: 1.5;
+      color: var(--text);
+    }
+
+    .event-banner-source {
+      font-size: 0.79rem;
+      color: var(--muted);
+      margin-block-end: 8px;
+    }
+
+    .event-banner-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .ev-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .ev-pill.up {
+      color: var(--ok);
+      border-color: color-mix(in srgb, var(--ok) 45%, var(--border));
+      background: color-mix(in srgb, var(--ok) 12%, var(--surface));
+    }
+
+    .ev-pill.down {
+      color: var(--warn);
+      border-color: color-mix(in srgb, var(--warn) 45%, var(--border));
+      background: color-mix(in srgb, var(--warn) 12%, var(--surface));
+    }
+
+    .ev-pill.flat {
+      color: var(--muted);
+    }
+
+    /* Material Tree Tab */
+    .mat-layout {
+      display: grid;
+      grid-template-columns: minmax(320px, 1.05fr) minmax(360px, 1.25fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .mat-tree-card,
+    .mat-detail-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .mat-detail-card {
+      position: sticky;
+      inset-block-start: 12px;
+      max-block-size: calc(100vh - 24px);
+      overflow-y: auto;
+    }
+
+    .mat-group-box {
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--surface-2);
+      padding: 8px 10px;
+      margin-block-end: 10px;
+    }
+
+    .mat-group-box > summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.94rem;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      list-style: none;
+    }
+
+    .mat-group-box > summary::-webkit-details-marker { display: none; }
+
+    .mat-group-box > summary::before {
+      content: "▸";
+      display: inline-block;
+      margin-inline-end: 6px;
+      transition: transform 0.14s ease;
+    }
+
+    .mat-group-box[open] > summary::before {
+      transform: rotate(90deg);
+    }
+
+    .mat-tree-list {
+      list-style: none;
+      margin: 8px 0 2px;
+      padding: 0;
+    }
+
+    .mat-tree-list .mat-tree-list {
+      margin: 4px 0 4px 11px;
+      padding-inline-start: 14px;
+      border-inline-start: 1px dashed var(--border);
+    }
+
+    .mat-tree-item {
+      position: relative;
+      margin-block: 4px;
+    }
+
+    .mat-tree-list .mat-tree-list > .mat-tree-item::before {
+      content: "";
+      position: absolute;
+      inset-inline-start: -14px;
+      inset-block-start: 18px;
+      inline-size: 12px;
+      border-block-start: 1px dashed var(--border);
+    }
+
+    .mat-node-wrap {
+      display: flex;
+      align-items: flex-start;
+      gap: 4px;
+    }
+
+    .mat-branch-det {
+      inline-size: 100%;
+    }
+
+    .mat-branch-sum {
+      list-style: none;
+      display: flex;
+      align-items: stretch;
+      gap: 4px;
+    }
+
+    .mat-branch-sum::-webkit-details-marker { display: none; }
+
+    .mat-twist {
+      flex: none;
+      inline-size: 24px;
+      min-block-size: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 0.78rem;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .mat-branch-det[open] > .mat-branch-sum .mat-twist {
+      color: var(--accent);
+      border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+    }
+
+    .mat-twist-spacer {
+      flex: none;
+      inline-size: 24px;
+    }
+
+    .mat-node-btn {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 10px;
+      padding: 6px 10px;
+      min-block-size: 36px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.87rem;
+      text-align: start;
+      cursor: pointer;
+    }
+
+    .mat-node-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .mat-node-btn[aria-pressed="true"] {
+      border: 2px solid var(--accent);
+      background: color-mix(in srgb, var(--accent) 13%, var(--surface));
+    }
+
+    .mat-node-main {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      min-inline-size: 0;
+    }
+
+    .mat-node-title {
+      font-weight: 700;
+    }
+
+    .mat-node-metrics {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.76rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+      margin-inline-start: auto;
+    }
+
+    .mat-stat-pill {
+      padding: 1px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      white-space: nowrap;
+    }
+
+    .mat-stat-pill.has-shelf {
+      color: var(--link);
+      border-color: color-mix(in srgb, var(--link) 45%, var(--border));
+    }
+
+    .mat-stat-pill.has-bag {
+      color: var(--text);
+    }
+
+    .mat-stat-pill.zero {
+      opacity: 0.58;
+    }
+
+    .mat-sub-refs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin: 4px 0 4px 28px;
+    }
+
+    .mat-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+
+    .mat-chip:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .mat-chip[aria-pressed="true"] {
+      border: 2px solid var(--accent);
+      background: color-mix(in srgb, var(--accent) 13%, var(--surface));
+    }
+
+    .mat-chip.gear-chip {
+      border-style: dashed;
+    }
+
+    .mat-chip-metrics {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 0.7rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mat-stat-pill.compact {
+      padding: 0 5px;
+      line-height: 1.45;
+    }
+
+    .mat-detail-hdr {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-block-end: 10px;
+      border-block-end: 1px solid var(--border);
+      margin-block-end: 12px;
+    }
+
+    .mat-detail-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .mat-detail-title .item-icon {
+      width: 36px;
+      height: 36px;
+    }
+
+    .mat-detail-title h2 {
+      margin: 0;
+      font-size: 1.15rem;
+      color: var(--accent);
+    }
+
+    .mat-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 8px;
+      margin-block-end: 14px;
+    }
+
+    .mat-kpi {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .mat-kpi-lbl {
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .mat-kpi-val {
+      font-size: 1.05rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      margin-block: 2px;
+    }
+
+    .mat-kpi-sub {
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .mat-sec {
+      margin-block-start: 14px;
+      padding-block-start: 10px;
+      border-block-start: 1px solid var(--border);
+    }
+
+    .mat-sec h3 {
+      margin: 0 0 8px;
+      font-size: 0.94rem;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .mat-recipe-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      margin-block-end: 6px;
+      font-size: 0.83rem;
+    }
+
+    .mat-rule-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 10px;
+    }
+
+    .mat-rule-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 11px;
+      font-size: 0.82rem;
+      line-height: 1.55;
+    }
+
+    .mat-rule-card h4 {
+      margin: 0 0 6px;
+      font-size: 0.88rem;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .mat-rule-list {
+      margin: 0;
+      padding-inline-start: 16px;
+    }
+
+    .mat-rule-list li + li {
+      margin-block-start: 3px;
+    }
+
+    @media (max-width: 960px) {
+      .mat-layout {
+        grid-template-columns: 1fr;
+      }
+      .mat-detail-card {
+        position: static;
+        max-block-size: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .mat-group-box > summary::before {
+        transition: none;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .wrap { padding: 10px 10px max(18px, env(safe-area-inset-bottom, 0px)); }
+      .actions { inline-size: 100%; }
+      .actions .btn { flex: 1 1 auto; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .controls input[type="search"] { flex: 1 1 100%; max-inline-size: 100%; }
+      .controls select { flex: 1 1 calc(50% - 4px); min-inline-size: 0; }
+      .count-note { flex: 1 0 100%; margin-inline-start: 0; }
+      .table-wrapper { max-block-size: none; border: 0; background: transparent; overflow: visible; }
+      .pager { flex-direction: column; align-items: stretch; text-align: center; }
+      .pager-btns { justify-content: center; }
+      .eq-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div class="title-group">
+        <h1>亞丁世界 104 人模擬生態與交易所紀錄看板</h1>
+        <div class="meta-row">
+          <span>目前檢視：<strong id="mTick">-</strong></span>
+          <span>虛擬天數：<strong id="mDays">-</strong></span>
+          <span>Tick 速度：<strong id="mSpeed">-</strong></span>
+          <span>倍率：<strong id="mMul">1x 原版</strong></span>
+          <span>最後更新：<strong id="mTime">載入中…</strong></span>
+        </div>
+      </div>
+      <div class="actions">
+        <div class="tick-ctrl">
+          <label for="inpTick" style="font-size:0.84rem;color:var(--muted)">Tick</label>
+          <button type="button" class="btn" id="btnTickPrev10" style="min-block-size:30px;padding:4px 7px" title="減 10 Tick">-10</button>
+          <button type="button" class="btn" id="btnTickPrev1" style="min-block-size:30px;padding:4px 8px" title="上一個 Tick">▼ -1</button>
+          <input type="number" id="inpTick" min="1" step="1" value="1">
+          <button type="button" class="btn" id="btnTickNext1" style="min-block-size:30px;padding:4px 8px" title="下一個 Tick">+1 ▲</button>
+          <button type="button" class="btn" id="btnTickNext10" style="min-block-size:30px;padding:4px 7px" title="加 10 Tick">+10</button>
+          <button type="button" class="btn" id="btnGoTick" style="min-block-size:30px;padding:4px 9px">查看</button>
+          <button type="button" class="btn" id="btnLatest" style="min-block-size:30px;padding:4px 9px">最新</button>
+        </div>
+        <button type="button" class="btn primary" id="btnReload">立即刷新</button>
+        <a class="btn" href="./index.html">🎮 回到遊戲</a>
+        <a class="btn" href="./world/latest.json" target="_blank" rel="noopener">存檔 JSON</a>
+      </div>
+    </header>
+
+    <section class="tick-cards" aria-label="快速切換模擬 Tick 點選卡片">
+      <button type="button" class="tick-card js-jump-tick" data-tick="1"><strong>Tick 1</strong><span>開服起點</span></button>
+      <button type="button" class="tick-card js-jump-tick" data-tick="10"><strong>Tick 10</strong><span>10 小時</span></button>
+      <button type="button" class="tick-card js-jump-tick" data-tick="50"><strong>Tick 50</strong><span>2.08 天</span></button>
+      <button type="button" class="tick-card js-jump-tick" data-tick="100"><strong>Tick 100</strong><span>4.17 天</span></button>
+      <button type="button" class="tick-card js-jump-tick" data-tick="200"><strong>Tick 200</strong><span>8.33 天</span></button>
+      <button type="button" class="tick-card js-jump-tick" data-tick="300"><strong>Tick 300</strong><span>12.50 天</span></button>
+      <button type="button" class="tick-card js-jump-tick" data-tick="400"><strong>Tick 400</strong><span>16.67 天</span></button>
+      <button type="button" class="tick-card js-jump-tick" data-tick="500"><strong>Tick 500</strong><span>20.83 天</span></button>
+    </section>
+
+    <section class="kpi-grid" aria-label="世界摘要數據">
+      <div class="kpi">
+        <div class="kpi-label">模擬玩家總數</div>
+        <div class="kpi-val" id="kTotal">-</div>
+        <div class="kpi-sub" id="kClsMix">-</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">全服平均等級</div>
+        <div class="kpi-val" id="kLv">-</div>
+        <div class="kpi-sub" id="kLvRange">-</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">人均持有金幣</div>
+        <div class="kpi-val" id="kGold">-</div>
+        <div class="kpi-sub" id="kGoldMax">-</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">交易所公開掛單</div>
+        <div class="kpi-val" id="kOpen">-</div>
+        <div class="kpi-sub" id="kOpenMix">-</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">累計玩家間成交</div>
+        <div class="kpi-val" id="kTrades">-</div>
+        <div class="kpi-sub" id="kVolume">-</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">行情收錄品項</div>
+        <div class="kpi-val" id="kMarketRef">-</div>
+        <div class="kpi-sub">含材料／寶石／捲軸／技能書／裝備</div>
+      </div>
+    </section>
+
+    <article id="dailyEventBox" class="event-banner" hidden aria-live="polite">
+      <header class="event-banner-hdr">
+        <div class="event-banner-title" id="evTitle">📊 今日市場風向</div>
+        <div class="event-banner-meta" id="evMeta"></div>
+      </header>
+      <p class="event-banner-desc" id="evDesc"></p>
+      <div class="event-banner-source" id="evSource"></div>
+      <div class="event-banner-pills" id="evBadges"></div>
+    </article>
+
+    <details class="ticker-box" open>
+      <summary id="mulSummaryTitle">⚙️ 目前世界完整參數與加倍數值（含 Tick 速度與 12 項倍率 · 可一鍵複製貼至 GitHub Action）</summary>
+      <div class="mul-grid" id="mulGrid"></div>
+      <div class="mul-scroll-row" id="mulScrollRow"></div>
+      <div class="mul-copy-wrap">
+        <span class="copy">
+          <button type="button" class="btn primary copy-button" command="--copy" commandfor="mulCopyCode">
+            <span class="copy-ico" aria-hidden="true"></span>
+            <span>複製全部倍率</span>
+          </button>
+          <span class="tip" role="status"></span>
+        </span>
+        <pre class="mul-pre"><code id="mulCopyCode">載入中…</code></pre>
+      </div>
+    </details>
+
+    <details class="ticker-box" open>
+      <summary id="persSummaryTitle">五大玩家性格生態詳細模式與即時統計（104 位玩家 · Lv.45+ 解鎖交易所 · 含 4 名專職基礎農夫）</summary>
+      <div class="tier-intro-grid">
+        <article class="tier-card">
+          <div class="tier-card-hdr"><span class="badge balanced">穩健冒險者 (balanced)</span><span>練功 86% · 村莊 14%</span></div>
+          <p><strong>強化／交易：</strong>衝裝上限 <strong>安定+1</strong>，上架定價 <strong>0.85~1.15×</strong>。以衝等為主（70%），偶爾打材料做裝（14%）或刷卷軸圖賺錢（16%），達 Lv.45 後正常買賣。</p>
+          <div class="tier-live" data-pers="balanced">統計中…</div>
+        </article>
+        <article class="tier-card">
+          <div class="tier-card-hdr"><span class="badge conservative">保守農夫 (conservative)</span><span>練功 82% · 村莊 18%</span></div>
+          <p><strong>強化／交易：</strong>只在 <strong>安定值內</strong>強化絕不爆裝，定價 <strong>0.90~1.10×</strong>。有 <strong>28%</strong> 機率專程去低中階圖農材料做裝/賣材料，穩妥累積金幣。</p>
+          <div class="tier-live" data-pers="conservative">統計中…</div>
+        </article>
+        <article class="tier-card">
+          <div class="tier-card-hdr"><span class="badge gambler">衝裝賭徒 (gambler)</span><span>練功 86% · 村莊 14%</span></div>
+          <p><strong>強化／交易：</strong>武器敢衝到 <strong>安定+3（+9神武）</strong>、防具停在 <strong>安定+1</strong>，定價 <strong>1.00~1.28×</strong>。有 <strong>30%+</strong> 機率跑夢幻之島／高卷軸圖刷武防卷，專衝高價強化裝轉賣。</p>
+          <div class="tier-live" data-pers="gambler">統計中…</div>
+        </article>
+        <article class="tier-card">
+          <div class="tier-card-hdr"><span class="badge merchant">奇岩商人 (merchant)</span><span>練功 65% · 村莊 35%</span></div>
+          <p><strong>強化／交易：</strong>待在村莊擺攤時間最多（35%），定價 <strong>1.05~1.28×</strong>。打怪時有 <strong>52%</strong> 時間專門跑材料圖（24%）與卷軸圖（28%）補貨轉賣獲利。</p>
+          <div class="tier-live" data-pers="merchant">統計中…</div>
+        </article>
+        <article class="tier-card">
+          <div class="tier-card-hdr"><span class="badge grinder">練功肝帝 (grinder)</span><span>練功 95% · 村莊 5%</span></div>
+          <p><strong>強化／交易：</strong>95% 在外打怪、衝裝 <strong>安定+1</strong>、<strong>0.75~0.95×</strong> 急售變現。雖主力衝等（75%），但強大後也會抽空回材料圖（15%）做／試煉裝備或打卷（10%）。</p>
+          <div class="tier-live" data-pers="grinder">統計中…</div>
+        </article>
+      </div>
+    </details>
+
+    <details class="ticker-box" open>
+      <summary>🗺️ 各村莊與地圖即時人口分佈（點擊地區可直接篩選玩家）</summary>
+      <div style="margin-top:8px;display:grid;gap:8px;font-size:0.84rem">
+        <div>
+          <div style="color:var(--muted);margin-bottom:4px;font-weight:600">據點村莊（104 人所屬生活圈）</div>
+          <div id="villagePills" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+        </div>
+        <div>
+          <div style="color:var(--muted);margin-bottom:4px;font-weight:600">目前所在位置（地圖打寶 / 村莊休整）</div>
+          <div id="mapPills" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+        </div>
+      </div>
+    </details>
+
+    <details class="ticker-box" open>
+      <summary id="pledgePartySummary">🏰 十大血盟生態與同地圖免審核組隊概況</summary>
+      <div style="margin-top:8px;display:grid;gap:10px;font-size:0.84rem">
+        <div>
+          <div style="color:var(--muted);margin-bottom:6px;font-weight:600">十大血盟（成員互助出資升級 · 花費金幣開啟光環能力 · 玩家可免審核直接加入）</div>
+          <div id="pledgeGrid" class="tier-intro-grid"></div>
+        </div>
+        <div>
+          <div style="color:var(--muted);margin-bottom:6px;font-weight:600">同地圖自動組隊（每 3 人開 1 隊 2/3 免審核留位 · 分散即解散）</div>
+          <div id="partyPills" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+        </div>
+      </div>
+    </details>
+
+    <details class="ticker-box" open>
+      <summary id="tickerSummary">世界近期快報（每大類 100 則 · 每頁 10 則）</summary>
+      <div id="tickerCats" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px"></div>
+      <ul class="ticker-list" id="tickerList"></ul>
+      <div class="pager" id="pgTicker" style="margin-top:8px" aria-label="世界近期快報分頁"></div>
+    </details>
+
+    <div class="tablist" role="tablist" aria-label="資料分頁">
+      <button type="button" role="tab" id="tab-shops" aria-selected="true">交易所貨架 (<span id="cShops">0</span>)</button>
+      <button type="button" role="tab" id="tab-npcs" aria-selected="false">模擬玩家總覽 (<span id="cNpcs">104</span>)</button>
+      <button type="button" role="tab" id="tab-market" aria-selected="false">全服行情基準 (<span id="cMarket">0</span>)</button>
+      <button type="button" role="tab" id="tab-mats" aria-selected="false">材料樹狀圖 (<span id="cMats">0</span>)</button>
+      <button type="button" role="tab" id="tab-events" aria-selected="false">世界快報 (<span id="cEvents">0</span>)</button>
+      <button type="button" role="tab" id="tab-trades" aria-selected="false">近50 Tick 交易紀錄 (<span id="cTrades">0</span>)</button>
+      <button type="button" role="tab" id="tab-levels" aria-selected="false">升級打怪紀錄 (<span id="cLevels">0</span>)</button>
+      <button type="button" role="tab" id="tab-ticklogs" aria-selected="false">近100 Tick 行動紀錄 (<span id="cTickLogs">0</span>)</button>
+    </div>
+
+    <div id="sortStatus" class="sr-status" role="status"></div>
+
+    <!-- Panel 1: Market Listings -->
+    <section role="tabpanel" id="panel-shops" aria-labelledby="tab-shops">
+      <div class="controls">
+        <input type="search" id="qShop" placeholder="搜尋商品名稱或賣家…" aria-label="搜尋交易所貨架">
+        <select id="fShopCat" aria-label="篩選商品分類">
+          <option value="all">全部商品類型</option>
+          <option value="wpn">武器</option>
+          <option value="arm">防具</option>
+          <option value="equip">飾品</option>
+          <option value="material">材料與寶石</option>
+          <option value="book">技能書／水晶</option>
+          <option value="scroll">卷軸</option>
+          <option value="item">其他道具</option>
+        </select>
+        <select id="sShop" aria-label="交易所排序">
+          <option value="3:descending">排序：價格 高→低</option>
+          <option value="3:ascending">排序：價格 低→高</option>
+          <option value="4:descending">排序：上架 Tick 新→舊</option>
+          <option value="2:descending">排序：數量 多→少</option>
+          <option value="0:ascending">排序：商品名稱</option>
+        </select>
+        <span class="count-note" id="nShop">顯示 0 筆</span>
+      </div>
+      <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-shops">
+        <table id="tblShops" style="--label-1:'商品名稱';--label-2:'分類';--label-3:'數量';--label-4:'售價 / 競標';--label-5:'掛單時間';--label-6:'賣家';">
+          <caption id="cap-shops" class="sr-only-caption">交易所公開貨架</caption>
+          <thead>
+            <tr>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblShops" command="--sort"><span>商品名稱</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblShops" command="--sort"><span>分類</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end"><button type="button" commandfor="tblShops" command="--sort"><span>數量</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end" aria-sort="descending"><button type="button" commandfor="tblShops" command="--sort"><span>售價 / 競標 (金幣)</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end"><button type="button" commandfor="tblShops" command="--sort"><span>上架 Tick</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblShops" command="--sort"><span>賣家（點開看詳情）</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+            </tr>
+          </thead>
+          <tbody id="tbShops"></tbody>
+        </table>
+      </div>
+      <div class="pager" id="pgShops" aria-label="交易所分頁"></div>
+    </section>
+
+    <!-- Panel 2: 100 Players -->
+    <section role="tabpanel" id="panel-npcs" aria-labelledby="tab-npcs" hidden>
+      <div class="controls">
+        <input type="search" id="qNpc" placeholder="搜尋玩家名稱、武器、獵場或背包物品…" aria-label="搜尋模擬玩家">
+        <select id="fNpcCls" aria-label="篩選職業">
+          <option value="all">全部職業</option>
+          <option value="knight">騎士</option>
+          <option value="elf">妖精</option>
+          <option value="mage">法師</option>
+          <option value="dark">黑暗妖精</option>
+        </select>
+        <select id="fNpcPers" aria-label="篩選性格">
+          <option value="all">全部性格</option>
+          <option value="balanced">穩健冒險者 (86%練)</option>
+          <option value="conservative">保守農夫 (82%練)</option>
+          <option value="gambler">衝裝賭徒 (86%練)</option>
+          <option value="merchant">奇岩商人 (65%練)</option>
+          <option value="grinder">練功肝帝 (95%練)</option>
+        </select>
+        <select id="fNpcHome" aria-label="篩選所屬村莊">
+          <option value="all">全部村莊</option>
+        </select>
+        <select id="fNpcZone" aria-label="篩選目前所在地圖">
+          <option value="all">全部所在位置</option>
+        </select>
+        <select id="sNpc" aria-label="玩家排序">
+          <option value="3:descending">排序：戰力 高→低</option>
+          <option value="2:descending">排序：等級 高→低</option>
+          <option value="4:descending">排序：金幣 多→少</option>
+          <option value="5:descending">排序：在架件數 多→少</option>
+          <option value="0:ascending">排序：帳號編號</option>
+        </select>
+        <span class="count-note" id="nNpc">顯示 0 人</span>
+      </div>
+      <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-npcs">
+        <table id="tblNpcs" style="--label-1:'玩家';--label-2:'職業 / 性格';--label-3:'等級';--label-4:'戰力';--label-5:'金幣';--label-6:'掛單 / 背包';--label-7:'村莊 / 地圖 / 主武';">
+          <caption id="cap-npcs" class="sr-only-caption">模擬玩家總覽</caption>
+          <thead>
+            <tr>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblNpcs" command="--sort"><span>玩家（點開看裝備）</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblNpcs" command="--sort"><span>職業 / 性格</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end"><button type="button" commandfor="tblNpcs" command="--sort"><span>等級</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end" aria-sort="descending"><button type="button" commandfor="tblNpcs" command="--sort"><span>戰力</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end"><button type="button" commandfor="tblNpcs" command="--sort"><span>持有金幣</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end"><button type="button" commandfor="tblNpcs" command="--sort"><span>掛單 / 背包</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblNpcs" command="--sort"><span>村莊 / 地圖 / 主武</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+            </tr>
+          </thead>
+          <tbody id="tbNpcs"></tbody>
+        </table>
+      </div>
+      <div class="pager" id="pgNpcs" aria-label="玩家清單分頁"></div>
+    </section>
+
+    <!-- Panel 3: Market Price Index -->
+    <section role="tabpanel" id="panel-market" aria-labelledby="tab-market" hidden>
+      <div class="controls">
+        <input type="search" id="qMarket" placeholder="搜尋道具名稱…" aria-label="搜尋全服行情">
+        <select id="fMktCat" aria-label="篩選行情分類">
+          <option value="all">全部分類</option>
+          <option value="wpn">武器</option>
+          <option value="arm">防具</option>
+          <option value="equip">飾品</option>
+          <option value="material">材料與寶石</option>
+          <option value="book">技能書／水晶</option>
+          <option value="scroll">卷軸</option>
+          <option value="item">其他道具</option>
+        </select>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.88rem;cursor:pointer;">
+          <input type="checkbox" id="chkMktStock"> 只看目前架上有貨
+        </label>
+        <select id="sMarket" aria-label="行情排序">
+          <option value="2:descending">排序：均價 高→低</option>
+          <option value="2:ascending">排序：均價 低→高</option>
+          <option value="4:descending">排序：架上供應 多→少</option>
+          <option value="5:descending">排序：全服背包總量 多→少</option>
+          <option value="6:descending">排序：成交次數 多→少</option>
+        </select>
+        <span class="count-note" id="nMkt">顯示 0 項</span>
+      </div>
+      <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-mkt">
+        <table id="tblMarket" style="--label-1:'物品名稱';--label-2:'分類';--label-3:'均價 (金幣)';--label-4:'最低 ~ 最高';--label-5:'架上存量';--label-6:'全服背包總量';--label-7:'成交紀錄數';">
+          <caption id="cap-mkt" class="sr-only-caption">全服行情基準表</caption>
+          <thead>
+            <tr>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblMarket" command="--sort"><span>物品名稱</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblMarket" command="--sort"><span>分類</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end" aria-sort="descending"><button type="button" commandfor="tblMarket" command="--sort"><span>均價 (金幣)</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end"><button type="button" commandfor="tblMarket" command="--sort"><span>最低價 (金幣)</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end"><button type="button" commandfor="tblMarket" command="--sort"><span>架上供應</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end"><button type="button" commandfor="tblMarket" command="--sort"><span>全服背包總量</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end"><button type="button" commandfor="tblMarket" command="--sort"><span>成交次數</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+            </tr>
+          </thead>
+          <tbody id="tbMarket"></tbody>
+        </table>
+      </div>
+      <div class="pager" id="pgMarket" aria-label="行情分頁"></div>
+    </section>
+
+    <!-- Panel 4: World Events (6 Pages, 100 per category) -->
+    <section role="tabpanel" id="panel-events" aria-labelledby="tab-events" hidden>
+      <div id="eventSubTabs" class="tablist" role="tablist" aria-label="世界快報六大分類" style="margin-bottom:10px"></div>
+      <div class="controls">
+        <input type="search" id="qEvents" placeholder="搜尋玩家名稱或事件內容…" aria-label="搜尋世界快報">
+        <select id="fEventKind" aria-label="篩選細項標籤">
+          <option value="all">本頁全部標籤</option>
+        </select>
+        <select id="sEvents" aria-label="事件排序">
+          <option value="0:descending">排序：Tick (新→舊)</option>
+          <option value="0:ascending">排序：Tick (舊→新)</option>
+        </select>
+        <span class="count-note" id="nEvents">顯示 0 筆</span>
+      </div>
+      <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-events">
+        <table id="tblEvents" style="--label-1:'Tick';--label-2:'類型';--label-3:'事件內容';">
+          <caption id="cap-events" class="sr-only-caption">世界快報明細（每分類 100 則 · 共六大類）</caption>
+          <thead>
+            <tr>
+              <th scope="col" data-type="number" aria-sort="descending"><button type="button" commandfor="tblEvents" command="--sort"><span>Tick</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblEvents" command="--sort"><span>事件類型</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblEvents" command="--sort"><span>事件內容</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+            </tr>
+          </thead>
+          <tbody id="tbEvents"></tbody>
+        </table>
+      </div>
+      <div class="pager" id="pgEvents" aria-label="世界事件分頁"></div>
+    </section>
+
+    <!-- Panel 5: Trade History -->
+    <section role="tabpanel" id="panel-trades" aria-labelledby="tab-trades" hidden>
+      <div class="controls">
+        <input type="search" id="qTrades" placeholder="搜尋買家、賣家或商品名稱…" aria-label="搜尋交易紀錄">
+        <select id="fTradeCat" aria-label="篩選交易商品分類">
+          <option value="all">全部商品類型</option>
+          <option value="wpn">武器</option>
+          <option value="arm">防具</option>
+          <option value="equip">飾品</option>
+          <option value="material">材料與寶石</option>
+          <option value="book">技能書／水晶</option>
+          <option value="scroll">卷軸</option>
+          <option value="item">其他道具</option>
+        </select>
+        <select id="sTrades" aria-label="交易紀錄排序">
+          <option value="0:descending">排序：Tick (新→舊)</option>
+          <option value="0:ascending">排序：Tick (舊→新)</option>
+          <option value="5:descending">排序：成交總價 高→低</option>
+          <option value="4:descending">排序：數量 多→少</option>
+        </select>
+        <span class="count-note" id="nTrades">顯示 0 筆</span>
+      </div>
+      <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-trades">
+        <table id="tblTrades" style="--label-1:'Tick';--label-2:'買家';--label-3:'賣家';--label-4:'商品';--label-5:'數量';--label-6:'成交價 (金幣)';--label-7:'稅後實領';">
+          <caption id="cap-trades" class="sr-only-caption">模擬玩家間成交紀錄</caption>
+          <thead>
+            <tr>
+              <th scope="col" data-type="number" aria-sort="descending"><button type="button" commandfor="tblTrades" command="--sort"><span>Tick</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblTrades" command="--sort"><span>買家</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblTrades" command="--sort"><span>賣家</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblTrades" command="--sort"><span>交易商品</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end"><button type="button" commandfor="tblTrades" command="--sort"><span>數量</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end"><button type="button" commandfor="tblTrades" command="--sort"><span>成交價 (金幣)</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end"><button type="button" commandfor="tblTrades" command="--sort"><span>稅後實領</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+            </tr>
+          </thead>
+          <tbody id="tbTrades"></tbody>
+        </table>
+      </div>
+      <div class="pager" id="pgTrades" aria-label="交易紀錄分頁"></div>
+    </section>
+
+    <!-- Panel 6: Level-Up Monster History -->
+    <section role="tabpanel" id="panel-levels" aria-labelledby="tab-levels" hidden>
+      <div class="controls">
+        <input type="search" id="qLevels" placeholder="搜尋玩家、地圖或擊殺怪物…" aria-label="搜尋升級打怪紀錄">
+        <select id="fLevelCls" aria-label="篩選職業">
+          <option value="all">全部職業</option>
+          <option value="knight">騎士</option>
+          <option value="elf">妖精</option>
+          <option value="mage">法師</option>
+          <option value="dark">黑暗妖精</option>
+        </select>
+        <select id="sLevels" aria-label="升級紀錄排序">
+          <option value="0:descending">排序：Tick (新→舊)</option>
+          <option value="0:ascending">排序：Tick (舊→新)</option>
+          <option value="3:descending">排序：目標等級 高→低</option>
+        </select>
+        <span class="count-note" id="nLevels">顯示 0 筆</span>
+      </div>
+      <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-levels">
+        <table id="tblLevels" style="--label-1:'Tick';--label-2:'玩家';--label-3:'職業';--label-4:'升級';--label-5:'升級地圖';--label-6:'擊殺怪物';">
+          <caption id="cap-levels" class="sr-only-caption">模擬玩家升級地圖與擊殺怪物紀錄</caption>
+          <thead>
+            <tr>
+              <th scope="col" data-type="number" aria-sort="descending"><button type="button" commandfor="tblLevels" command="--sort"><span>Tick</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblLevels" command="--sort"><span>玩家</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblLevels" command="--sort"><span>職業</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end"><button type="button" commandfor="tblLevels" command="--sort"><span>升級等級</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblLevels" command="--sort"><span>所在練功地圖</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblLevels" command="--sort"><span>擊殺怪物</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+            </tr>
+          </thead>
+          <tbody id="tbLevels"></tbody>
+        </table>
+      </div>
+      <div class="pager" id="pgLevels" aria-label="升級紀錄分頁"></div>
+    </section>
+
+    <!-- Panel 7: Rolling Last 100 Ticks Action History -->
+    <section role="tabpanel" id="panel-ticklogs" aria-labelledby="tab-ticklogs" hidden>
+      <div class="controls">
+        <input type="search" id="qTickLogs" placeholder="搜尋玩家、地圖或做了什麼…" aria-label="搜尋近100 Tick 行動紀錄">
+        <input type="number" id="fTickNum" min="1" placeholder="指定 Tick" style="width:120px;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text)" aria-label="篩選指定 Tick">
+        <select id="fTickAct" aria-label="篩選行動類型">
+          <option value="all">全部行動</option>
+          <option value="level">⚔️ 練功衝等</option>
+          <option value="material">⛏️ 打材料做裝</option>
+          <option value="scroll">📜 刷卷軸賺錢</option>
+          <option value="panacea">🧪 農萬能藥</option>
+          <option value="town">🏘️ 村莊休整</option>
+        </select>
+        <select id="sTickLogs" aria-label="近100 Tick 排序">
+          <option value="0:descending">排序：Tick (新→舊)</option>
+          <option value="0:ascending">排序：Tick (舊→新)</option>
+          <option value="4:descending">排序：等級 高→低</option>
+        </select>
+        <span class="count-note" id="nTickLogs">顯示 0 筆</span>
+      </div>
+      <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-ticklogs">
+        <table id="tblTickLogs" style="--label-1:'Tick';--label-2:'玩家';--label-3:'地圖 / 村莊';--label-4:'行動方針';--label-5:'當下等級';--label-6:'行為與戰果';">
+          <caption id="cap-ticklogs" class="sr-only-caption">模擬玩家目前檢視時刻前 100 Tick 地圖與行動紀錄</caption>
+          <thead>
+            <tr>
+              <th scope="col" data-type="number" aria-sort="descending"><button type="button" commandfor="tblTickLogs" command="--sort"><span>Tick</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblTickLogs" command="--sort"><span>玩家</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblTickLogs" command="--sort"><span>所在位置</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblTickLogs" command="--sort"><span>行動方針</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="number" data-align="end"><button type="button" commandfor="tblTickLogs" command="--sort"><span>等級</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-type="text"><button type="button" commandfor="tblTickLogs" command="--sort"><span>該小時戰果 / 做的事</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+            </tr>
+          </thead>
+          <tbody id="tbTickLogs"></tbody>
+        </table>
+      </div>
+      <div class="pager" id="pgTickLogs" aria-label="前100 Tick 紀錄分頁"></div>
+    </section>
+
+    <!-- Panel 8: Material Tree & Inventory Inspector -->
+    <section role="tabpanel" id="panel-mats" aria-labelledby="tab-mats" hidden>
+      <div class="controls">
+        <input type="search" id="qMatTree" placeholder="搜尋材料、成品裝備、掉落怪物或用途…" aria-label="搜尋材料樹狀圖">
+        <select id="fMatMode" aria-label="樹狀圖檢視模式">
+          <option value="flow">🌿 材料流向樹（原料 → 提煉 → 成品）</option>
+          <option value="reverse">🔨 製作逆向樹（成品／提煉 ← 子材料）</option>
+        </select>
+        <select id="fMatGroup" aria-label="篩選材料體系">
+          <option value="all">全部材料體系</option>
+        </select>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.88rem;cursor:pointer;">
+          <input type="checkbox" id="chkMatStockOnly"> 只顯示有庫存或架上有貨
+        </label>
+        <button type="button" class="btn" id="btnMatExpandAll" style="min-block-size:36px;padding:5px 10px">全部展開</button>
+        <button type="button" class="btn" id="btnMatCollapseAll" style="min-block-size:36px;padding:5px 10px">全部收合</button>
+        <span class="count-note" id="nMatTree">共 0 種材料</span>
+      </div>
+      <div class="mat-layout">
+        <div class="mat-tree-card" id="matTreeWrap" aria-label="所有材料樹狀圖"></div>
+        <aside class="mat-detail-card" id="matDetailWrap" aria-live="polite" aria-label="材料細項與玩家持有明細"></aside>
+      </div>
+    </section>
+  </div>
+
+  <dialog id="npcDlg" closedby="any" aria-labelledby="npcDlgTitle">
+    <div class="dlg-hdr">
+      <h2 id="npcDlgTitle">玩家詳情</h2>
+      <button type="button" class="btn" id="btnDlgClose">關閉</button>
+    </div>
+    <div class="dlg-body" id="npcDlgBody"></div>
+  </dialog>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const CLS_ZH = { knight: '騎士', elf: '妖精', mage: '法師', dark: '黑暗妖精' };
+      const PERS_ZH = {
+        balanced: '穩健冒險者',
+        conservative: '保守農夫',
+        gambler: '衝裝賭徒',
+        merchant: '奇岩商人',
+        collector: '收藏大戶',
+        grinder: '練功肝帝'
+      };
+      const SLOT_ZH = {
+        wpn: '武器', helm: '頭盔', armor: '盔甲', shield: '盾牌', cloak: '斗篷',
+        glove: '手套', boots: '長靴', shirt: '內衣', belt: '皮帶', amulet: '項鍊',
+        earring: '耳環', earring2: '耳環2', ring1: '戒指1', ring2: '戒指2', bracer: '臂甲'
+      };
+      const MAT_RE = /^(皮革|高級皮革|骨頭碎片|不死族的骨頭|金屬塊|純粹的米索莉塊|粗糙的米索莉塊|黑色米索莉|米索莉金屬板|米索莉線|奧里哈魯根|奧里哈魯根金屬板|火龍鱗|水龍鱗|風龍鱗|地龍鱗|人魚之鱗|光明的鱗片|蛇女之鱗|邪惡蜥蜴之鱗|蜥蜴的角|奇美拉之皮|火之氣息|水之氣息|風之氣息|地之氣息|惡魔之氣息|黑色血痕|祝福粉末|元素石|精靈玉|精靈粉末|精靈羽翼|魔法寶石|鑽石|綠寶石|紅寶石|藍寶石|品質鑽石|品質綠寶石|品質紅寶石|品質藍寶石|高品質鑽石|高品質綠寶石|高品質紅寶石|高品質藍寶石|一級黑魔石|二級黑魔石|三級黑魔石|四級黑魔石|五級黑魔石|白色布料|紅色布料|藍色布料|安特的樹皮|安特的樹枝|潘的鬃毛|食屍鬼的指甲|食屍鬼的牙齒|骷髏頭|肉|線|銀|銀礦石|BOSS結晶|月光碎片)/;
+
+      function getVillageForZone(zoneId) {
+        const id = String(zoneId || '');
+        if (!id) return 'town_talking';
+        if (id.startsWith('town_')) return id;
+        if (/^(training|talking_island|zone_13|zone_14)/.test(id)) return 'town_talking';
+        if (/^(silver_knight|zone_34|zone_35|zone_36)/.test(id)) return 'town_silver_knight';
+        if (/^(zone_01|elf_forest|zone_15|zone_16|zone_17)/.test(id)) return 'town_elf';
+        if (/^(gludio|windwood|kent|desert|zone_0[6-9]|zone_1[0-2]|zone_2[2-5]|zone_32|zone_33)/.test(id)) return 'town_gludio';
+        if (/^(heine|mirror_forest|eva_kingdom|oblivion_island|pirate_)/.test(id)) return 'town_heine';
+        if (/^(zone_0[2-5]|crystal_cave)/.test(id)) return 'town_oren';
+        if (/^(zone_3[7-9]|zone_40|zone_41|dream_island)/.test(id)) return 'town_ivory_tower';
+        if (/^fire_dragon/.test(id)) return 'town_witon';
+        if (/^(rastabad|dark_magic_lab|necro_training|elder_room)/.test(id)) return 'town_silent';
+        return 'town_giran';
+      }
+
+      const collator = new Intl.Collator('zh-Hant', { numeric: true, sensitivity: 'base' });
+      const fmtNum = (n) => Number(n || 0).toLocaleString('zh-Hant');
+
+      let GD = null;
+      let STATIC_CFG = null;
+      let ASSETS_MAP = new Map();
+      let ZONE_NAMES = {};
+      let REFINE_RECIPES_DATA = [];
+      let CRAFT_RECIPES_DATA = [];
+      let KRISTA_RECIPES_DATA = [];
+      let TRIAL_QUESTS_DATA = [];
+      let MASTERY_DEFS_DATA = [];
+      let CRAFT_ITEMS_SET = new Set();
+      let REFINE_BY_OUT = new Map();
+      let REFINES_BY_MAT = new Map();
+      let PRIMARY_REFINES_BY_MAT = new Map();
+      let CRAFTS_BY_OUT = new Map();
+      let CRAFTS_BY_MAT = new Map();
+      let KRISTA_BY_OUT = new Map();
+      let KRISTA_BY_MAT = new Map();
+      let TRIALS_BY_MAT = new Map();
+      let MASTERIES_BY_MAT = new Map();
+      let DROP_BY_ITEM = new Map();
+      let MAT_ALL_LIST = [];
+      let GET_MAT_RULE_FN = null;
+
+      let STATE = {
+        mode: 'server',
+        tick: 0,
+        latestTick: 0,
+        autoEnabled: false,
+        multipliers: null,
+        bots: [],
+        botsByName: new Map(),
+        briefMap: new Map(),
+        market: { list: [], log: [], totalTrades: 0, totalVolume: 0 },
+        events: [],
+        shops: [],
+        mktRef: [],
+        trades: [],
+        levelLogs: [],
+        tickLogs: [],
+        bagTotals: new Map(),
+        matStats: new Map(),
+        oversuppliedKeys: new Set()
+      };
+
+      function esc(s) {
+        return String(s == null ? '' : s)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function cleanName(n) { return String(n || '').replace(/^★/, ''); }
+
+      function itemDef(n) {
+        if (!GD || !n) return null;
+        return GD.items[n] || GD.items[cleanName(n)] || null;
+      }
+
+      function itemCat(n) {
+        const clean = cleanName(n);
+        const def = itemDef(clean);
+        if (def?.type === '武器') return { key: 'wpn', label: '武器' };
+        if (def?.type === '防具') return { key: 'arm', label: '防具' };
+        if (def?.type === '飾品') return { key: 'equip', label: '飾品' };
+        if (/^(?:魔法書|精靈水晶|技術書|黑暗精靈水晶)\(.+\)$/.test(clean) || def?.type === '技能書') {
+          return { key: 'book', label: '技能書' };
+        }
+        if (/卷軸/.test(clean) || def?.type === 'scroll') return { key: 'scroll', label: '卷軸' };
+        if (CRAFT_ITEMS_SET.has(clean) || MAT_RE.test(clean)) return { key: 'material', label: '材料' };
+        return { key: 'item', label: '道具' };
+      }
+
+      function resolveIcon(n) {
+        const clean = cleanName(n);
+        const def = itemDef(clean);
+        let raw = def?.icon && !String(def.icon).startsWith('data:') ? def.icon : '';
+        if (!raw) {
+          const sk = /^(?:魔法書|精靈水晶|技術書|黑暗精靈水晶)\((.+)\)$/.exec(clean);
+          if (sk) raw = 'assets/icons/skills/' + sk[1] + '.png';
+          else if (def?.type === '武器') raw = 'assets/icons/weapons/' + clean + '.png';
+          else if (def?.type === '防具' || def?.type === '飾品') raw = 'assets/icons/armors/' + clean + '.png';
+          else raw = 'assets/icons/items/' + clean + '.png';
+        }
+        return ASSETS_MAP.get(raw) || raw;
+      }
+
+      function iconImg(n) {
+        const src = resolveIcon(n);
+        return '<img class="item-icon" src="' + esc(src) + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">';
+      }
+
+      // Tabs
+      const tabs = Array.from(document.querySelectorAll('.wrap > .tablist [role="tab"]'));
+      const panels = Array.from(document.querySelectorAll('.wrap > section[role="tabpanel"]'));
+      function selectTab(tab) {
+        const targetId = tab.id.replace('tab-', 'panel-');
+        for (const t of tabs) t.setAttribute('aria-selected', String(t === tab));
+        for (const p of panels) {
+          const active = p.id === targetId;
+          p.hidden = !active;
+          if (active) p.setAttribute('tabindex', '0');
+          else p.removeAttribute('tabindex');
+        }
+        tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+      for (const tab of tabs) {
+        tab.addEventListener('click', () => selectTab(tab));
+        tab.addEventListener('keydown', (e) => {
+          const idx = tabs.indexOf(tab);
+          if (e.key === 'ArrowRight') { const next = tabs[(idx + 1) % tabs.length]; next.focus(); selectTab(next); }
+          else if (e.key === 'ArrowLeft') { const prev = tabs[(idx - 1 + tabs.length) % tabs.length]; prev.focus(); selectTab(prev); }
+        });
+      }
+
+      // Sort & Pagination
+      const sortStatus = document.getElementById('sortStatus');
+      const TABLE_SORT_SELECT = { tblShops: 'sShop', tblNpcs: 'sNpc', tblMarket: 'sMarket', tblEvents: 'sEvents', tblTrades: 'sTrades', tblLevels: 'sLevels', tblTickLogs: 'sTickLogs' };
+      const PAGE_STATE = {
+        shops: { page: 1, size: 20 },
+        npcs: { page: 1, size: 20 },
+        market: { page: 1, size: 25 },
+        events: { page: 1, size: 25 },
+        trades: { page: 1, size: 25 },
+        levels: { page: 1, size: 25 },
+        ticklogs: { page: 1, size: 25 }
+      };
+      const SORT_STATE = {
+        tblShops: { idx: 3, dir: 'descending' },
+        tblNpcs: { idx: 3, dir: 'descending' },
+        tblMarket: { idx: 2, dir: 'descending' },
+        tblEvents: { idx: 0, dir: 'descending' },
+        tblTrades: { idx: 0, dir: 'descending' },
+        tblLevels: { idx: 0, dir: 'descending' },
+        tblTickLogs: { idx: 0, dir: 'descending' }
+      };
+      const TABLE_RERENDER = {};
+
+      function syncTableSortHeader(table, idx, dir) {
+        if (!table?.tHead?.rows[0]) return;
+        const cells = table.tHead.rows[0].cells;
+        for (const h of cells) h.removeAttribute('aria-sort');
+        if (cells[idx]) cells[idx].setAttribute('aria-sort', dir);
+        const selId = TABLE_SORT_SELECT[table.id];
+        const selEl = selId && document.getElementById(selId);
+        if (selEl) {
+          const optVal = idx + ':' + dir;
+          if (Array.from(selEl.options).some(o => o.value === optVal)) selEl.value = optVal;
+        }
+      }
+
+      function sortRowsData(rows, keyFn, type, dir) {
+        const factor = dir === 'ascending' ? 1 : -1;
+        return rows.slice().sort((a, b) => {
+          const va = keyFn(a), vb = keyFn(b);
+          return factor * (type === 'number' ? (Number(va) - Number(vb)) : collator.compare(String(va), String(vb)));
+        });
+      }
+
+      function paginateSlice(rows, key) {
+        const st = PAGE_STATE[key];
+        const total = rows.length;
+        const pages = Math.max(1, Math.ceil(total / st.size));
+        if (st.page > pages) st.page = pages;
+        if (st.page < 1) st.page = 1;
+        const start = (st.page - 1) * st.size;
+        return { slice: rows.slice(start, start + st.size), page: st.page, pages, total, start, size: st.size };
+      }
+
+      function renderPager(pgId, key, info, rerenderFn) {
+        const el = document.getElementById(pgId);
+        if (!el) return;
+        const { page, pages, total, start, slice, size } = info;
+        const from = total ? (start + 1) : 0;
+        const to = start + slice.length;
+        el.innerHTML =
+          '<div class="pager-info">顯示第 <strong>' + fmtNum(from) + ' ~ ' + fmtNum(to) + '</strong> 筆（共 ' + fmtNum(total) + ' 筆 · 第 ' + page + ' / ' + pages + ' 頁）</div>' +
+          '<div class="pager-btns">' +
+          '<label style="display:inline-flex;align-items:center;gap:4px">每頁 <select data-psize="' + key + '">' +
+          [15, 20, 25, 50, 100].map(n => '<option value="' + n + '"' + (n === size ? ' selected' : '') + '>' + n + '</option>').join('') +
+          '</select> 筆</label>' +
+          '<button type="button" data-pg="' + key + '" data-to="1"' + (page <= 1 ? ' disabled' : '') + '>« 首頁</button>' +
+          '<button type="button" data-pg="' + key + '" data-to="' + (page - 1) + '"' + (page <= 1 ? ' disabled' : '') + '>‹ 上一頁</button>' +
+          '<button type="button" data-pg="' + key + '" data-to="' + (page + 1) + '"' + (page >= pages ? ' disabled' : '') + '>下一頁 ›</button>' +
+          '<button type="button" data-pg="' + key + '" data-to="' + pages + '"' + (page >= pages ? ' disabled' : '') + '>末頁 »</button>' +
+          '</div>';
+        el.querySelectorAll('button[data-pg]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            PAGE_STATE[key].page = Number(btn.dataset.to);
+            rerenderFn();
+          });
+        });
+        const sel = el.querySelector('select[data-psize]');
+        if (sel) {
+          sel.addEventListener('change', () => {
+            PAGE_STATE[key].size = Number(sel.value);
+            PAGE_STATE[key].page = 1;
+            rerenderFn();
+          });
+        }
+      }
+
+      function applyTableSort(table, idx, dir, announce) {
+        const th = table.tHead?.rows[0]?.cells[idx];
+        if (!th) return;
+        SORT_STATE[table.id] = { idx, dir };
+        syncTableSortHeader(table, idx, dir);
+        const pKey = table.id.replace('tbl', '').toLowerCase();
+        if (PAGE_STATE[pKey]) PAGE_STATE[pKey].page = 1;
+        if (TABLE_RERENDER[table.id]) TABLE_RERENDER[table.id]();
+        if (announce) {
+          sortStatus.textContent = '已依「' + th.textContent.trim() + '」' + (dir === 'ascending' ? '遞增' : '遞減') + '排序';
+        }
+      }
+
+      function sortTableByButton(table, button) {
+        const th = button.closest('th');
+        if (!th) return;
+        const dir = th.getAttribute('aria-sort') === 'ascending' ? 'descending' : 'ascending';
+        applyTableSort(table, th.cellIndex, dir, true);
+      }
+
+      for (const tbl of document.querySelectorAll('table[id^="tbl"]')) {
+        tbl.addEventListener('command', (e) => {
+          if (e.command === '--sort' && e.source) sortTableByButton(tbl, e.source);
+        });
+        if (!('commandForElement' in HTMLButtonElement.prototype)) {
+          for (const btn of tbl.tHead.querySelectorAll('button[command="--sort"]')) {
+            btn.addEventListener('click', () => sortTableByButton(tbl, btn));
+          }
+        }
+      }
+      for (const [tblId, selId] of Object.entries(TABLE_SORT_SELECT)) {
+        document.getElementById(selId).addEventListener('change', (e) => {
+          const [i, d] = e.target.value.split(':');
+          applyTableSort(document.getElementById(tblId), Number(i), d, true);
+        });
+      }
+
+      // Accessible copy button (Invoker Commands + progressive enhancement fallback)
+      const copyTimers = new WeakMap();
+      let lastCopyMsg = '';
+
+      function reportCopy(button, ok) {
+        const tip = button.nextElementSibling;
+        if (!tip) return;
+        clearTimeout(copyTimers.get(button));
+        button.removeAttribute('data-copied');
+        button.removeAttribute('data-failed');
+        let message = ok ? '已複製' : '複製失敗';
+        if (message === lastCopyMsg) message += '\u00A0';
+        lastCopyMsg = message;
+        tip.textContent = '';
+        void button.offsetWidth;
+        button.setAttribute(ok ? 'data-copied' : 'data-failed', '');
+        requestAnimationFrame(() => { tip.textContent = message; });
+        copyTimers.set(button, setTimeout(() => {
+          button.removeAttribute('data-copied');
+          button.removeAttribute('data-failed');
+          tip.textContent = '';
+        }, 2000));
+      }
+
+      function legacyCopyText(text) {
+        const previousFocus = document.activeElement;
+        const field = Object.assign(document.createElement('textarea'), { value: text });
+        field.setAttribute('readonly', '');
+        field.style.cssText = 'position:fixed;inset-block-start:0;opacity:0';
+        document.body.append(field);
+        field.select();
+        try {
+          return document.execCommand('copy');
+        } finally {
+          field.remove();
+          previousFocus?.focus?.({ preventScroll: true });
+        }
+      }
+
+      async function copyTargetText(button, target) {
+        const text = target.matches('input, textarea') ? target.value : target.innerText.trim();
+        if (!text) return;
+        try {
+          if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(text);
+          } else if (!legacyCopyText(text)) {
+            throw new Error('Copy failed');
+          }
+          reportCopy(button, true);
+        } catch {
+          if (legacyCopyText(text)) reportCopy(button, true);
+          else reportCopy(button, false);
+        }
+      }
+
+      if ('CommandEvent' in window) {
+        document.addEventListener('command', (event) => {
+          if (event.command === '--copy' && event.source && event.target) {
+            copyTargetText(event.source, event.target);
+          }
+        }, true);
+      } else {
+        document.addEventListener('click', (event) => {
+          if (event.defaultPrevented) return;
+          const button = event.target.closest('button[command="--copy"]');
+          if (!button) return;
+          const target = document.getElementById(button.getAttribute('commandfor'));
+          if (target) copyTargetText(button, target);
+        });
+      }
+
+      // Dialog (light-dismiss + Safari fallback)
+      const dlg = document.getElementById('npcDlg');
+      const dlgTitle = document.getElementById('npcDlgTitle');
+      const dlgBody = document.getElementById('npcDlgBody');
+      document.getElementById('btnDlgClose').addEventListener('click', () => dlg.close());
+      if (!('closedBy' in HTMLDialogElement.prototype)) {
+        dlg.addEventListener('click', (event) => {
+          if (event.target !== dlg) return;
+          const r = dlg.getBoundingClientRect();
+          const inside = r.top <= event.clientY && event.clientY <= r.top + r.height && r.left <= event.clientX && event.clientX <= r.left + r.width;
+          if (!inside) dlg.close();
+        });
+      }
+
+      let _dlgBotName = null;
+      let _dlgTab = 'gear';
+
+      function openPlayerModal(name) {
+        _dlgBotName = name;
+        _dlgTab = 'gear';
+        renderPlayerModal();
+        if (!dlg.open) dlg.showModal();
+      }
+
+      function renderPlayerModal() {
+        const bot = STATE.botsByName.get(_dlgBotName);
+        if (!bot) return;
+        const ch = bot.char;
+        const brief = STATE.briefMap.get(ch.name) || {};
+        const persLabel = PERS_ZH[ch.personality] || ch.personality || '穩健型';
+        const clsLabel = CLS_ZH[ch.cls] || ch.cls;
+        const homeId = ch.home || getVillageForZone(ch.huntZone || ch.zone);
+        const homeName = ZONE_NAMES[homeId] || homeId || '說話之島';
+        const huntId = ch.huntZone || (!String(ch.zone || '').startsWith('town_') ? ch.zone : homeId);
+        const huntName = ZONE_NAMES[huntId] || huntId || '-';
+        const modeMap = { level: '⚔️ 練功衝等', material: '⛏️ 打材料(做/試煉裝)', scroll: '📜 刷卷軸賺錢', panacea: '🧪 農萬能藥' };
+        const huntModeText = modeMap[ch.huntMode || brief.huntMode || 'level'] || '⚔️ 練功衝等';
+        const inVillage = ch.zone === homeId;
+        const place = ZONE_NAMES[ch.zone] || ch.zone || '大陸荒野';
+        dlgTitle.textContent = `${ch.name} (${bot.account}) · Lv.${ch.level} ${clsLabel} · ${persLabel}`;
+
+        const eqEntries = Object.entries(ch.eq || {}).filter(([, v]) => v && v.n);
+        const eqHtml = eqEntries.map(([slot, eq]) => {
+          const label = SLOT_ZH[slot] || slot;
+          const prefix = [eq.bl, eq.an, eq.at].filter(Boolean).join(' ');
+          const disp = (eq.en > 0 ? '+' + eq.en + ' ' : '') + (prefix ? prefix + ' ' : '') + eq.n;
+          const diaStr = Array.isArray(eq.dia) && eq.dia.length
+            ? `<div style="color:var(--ok);font-size:0.74rem">💎 ${eq.dia.map(d => `${esc(d.k)}+${d.v}`).join(' · ')}</div>`
+            : '';
+          return `<div class="eq-card">${iconImg(eq.n)}<div><div style="color:var(--muted);font-size:0.75rem">${esc(label)}</div><div>${esc(disp)}</div>${diaStr}</div></div>`;
+        }).join('') || '<p style="color:var(--muted)">目前無穿戴裝備</p>';
+
+        const invRows = (ch.inv || []).map(it => {
+          const cat = itemCat(it.n);
+          const disp = (it.en > 0 ? '+' + it.en + ' ' : '') + it.n;
+          return `<tr><td><span class="item-cell">${iconImg(it.n)}<span>${esc(disp)} <span class="badge">${esc(cat.label)}</span></span></span></td><td data-align="end">×${fmtNum(it.cnt || 1)}</td></tr>`;
+        }).join('') || '<tr><td colspan="2" style="color:var(--muted)">背包目前空的</td></tr>';
+
+        const myListings = STATE.shops.filter(s => s.sellerName === ch.name).map(s =>
+          `<tr><td><span class="item-cell">${iconImg(s.n)}<span>${esc(s.disp)}</span></span></td><td data-align="end">×${fmtNum(s.cnt)}</td><td data-align="end">${fmtNum(s.price)} 金</td></tr>`
+        ).join('') || '<tr><td colspan="3" style="color:var(--muted)">目前沒有掛單</td></tr>';
+
+        const allMyTrades = STATE.trades.filter(t => t.seller === ch.name || t.buyer === ch.name);
+        const myTrades = allMyTrades.slice(0, 120).map(t => {
+          const role = t.seller === ch.name ? '<span class="badge win">賣出</span>' : '<span class="badge balanced">買進</span>';
+          return `<tr><td data-align="end">T${t.tick}</td><td>${role}</td><td><span class="item-cell">${iconImg(t.n)}<span>${esc(t.disp)}</span></span></td><td data-align="end">${fmtNum(t.p)} 金</td><td>${esc(t.seller === ch.name ? t.buyer : t.seller)}</td></tr>`;
+        }).join('') || '<tr><td colspan="5" style="color:var(--muted)">近 50 Tick 尚無交易紀錄</td></tr>';
+
+        const myLevels = (ch.levelLogs || []).map(lu =>
+          `<tr><td data-align="end">T${lu.t}</td><td>Lv.${lu.from} → <strong>Lv.${lu.to}</strong></td><td>⚔️ ${esc(lu.zn || ZONE_NAMES[lu.z] || lu.z)}</td><td>${esc(lu.m)}${lu.mlv ? ` (Lv.${lu.mlv})` : ''}</td></tr>`
+        ).join('') || '<tr><td colspan="4" style="color:var(--muted)">尚無升級打怪紀錄</td></tr>';
+
+        const actMap = { level: '⚔️ 練功', material: '⛏️ 打材料', scroll: '📜 刷卷軸', panacea: '🧪 農萬能藥', town: '🏘️ 村莊休整' };
+        const myTicks = (ch.tickLogs || []).slice().reverse().map(tl => {
+          const actStr = actMap[tl.act] || tl.act;
+          const dropPart = tl.drops ? ` · ${tl.drops}掉寶${tl.dr ? `（${tl.dr}）` : ''}` : '';
+          const summary = tl.act === 'town'
+            ? (tl.d || '整理背包 / 掛賣 / 補給')
+            : `殺${fmtNum(tl.k)}隻 · +${fmtNum(tl.exp)}Exp · +${fmtNum(tl.g)}g${dropPart}${tl.d ? ` · ${tl.d}` : ''}`;
+          return `<tr><td data-align="end">T${tl.t}</td><td>${esc(tl.zn || ZONE_NAMES[tl.z] || tl.z)}</td><td>${esc(actStr)}</td><td data-align="end">Lv.${tl.lv}</td><td>${esc(summary)}</td></tr>`;
+        }).join('') || '<tr><td colspan="5" style="color:var(--muted)">尚無近 100 Tick 紀錄（Tick 1 起開始紀錄）</td></tr>';
+
+        const attr = ch.attr || {};
+        const pana = ch.pana || {};
+        const panaTotal = Object.values(pana).reduce((a, b) => a + b, 0);
+        const panaStr = panaTotal
+          ? `共 ${panaTotal} 瓶（` + Object.entries(pana).filter(([, v]) => v > 0).map(([k, v]) => `${k.toUpperCase()}+${v}`).join(' ') + '）'
+          : '0 瓶';
+        dlgBody.innerHTML = `
+          <div style="display:flex;flex-wrap:wrap;gap:8px 14px;margin-bottom:10px;font-size:0.88rem">
+            <span>戰力：<strong>${fmtNum(brief.power || 0)}</strong></span>
+            <span>金幣：<strong style="color:var(--accent)">${fmtNum(ch.gold)}</strong></span>
+            <span>交易所：<strong>${(ch.level || 1) >= 45 ? '✅ 已解鎖' : '🔒 需達 Lv.45'}</strong></span>
+            <span>所屬村莊：<strong>🏘️ ${esc(homeName)}</strong></span>
+            <span>目前位置：<strong>${inVillage ? `🏘️ ${esc(homeName)}（村莊休整）` : `⚔️ ${esc(place)}`}</strong></span>
+            <span>目前方針：<strong>${esc(huntModeText)}</strong></span>
+            ${inVillage ? `<span>主打獵場：<strong>${esc(huntName)}</strong></span>` : ''}
+            <span>防禦 AC：<strong>${ch.ac ?? '-'}</strong></span>
+            <span>HP/MP：<strong>${fmtNum(ch.maxHp)} / ${fmtNum(ch.maxMp)}</strong></span>
+            <span>魔法娃娃：<strong>${esc(ch.doll?.n || '無')}${Array.isArray(ch.dollBag) && ch.dollBag.length > 1 ? ` (共${ch.dollBag.length}隻)` : ''}</strong></span>
+            <span>🎭 變身：<strong>${esc(ch.poly?.n || '無')}</strong></span>
+            <span>🐺 召喚獸：<strong>${ch.summon ? `${esc(ch.summon.n)} ×${ch.summon.cnt}` : '無'}</strong></span>
+            <span>💊 萬能藥：<strong>${esc(panaStr)}</strong></span>
+            <span>六圍：<strong>力${attr.str || 8} 敏${attr.dex || 8} 體${attr.con || 8} 智${attr.int || 8} 精${attr.wis || 8} 魅${attr.cha || 8}</strong></span>
+          </div>
+          <div class="tablist dlg-tabs" role="tablist" style="margin-bottom:12px">
+            <button type="button" role="tab" data-dtab="gear" aria-selected="${_dlgTab === 'gear'}">全身裝備 (${eqEntries.length})</button>
+            <button type="button" role="tab" data-dtab="bag" aria-selected="${_dlgTab === 'bag'}">背包與掛單 (${(ch.inv || []).length})</button>
+            <button type="button" role="tab" data-dtab="trades" aria-selected="${_dlgTab === 'trades'}">近50 Tick 交易 (${allMyTrades.length})</button>
+            <button type="button" role="tab" data-dtab="levels" aria-selected="${_dlgTab === 'levels'}">升級履歷 (${(ch.levelLogs || []).length})</button>
+            <button type="button" role="tab" data-dtab="ticks" aria-selected="${_dlgTab === 'ticks'}">近100 Tick 軌跡 (${(ch.tickLogs || []).length})</button>
+          </div>
+          ${_dlgTab === 'gear' ? `<div class="eq-grid">${eqHtml}</div>` : ''}
+          ${_dlgTab === 'bag' ? `
+            <h3 style="margin:6px 0;font-size:0.95rem">正在交易所掛單</h3>
+            <div class="dlg-table-wrap" style="margin-bottom:12px"><table class="dlg-shop"><thead><tr><th>商品</th><th data-align="end">數量</th><th data-align="end">售價</th></tr></thead><tbody>${myListings}</tbody></table></div>
+            <h3 style="margin:6px 0;font-size:0.95rem">背包物品</h3>
+            <div class="dlg-table-wrap"><table class="dlg-shop"><thead><tr><th>物品</th><th data-align="end">數量</th></tr></thead><tbody>${invRows}</tbody></table></div>
+          ` : ''}
+          ${_dlgTab === 'trades' ? `
+            <div class="dlg-table-wrap"><table class="dlg-shop"><thead><tr><th data-align="end">Tick</th><th>買賣</th><th>商品</th><th data-align="end">成交價</th><th>對象</th></tr></thead><tbody>${myTrades}</tbody></table></div>
+          ` : ''}
+          ${_dlgTab === 'levels' ? `
+            <div class="dlg-table-wrap"><table class="dlg-shop"><thead><tr><th data-align="end">Tick</th><th>等級變化</th><th>升級地圖</th><th>擊殺怪物</th></tr></thead><tbody>${myLevels}</tbody></table></div>
+          ` : ''}
+          ${_dlgTab === 'ticks' ? `
+            <div class="dlg-table-wrap"><table class="dlg-shop"><thead><tr><th data-align="end">Tick</th><th>地圖 / 村莊</th><th>方針</th><th data-align="end">等級</th><th>戰果與動作</th></tr></thead><tbody>${myTicks}</tbody></table></div>
+          ` : ''}
+        `;
+        dlgBody.querySelectorAll('button[data-dtab]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            _dlgTab = btn.dataset.dtab;
+            renderPlayerModal();
+          });
+        });
+      }
+
+      document.body.addEventListener('click', (e) => {
+        const btn = e.target.closest('.js-open-player');
+        if (btn && btn.dataset.name) openPlayerModal(btn.dataset.name);
+      });
+
+      // Renderers
+      function renderShops() {
+        const q = document.getElementById('qShop').value.trim().toLowerCase();
+        const cat = document.getElementById('fShopCat').value;
+        let rows = STATE.shops.filter(r => {
+          if (cat !== 'all' && r.catKey !== cat) return false;
+          if (q && !r.search.includes(q)) return false;
+          return true;
+        });
+        const st = SORT_STATE.tblShops;
+        const keyFns = [r => r.n, r => r.catLabel, r => r.cnt, r => r.price, r => r.listedTick, r => r.sellerName];
+        const types = ['text', 'text', 'number', 'number', 'number', 'text'];
+        rows = sortRowsData(rows, keyFns[st.idx] || keyFns[3], types[st.idx] || 'number', st.dir);
+        document.getElementById('nShop').textContent = `顯示 ${fmtNum(rows.length)} 筆`;
+        const pg = paginateSlice(rows, 'shops');
+        document.getElementById('tbShops').innerHTML = pg.slice.map(r => {
+          const aucBadge = r.auc ? ` <span class="badge gambler">競標${r.bid > 0 ? `(${fmtNum(r.bid)})` : ''}</span>` : '';
+          return `<tr>
+            <th><span class="item-cell">${iconImg(r.n)}<span>${esc(r.disp)}${aucBadge}</span></span></th>
+            <td><span class="badge">${esc(r.catLabel)}</span></td>
+            <td data-align="end">×${fmtNum(r.cnt)}</td>
+            <td data-align="end"><strong>${fmtNum(r.price)}</strong>${r.buyout ? `<br><span style="font-size:0.76rem;color:var(--muted)">直購 ${fmtNum(r.buyout)}</span>` : ''}</td>
+            <td data-align="end">T${r.listedTick}</td>
+            <td><button type="button" class="link-btn js-open-player" data-name="${esc(r.sellerName)}">${esc(r.sellerName)}</button></td>
+          </tr>`;
+        }).join('') || '<tr><td colspan="6" style="color:var(--muted);text-align:center">查無符合條件的掛單</td></tr>';
+        renderPager('pgShops', 'shops', pg, renderShops);
+      }
+
+      function renderNpcs() {
+        const q = document.getElementById('qNpc').value.trim().toLowerCase();
+        const cls = document.getElementById('fNpcCls').value;
+        const pers = document.getElementById('fNpcPers').value;
+        const homeFilter = document.getElementById('fNpcHome').value;
+        const zoneFilter = document.getElementById('fNpcZone').value;
+        const shopCounts = new Map();
+        for (const s of STATE.shops) shopCounts.set(s.sellerName, (shopCounts.get(s.sellerName) || 0) + 1);
+
+        let rows = STATE.bots.map(b => {
+          const ch = b.char;
+          const brief = STATE.briefMap.get(ch.name) || {};
+          const power = brief.power || 0;
+          const homeId = ch.home || getVillageForZone(ch.huntZone || ch.zone);
+          const homeName = ZONE_NAMES[homeId] || homeId || '說話之島';
+          const zoneId = ch.zone || homeId;
+          const place = ZONE_NAMES[zoneId] || zoneId || '-';
+          const huntId = ch.huntZone || (!String(zoneId).startsWith('town_') ? zoneId : '');
+          const huntName = huntId ? (ZONE_NAMES[huntId] || huntId) : '';
+          const huntMode = ch.huntMode || brief.huntMode || 'level';
+          const modeBadge = huntMode === 'material' ? '<span class="badge collector">⛏️ 打材料</span>' : huntMode === 'scroll' ? '<span class="badge gambler">📜 刷卷軸</span>' : huntMode === 'panacea' ? '<span class="badge">🧪 萬能藥</span>' : '<span class="badge">⚔️ 練功</span>';
+          const inVillage = zoneId === homeId;
+          const wpn = ch.eq?.wpn ? ((ch.eq.wpn.en > 0 ? '+' + ch.eq.wpn.en + ' ' : '') + ch.eq.wpn.n) : '空手';
+          const invText = (ch.inv || []).map(x => x.n).join(' ');
+          return {
+            account: b.account,
+            name: ch.name,
+            cls: ch.cls,
+            clsZh: CLS_ZH[ch.cls] || ch.cls,
+            pers: ch.personality || 'balanced',
+            persZh: PERS_ZH[ch.personality] || '穩健型',
+            lv: ch.level || 1,
+            power,
+            gold: ch.gold || 0,
+            shopCnt: shopCounts.get(ch.name) || 0,
+            invCnt: (ch.inv || []).length,
+            homeId,
+            homeName,
+            zoneId,
+            place,
+            huntName,
+            modeBadge,
+            inVillage,
+            wpn,
+            doll: ch.doll?.n || '',
+      dollCnt: Array.isArray(ch.dollBag) ? ch.dollBag.length : (ch.doll ? 1 : 0),
+      rebirths: ch.rebirths || 0,
+            panaCnt: Object.values(ch.pana || {}).reduce((a, b) => a + b, 0),
+            search: `${b.account} ${ch.name} ${homeName} ${place} ${huntName} ${wpn} ${invText}`.toLowerCase()
+          };
+        }).filter(r => {
+          if (cls !== 'all' && r.cls !== cls) return false;
+          if (pers !== 'all' && r.pers !== pers) return false;
+          if (homeFilter !== 'all' && r.homeId !== homeFilter) return false;
+          if (zoneFilter !== 'all' && r.zoneId !== zoneFilter) return false;
+          if (q && !r.search.includes(q)) return false;
+          return true;
+        });
+
+        const st = SORT_STATE.tblNpcs;
+        const keyFns = [r => r.account, r => r.clsZh, r => r.lv, r => r.power, r => r.gold, r => r.shopCnt, r => `${r.homeName} ${r.place}`];
+        const types = ['text', 'text', 'number', 'number', 'number', 'number', 'text'];
+        rows = sortRowsData(rows, keyFns[st.idx] || keyFns[3], types[st.idx] || 'number', st.dir);
+        document.getElementById('nNpc').textContent = `顯示 ${fmtNum(rows.length)} 人`;
+        const pg = paginateSlice(rows, 'npcs');
+        document.getElementById('tbNpcs').innerHTML = pg.slice.map(r => `<tr>
+          <th><button type="button" class="link-btn js-open-player" data-name="${esc(r.name)}">${esc(r.name)}</button><br><span style="font-size:0.75rem;color:var(--muted)">${esc(r.account)}</span></th>
+          <td>${esc(r.clsZh)} <span class="badge ${esc(r.pers)}">${esc(r.persZh)}</span>${r.rebirths ? `<span class="badge" style="margin-left:3px;background:#fef3c7;color:#92400e">第${r.rebirths + 1}代</span>` : ''}</td>
+          <td data-align="end">Lv.${r.lv}${r.lv < 45 ? ' <span title="未滿45等無法使用交易所">🔒</span>' : ''}</td>
+          <td data-align="end"><strong>${fmtNum(r.power)}</strong></td>
+          <td data-align="end">${fmtNum(r.gold)}</td>
+          <td data-align="end">${r.shopCnt} 單 / ${r.invCnt} 格</td>
+          <td><div><strong>🏘️ ${esc(r.homeName)}</strong> · ${r.inVillage ? `<span class="badge balanced">村莊休整</span>` : `<span>⚔️ ${esc(r.place)}</span>`} ${r.modeBadge}</div><div style="font-size:0.78rem;color:var(--muted)">${esc(r.wpn)}${r.doll ? ' · 🐾' + esc(r.doll) + (r.dollCnt > 1 ? '(' + r.dollCnt + ')' : '') : ''}${r.panaCnt ? ' · 💊' + r.panaCnt : ''}${r.inVillage && r.huntName ? ' · 目標:' + esc(r.huntName) : ''}</div></td>
+        </tr>`).join('') || '<tr><td colspan="7" style="color:var(--muted);text-align:center">查無符合條件的玩家</td></tr>';
+        renderPager('pgNpcs', 'npcs', pg, renderNpcs);
+      }
+
+      function renderMarket() {
+        const q = document.getElementById('qMarket').value.trim().toLowerCase();
+        const cat = document.getElementById('fMktCat').value;
+        const onlyStock = document.getElementById('chkMktStock').checked;
+        let rows = STATE.mktRef.filter(r => {
+          if (cat !== 'all' && r.catKey !== cat) return false;
+          if (onlyStock && r.supply <= 0) return false;
+          if (q && !r.search.includes(q)) return false;
+          return true;
+        });
+        const st = SORT_STATE.tblMarket;
+        const keyFns = [r => r.n, r => r.catLabel, r => r.avg, r => r.min, r => r.supply, r => r.bagTotal, r => r.tradeCount];
+        const types = ['text', 'text', 'number', 'number', 'number', 'number', 'number'];
+        rows = sortRowsData(rows, keyFns[st.idx] || keyFns[2], types[st.idx] || 'number', st.dir);
+        document.getElementById('nMkt').textContent = `顯示 ${fmtNum(rows.length)} 項`;
+        const pg = paginateSlice(rows, 'market');
+        document.getElementById('tbMarket').innerHTML = pg.slice.map(r => {
+          const nameCell = r.catKey === 'material'
+            ? `<button type="button" class="link-btn js-open-mat" data-mat="${esc(r.n)}">${esc(r.n)}</button>`
+            : `<span>${esc(r.n)}</span>`;
+          return `<tr>
+          <th><span class="item-cell">${iconImg(r.n)}${nameCell}</span></th>
+          <td><span class="badge">${esc(r.catLabel)}</span></td>
+          <td data-align="end"><strong>${fmtNum(r.avg)}</strong></td>
+          <td data-align="end">${fmtNum(r.min)} ~ ${fmtNum(r.max)}</td>
+          <td data-align="end">${fmtNum(r.supply)}</td>
+          <td data-align="end">${fmtNum(r.bagTotal)}</td>
+          <td data-align="end">${fmtNum(r.tradeCount)}</td>
+        </tr>`;
+        }).join('') || '<tr><td colspan="7" style="color:var(--muted);text-align:center">尚無符合行情資料</td></tr>';
+        renderPager('pgMarket', 'market', pg, renderMarket);
+      }
+
+      // Material Tree & Detail Inspector
+      const MAT_FLOW_GROUPS = [
+        { key: 'elf', label: '🌲 妖精森林・米索莉・奧里哈魯根體系' },
+        { key: 'gem', label: '💎 寶石合成與鑲嵌體系' },
+        { key: 'craft', label: '🛡️ 皮革・金屬・銀礦・布料・奇美拉體系' },
+        { key: 'dark', label: '🌑 黑暗妖精・黑魔石體系' },
+        { key: 'endgame', label: '🐉 龍鱗・氣息・BOSS・海音・海賊體系' },
+        { key: 'trial', label: '📜 職業試煉・不死族・封印古裝材料' },
+        { key: 'other', label: '📦 其他製作／掉落材料' }
+      ];
+      const MAT_REV_GROUPS = [
+        { key: 'refine', label: '⚗️ 提煉半成品配方（從原料提煉）' },
+        { key: 'gear', label: '🛡️ 裝備製作配方（成品所需全部材料）' },
+        { key: 'krista', label: '📜 象牙塔克里斯特兌換' }
+      ];
+
+      function classifyMatFlowGroup(name) {
+        const c = cleanName(name);
+        if (/^(粗糙的米索莉塊|純粹的米索莉塊|奧里哈魯根|奧里哈魯根金屬板|米索莉金屬板|黑色米索莉|潘的鬃毛|線|米索莉線|精靈羽翼|蘑菇汁|安特的樹皮|安特的樹枝|芮克妮的網|芮克妮的蛻皮|魔法笛子|藍色長笛|潘的角|覆上奧里哈魯根的角|覆上米索莉的角|奧里哈魯根的劍身|長劍的劍身|短劍的劍身|元素石|精靈玉|魔法寶石|精靈粉末)$/.test(c)) return 'elf';
+        if (/(鑽石|紅寶石|藍寶石|綠寶石)$/.test(c)) return 'gem';
+        if (/^(皮革|高級皮革|皮帶|金屬塊|銀礦石|銀|白色布料|紅色布料|藍色布料)$/.test(c) || /^(奇美拉之皮|詛咒的皮革)/.test(c)) return 'craft';
+        if (/黑魔石$/.test(c)) return 'dark';
+        if (/龍鱗$|之氣息$|^(黑色血痕|BOSS結晶|祝福粉末|阿西塔基奧的灰燼|月光碎片|格利芬羽毛|人魚之鱗|蛇女之鱗|光明的鱗片|海賊藏寶圖碎片|海賊寶箱)$/.test(c)) return 'endgame';
+        if (/^(骨頭碎片|不死族|骷髏頭|食屍鬼|妖魔長老|雪怪首級|食人巨魔的血|變形怪的血|古老的交易文件|黑騎士的誓約|龍龜甲|墮落鑰匙|古代鑰匙|夏洛伯之爪|死亡誓約|夜之視野|受詛咒的精靈書|古代的卷軸)/.test(c) || /(妖魔魔法書|被遺忘的)/.test(c)) return 'trial';
+        return 'other';
+      }
+
+      const MAT_UI = {
+        selected: null,
+        holderQuery: '',
+        holderSort: 'total:desc',
+        openKeys: new Set([
+          'flow:grp:elf', 'flow:grp:gem', 'flow:grp:craft', 'flow:grp:dark', 'flow:grp:endgame', 'flow:grp:trial',
+          'flow:粗糙的米索莉塊', 'flow:純粹的米索莉塊', 'flow:奧里哈魯根',
+          'flow:蘑菇汁', 'flow:安特的樹皮', 'flow:潘的鬃毛', 'flow:線', 'flow:安特的樹枝',
+          'flow:魔法笛子', 'flow:潘的角', 'flow:米索莉線', 'flow:精靈羽翼',
+          'flow:鑽石', 'flow:品質鑽石', 'flow:紅寶石', 'flow:品質紅寶石',
+          'flow:藍寶石', 'flow:品質藍寶石', 'flow:綠寶石', 'flow:品質綠寶石',
+          'flow:皮革', 'flow:高級皮革', 'flow:銀礦石', 'flow:海賊藏寶圖碎片',
+          'rev:grp:refine', 'rev:grp:gear', 'rev:grp:krista'
+        ])
+      };
+
+      function getMatStat(name) {
+        const clean = cleanName(name);
+        return STATE.matStats.get(clean) || {
+          n: clean, cat: itemCat(clean), bagTotal: 0, supply: 0, eqCount: 0,
+          listingCount: 0, listings: [], holders: [], holderCount: 0,
+          shelfMin: 0, shelfMax: 0, shelfAvg: 0, tradeCount: 0, tradeQty: 0,
+          tradeVolume: 0, tradeAvg: 0, mktMin: 0, mktMax: 0, mktAvg: 0,
+          recentTrades: [], circulating: 0
+        };
+      }
+
+      function syncMatGroupOptions() {
+        const mode = document.getElementById('fMatMode')?.value || 'flow';
+        const sel = document.getElementById('fMatGroup');
+        if (!sel) return;
+        const prev = sel.value;
+        const defs = mode === 'reverse' ? MAT_REV_GROUPS : MAT_FLOW_GROUPS;
+        sel.innerHTML = '<option value="all">全部體系 / 分類</option>' + defs.map(g => `<option value="${esc(g.key)}">${esc(g.label)}</option>`).join('');
+        if (Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
+        else sel.value = 'all';
+      }
+
+      function buildFlowTreeChildren(name, visited) {
+        const nextVisited = new Set(visited);
+        nextVisited.add(name);
+        const children = [];
+        for (const r of (PRIMARY_REFINES_BY_MAT.get(name) || [])) {
+          if (nextVisited.has(r.out)) continue;
+          const extraMats = Object.entries(r.mats || {}).filter(([k]) => k !== name);
+          const ratioStr = (r.outQty || 1) > 1
+            ? `×${r.mats[name] || 1} → ${r.outQty}`
+            : `← ×${r.mats[name] || 1}` + (extraMats.length ? ' + ' + extraMats.map(([k, q]) => `${k}×${q}`).join('、') : '');
+          children.push({
+            name: r.out,
+            tkey: `flow:${r.out}`,
+            roleLabel: '提煉品',
+            ratioLabel: ratioStr,
+            children: buildFlowTreeChildren(r.out, nextVisited)
+          });
+        }
+        if (name === '海賊藏寶圖碎片' && !nextVisited.has('海賊寶箱')) {
+          children.push({
+            name: '海賊寶箱',
+            tkey: 'flow:海賊寶箱',
+            roleLabel: '合成寶箱',
+            ratioLabel: '碎片兌換開啟',
+            children: []
+          });
+        }
+        return children;
+      }
+
+      function buildReverseChildren(targetName, visited) {
+        const nextVisited = new Set(visited);
+        nextVisited.add(targetName);
+        const ref = REFINE_BY_OUT.get(targetName);
+        const crafts = CRAFTS_BY_OUT.get(targetName);
+        const kristas = KRISTA_BY_OUT.get(targetName);
+        const recipe = ref || (crafts && crafts[0]) || (kristas && kristas[0]) || null;
+        if (!recipe || !recipe.mats) return [];
+        const nodes = [];
+        for (const [matName, reqQty] of Object.entries(recipe.mats)) {
+          if (nextVisited.has(matName)) continue;
+          const subRef = REFINE_BY_OUT.get(matName);
+          const outQtyNote = subRef && (subRef.outQty || 1) > 1 ? ` (單次產×${subRef.outQty})` : '';
+          nodes.push({
+            name: matName,
+            tkey: `rev:${targetName}>${matName}`,
+            roleLabel: subRef ? '提煉子材' : (CRAFTS_BY_OUT.has(matName) ? '前置裝備' : '基礎原料'),
+            ratioLabel: `需 ×${fmtNum(reqQty)}${outQtyNote}`,
+            children: buildReverseChildren(matName, nextVisited)
+          });
+        }
+        return nodes;
+      }
+
+      function collectNodeSearchText(node) {
+        const parts = [node.name, node.ratioLabel || ''];
+        for (const d of (DROP_BY_ITEM.get(node.name) || [])) {
+          parts.push(d.monName);
+          for (const z of (d.zones || [])) parts.push(z.name);
+        }
+        for (const c of (CRAFTS_BY_MAT.get(node.name) || [])) parts.push(c.out);
+        for (const t of (TRIALS_BY_MAT.get(node.name) || [])) parts.push(...(t.rw || []));
+        return parts.join(' ').toLowerCase();
+      }
+
+      function filterTreeBranch(node, q, stockOnly) {
+        const childRes = [];
+        for (const ch of (node.children || [])) {
+          const filtered = filterTreeBranch(ch, q, stockOnly);
+          if (filtered) childRes.push(filtered);
+        }
+        const st = getMatStat(node.name);
+        const hasStock = (st.bagTotal > 0 || st.supply > 0);
+        const selfMatchesQ = !q || collectNodeSearchText(node).includes(q);
+        const selfVisible = selfMatchesQ && (!stockOnly || hasStock);
+        if (selfVisible || childRes.length > 0) {
+          return Object.assign({}, node, {
+            children: childRes,
+            forceOpen: Boolean(q && childRes.length > 0)
+          });
+        }
+        return null;
+      }
+
+      function matStockPillsHtml(nm, compact = false) {
+        const cst = getMatStat(nm);
+        const cls = compact ? 'mat-stat-pill compact' : 'mat-stat-pill';
+        return `<span class="${cls} ${cst.supply > 0 ? 'has-shelf' : 'zero'}" title="交易所架上供應量">架 ${fmtNum(cst.supply)}</span><span class="${cls} ${cst.bagTotal > 0 ? 'has-bag' : 'zero'}" title="全服玩家背包總量">包 ${fmtNum(cst.bagTotal)}</span>`;
+      }
+
+      function renderTreeNodeHtml(node, mode) {
+        const isSelected = MAT_UI.selected === node.name;
+        const secondaryRefs = mode === 'flow'
+          ? (REFINES_BY_MAT.get(node.name) || []).filter(r => Object.keys(r.mats || {})[0] !== node.name)
+          : [];
+        const craftUses = mode === 'flow' ? (CRAFTS_BY_MAT.get(node.name) || []) : [];
+        const hasChildren = (node.children && node.children.length > 0);
+        const roleTag = node.roleLabel || (REFINE_BY_OUT.has(node.name) ? '提煉品' : '基礎原料');
+        const btnHtml = `<button type="button" class="mat-node-btn" data-mat="${esc(node.name)}" aria-pressed="${isSelected ? 'true' : 'false'}">
+          <span class="mat-node-main">
+            ${iconImg(node.name)}
+            <span class="mat-node-title">${esc(node.name)}</span>
+            ${node.ratioLabel ? `<span class="badge">${esc(node.ratioLabel)}</span>` : `<span class="badge">${esc(roleTag)}</span>`}
+          </span>
+          <span class="mat-node-metrics">
+            ${matStockPillsHtml(node.name, false)}
+          </span>
+        </button>`;
+
+        const chipsHtml = (secondaryRefs.length || craftUses.length)
+          ? `<div class="mat-sub-refs">
+              ${secondaryRefs.map(r => `<button type="button" class="mat-chip" data-mat="${esc(r.out)}" aria-pressed="${MAT_UI.selected === r.out ? 'true' : 'false'}" title="亦作為輔助原料提煉 ${esc(r.out)}"><span>↳ 亦提煉：${esc(r.out)}</span><span class="mat-chip-metrics">${matStockPillsHtml(r.out, true)}</span></button>`).join('')}
+              ${craftUses.map(r => `<button type="button" class="mat-chip gear-chip" data-mat="${esc(r.out)}" aria-pressed="${MAT_UI.selected === r.out ? 'true' : 'false'}" title="可製作裝備：${esc(r.out)} (×${r.mats[node.name] || 1})"><span>🔨 ${esc(r.out)} ×${fmtNum(r.mats[node.name] || 1)}</span><span class="mat-chip-metrics">${matStockPillsHtml(r.out, true)}</span></button>`).join('')}
+            </div>`
+          : '';
+
+        if (!hasChildren) {
+          return `<li class="mat-tree-item">
+            <div class="mat-node-wrap"><span class="mat-twist-spacer" aria-hidden="true"></span>${btnHtml}</div>
+            ${chipsHtml}
+          </li>`;
+        }
+
+        const isOpen = node.forceOpen || MAT_UI.openKeys.has(node.tkey);
+        return `<li class="mat-tree-item">
+          <details class="mat-branch-det" data-tkey="${esc(node.tkey)}"${isOpen ? ' open' : ''}>
+            <summary class="mat-branch-sum">
+              <span class="mat-twist" aria-hidden="true">${isOpen ? '▾' : '▸'}</span>
+              ${btnHtml}
+            </summary>
+            ${chipsHtml}
+            <ul class="mat-tree-list">${node.children.map(ch => renderTreeNodeHtml(ch, mode)).join('')}</ul>
+          </details>
+        </li>`;
+      }
+
+      function renderMaterialTree() {
+        syncMatGroupOptions();
+        const wrap = document.getElementById('matTreeWrap');
+        if (!wrap) return;
+        const q = (document.getElementById('qMatTree')?.value || '').trim().toLowerCase();
+        const mode = document.getElementById('fMatMode')?.value || 'flow';
+        const grpFilter = document.getElementById('fMatGroup')?.value || 'all';
+        const stockOnly = !!document.getElementById('chkMatStockOnly')?.checked;
+
+        let groups = [];
+        if (mode === 'flow') {
+          const allTracked = Array.from(new Set(MAT_ALL_LIST.concat(Array.from(STATE.matStats.keys()).filter(k => getMatStat(k).cat.key === 'material'))));
+          const rootMats = allTracked.filter(name => !REFINE_BY_OUT.has(name) && name !== '海賊寶箱');
+          const byGroup = new Map(MAT_FLOW_GROUPS.map(g => [g.key, []]));
+          for (const rootName of rootMats) {
+            const gk = classifyMatFlowGroup(rootName);
+            const node = {
+              name: rootName,
+              tkey: `flow:${rootName}`,
+              roleLabel: '基礎原料',
+              ratioLabel: '',
+              children: buildFlowTreeChildren(rootName, new Set())
+            };
+            byGroup.get(gk).push(node);
+          }
+          for (const gDef of MAT_FLOW_GROUPS) {
+            if (grpFilter !== 'all' && grpFilter !== gDef.key) continue;
+            const rawNodes = (byGroup.get(gDef.key) || []).sort((a, b) => collator.compare(a.name, b.name));
+            const filtered = rawNodes.map(n => filterTreeBranch(n, q, stockOnly)).filter(Boolean);
+            if (filtered.length) groups.push({ key: `flow:grp:${gDef.key}`, label: gDef.label, nodes: filtered });
+          }
+        } else {
+          const revMap = {
+            refine: REFINE_RECIPES_DATA.map(r => ({
+              name: r.out,
+              tkey: `rev:refine:${r.out}`,
+              roleLabel: '提煉成品',
+              ratioLabel: `產×${r.outQty || 1}${r.gold ? ` · ${fmtNum(r.gold)}金` : ''}`,
+              children: buildReverseChildren(r.out, new Set())
+            })),
+            gear: CRAFT_RECIPES_DATA.map(r => ({
+              name: r.out,
+              tkey: `rev:gear:${r.out}`,
+              roleLabel: '成品裝備',
+              ratioLabel: `Lv.${r.minLv || 1}+${r.gold ? ` · ${fmtNum(r.gold)}金` : ''}`,
+              children: buildReverseChildren(r.out, new Set())
+            })),
+            krista: KRISTA_RECIPES_DATA.map(r => ({
+              name: r.out,
+              tkey: `rev:krista:${r.out}`,
+              roleLabel: '克里斯特',
+              ratioLabel: r.gold ? `${fmtNum(r.gold)}金` : '',
+              children: buildReverseChildren(r.out, new Set())
+            }))
+          };
+          for (const gDef of MAT_REV_GROUPS) {
+            if (grpFilter !== 'all' && grpFilter !== gDef.key) continue;
+            const filtered = (revMap[gDef.key] || []).map(n => filterTreeBranch(n, q, stockOnly)).filter(Boolean);
+            if (filtered.length) groups.push({ key: `rev:grp:${gDef.key}`, label: gDef.label, nodes: filtered });
+          }
+        }
+
+        const uniqueVisible = new Set();
+        const collectNames = (n) => { uniqueVisible.add(n.name); (n.children || []).forEach(collectNames); };
+        groups.forEach(g => g.nodes.forEach(collectNames));
+
+        document.getElementById('nMatTree').textContent = `顯示 ${fmtNum(uniqueVisible.size)} 項節點（全服材料總庫存 ${fmtNum(MAT_ALL_LIST.reduce((s, n) => s + getMatStat(n).bagTotal, 0))} · 架上 ${fmtNum(MAT_ALL_LIST.reduce((s, n) => s + getMatStat(n).supply, 0))}）`;
+
+        if (!MAT_UI.selected || (!STATE.matStats.has(MAT_UI.selected) && uniqueVisible.size)) {
+          const firstPreferred = uniqueVisible.has('潘的鬃毛') ? '潘的鬃毛' : (Array.from(uniqueVisible)[0] || MAT_ALL_LIST[0] || null);
+          MAT_UI.selected = firstPreferred;
+        }
+
+        wrap.innerHTML = groups.map(g => {
+          const isGrpOpen = Boolean(q) || MAT_UI.openKeys.has(g.key);
+          return `<details class="mat-group-box" data-tkey="${esc(g.key)}"${isGrpOpen ? ' open' : ''}>
+            <summary><span>${esc(g.label)}</span><span class="badge">${fmtNum(g.nodes.length)} 分支</span></summary>
+            <ul class="mat-tree-list">${g.nodes.map(n => renderTreeNodeHtml(n, mode)).join('')}</ul>
+          </details>`;
+        }).join('') || '<div style="padding:18px;text-align:center;color:var(--muted)">查無符合條件的材料節點</div>';
+
+        renderMaterialDetail();
+      }
+
+      function renderMatHoldersBody() {
+        const tbody = document.getElementById('tbMatHolders');
+        const cntEl = document.getElementById('nMatHolders');
+        if (!tbody || !MAT_UI.selected) return;
+        const st = getMatStat(MAT_UI.selected);
+        const q = (MAT_UI.holderQuery || '').trim().toLowerCase();
+        const [sortKey, sortDir] = (MAT_UI.holderSort || 'total:desc').split(':');
+        const dirFactor = sortDir === 'asc' ? 1 : -1;
+
+        let rows = (st.holders || []).slice();
+        if (q) {
+          rows = rows.filter(h => `${h.name} ${h.account} ${h.clsZh} ${h.persZh} ${h.place}`.toLowerCase().includes(q));
+        }
+        rows.sort((a, b) => {
+          let va = a.totalQty, vb = b.totalQty;
+          if (sortKey === 'bag') { va = a.bagQty; vb = b.bagQty; }
+          else if (sortKey === 'shop') { va = a.shopQty; vb = b.shopQty; }
+          else if (sortKey === 'lv') { va = a.lv; vb = b.lv; }
+          if (va !== vb) return dirFactor * (va - vb);
+          return collator.compare(a.name, b.name);
+        });
+
+        if (cntEl) cntEl.textContent = `顯示 ${fmtNum(rows.length)} / ${fmtNum(st.holders.length)} 人`;
+        tbody.innerHTML = rows.map(h => `<tr>
+          <th scope="row"><button type="button" class="link-btn js-open-player" data-name="${esc(h.name)}">${esc(h.name)}</button><br><span style="font-size:0.74rem;color:var(--muted)">${esc(h.account)}</span></th>
+          <td>${esc(h.clsZh)} Lv.${h.lv} <span class="badge ${esc(h.pers)}">${esc(h.persZh)}</span></td>
+          <td>${esc(h.place)}</td>
+          <td data-align="end"><strong>${fmtNum(h.bagQty)}</strong></td>
+          <td data-align="end">${h.shopQty > 0 ? `<strong style="color:var(--link)">${fmtNum(h.shopQty)}</strong>` : '<span style="color:var(--muted)">0</span>'}</td>
+          <td data-align="end"><strong>${fmtNum(h.totalQty)}</strong>${h.eqQty > 0 ? ` <span class="badge">穿${h.eqQty}</span>` : ''}</td>
+        </tr>`).join('') || '<tr><td colspan="6" style="color:var(--muted);text-align:center">目前沒有模擬玩家持有此材料</td></tr>';
+      }
+
+      function renderMaterialDetail() {
+        const box = document.getElementById('matDetailWrap');
+        if (!box) return;
+        const name = MAT_UI.selected;
+        if (!name) {
+          box.innerHTML = '<div style="padding:20px;color:var(--muted);text-align:center">請從左側樹狀圖點選任一材料或成品查看細項</div>';
+          return;
+        }
+        const st = getMatStat(name);
+        const def = itemDef(name);
+        const refRec = REFINE_BY_OUT.get(name);
+        const craftRecs = CRAFTS_BY_OUT.get(name) || [];
+        const kristaRecs = KRISTA_BY_OUT.get(name) || [];
+        const drops = DROP_BY_ITEM.get(name) || [];
+        const downRefines = REFINES_BY_MAT.get(name) || [];
+        const downCrafts = CRAFTS_BY_MAT.get(name) || [];
+        const downTrials = TRIALS_BY_MAT.get(name) || [];
+        const downMasteries = MASTERIES_BY_MAT.get(name) || [];
+        const isRefined = Boolean(refRec);
+        const isCrafted = craftRecs.length > 0;
+        const isRaw = CRAFT_ITEMS_SET.has(name) && !isRefined && name !== '精靈粉末' && name !== '海賊寶箱' && !(def?.buy > 0 && (def?.sell == null || def.sell < def.buy));
+
+        const dynPriceMult = Number(STATE.market?.priceMult?.[`${name}#0`] ?? 1);
+        const dynPriceBadge = dynPriceMult >= 1.05
+          ? `<span class="badge win">📈 稀缺看漲 ${dynPriceMult.toFixed(2)}×</span>`
+          : (dynPriceMult <= 0.95 ? `<span class="badge fail">📉 寬鬆折價 ${dynPriceMult.toFixed(2)}×</span>` : '');
+        const roleBadges = [
+          `<span class="badge">${esc(st.cat.label)}</span>`,
+          isRefined ? '<span class="badge balanced">⚗️ 提煉半成品</span>' : (isCrafted ? '<span class="badge gambler">🛡️ 製作裝備</span>' : '<span class="badge conservative">🌿 基礎／任務材料</span>'),
+          isRaw ? '<span class="badge" title="模擬玩家禁止把原物料賣給NPC商店">🚫 原物料禁賣NPC</span>' : '',
+          name === '精靈粉末' ? '<span class="badge fail">🚫 停用提煉／直賣NPC</span>' : '',
+          dynPriceBadge
+        ].filter(Boolean).join(' ');
+
+        const npcPriceStr = def
+          ? `買 ${def.buy ? fmtNum(def.buy) : '無'} / 賣 ${def.sell ? fmtNum(def.sell) : '無'}`
+          : '無商店價格';
+
+        const ruleInfo = GET_MAT_RULE_FN ? GET_MAT_RULE_FN(GD, name) : null;
+        const isEquipOversupplied = STATE.oversuppliedKeys.has(`${name}#0`);
+        const fmtClsRes = (r) => {
+          if (!r) return '—';
+          if (r.knight === r.elf && r.elf === r.mage && r.mage === r.dark) {
+            return `全職 ${fmtNum(r.knight)} 個`;
+          }
+          return `騎 ${fmtNum(r.knight)}｜妖 ${fmtNum(r.elf)}｜法 ${fmtNum(r.mage)}｜黑 ${fmtNum(r.dark)}`;
+        };
+
+        const ruleVal = refRec
+          ? `上限 ${fmtNum(refRec.cap || 0)}${refRec.ashCap ? ` (灰燼 ${fmtNum(refRec.ashCap)})` : ''}`
+          : (ruleInfo && ruleInfo.isSellableMat && !ruleInfo.isBannedMarket && !ruleInfo.isNpcBase
+            ? `級距 ${ruleInfo.minBatch} / ${fmtNum(ruleInfo.maxPack)}`
+            : (def?.sell ? `NPC 賣 ${fmtNum(def.sell)} 金` : '純玩家取得'));
+        const ruleSubParts = [];
+        if (refRec) {
+          if (refRec.batchMax) ruleSubParts.push(`單Tick上限 ${refRec.batchMax}`);
+          if (refRec.minLv) ruleSubParts.push(`Lv.${refRec.minLv}+`);
+          if (refRec.prob != null) ruleSubParts.push(`成功率 ${Math.round(refRec.prob * 100)}%`);
+          if (refRec.keepSrcMin) {
+            ruleSubParts.push('保留來源 ' + Object.entries(refRec.keepSrcMin).map(([k, v]) => `${k}≥${v}`).join('、'));
+          }
+        } else {
+          ruleSubParts.push(npcPriceStr);
+        }
+
+        // Build structured Production & Listing/Reserve rule cards
+        let prodRuleItems = [];
+        if (refRec) {
+          prodRuleItems.push(`<li><strong>單次提煉：</strong>消耗上述配方${refRec.gold ? ` + ${fmtNum(refRec.gold)} 金` : ''} → 產出 <strong>×${fmtNum(refRec.outQty || 1)}</strong></li>`);
+          prodRuleItems.push(`<li><strong>背包提煉上限 (cap)：</strong>達 <strong>${fmtNum(refRec.cap || 0)}</strong> 個停止${refRec.ashCap ? `（持有灰燼≥50 時擴至 <strong>${fmtNum(refRec.ashCap)}</strong>）` : ''}</li>`);
+          prodRuleItems.push(`<li><strong>單 Tick 上限：</strong>最多嘗試 <strong>${fmtNum(refRec.batchMax || 1)}</strong> 次 · 成功率 <strong>${refRec.prob != null ? Math.round(refRec.prob * 100) + '%' : '100%'}</strong></li>`);
+          const extraConds = [];
+          if (refRec.minLv) extraConds.push(`需 Lv.${refRec.minLv}+`);
+          if (refRec.skipCls) extraConds.push(`${CLS_ZH[refRec.skipCls] || refRec.skipCls}跳過不煉`);
+          if (extraConds.length) prodRuleItems.push(`<li><strong>門檻限制：</strong>${esc(extraConds.join(' · '))}</li>`);
+          if (refRec.keepSrcMin) {
+            const ks = typeof refRec.keepSrcMin === 'object'
+              ? Object.entries(refRec.keepSrcMin).map(([k, v]) => `${k} ≥ ${fmtNum(v)}`).join('、')
+              : `${fmtNum(refRec.keepSrcMin)}`;
+            prodRuleItems.push(`<li><strong>來源保留 (keepSrcMin)：</strong>先扣除 ${esc(ks)} 才往下煉</li>`);
+          }
+          if (name === '奧里哈魯根金屬板' || name === '覆上奧里哈魯根的角') {
+            prodRuleItems.push('<li><strong>聯動分配：</strong>若板與角同時符合製作條件，採 50/50 輪流選擇</li>');
+          }
+          prodRuleItems.push('<li><strong>步驟順序：</strong>步驟 0b 固定先做裝備／試煉，再執行材料提煉</li>');
+        } else if (craftRecs.length) {
+          for (const cr of craftRecs) {
+            const clsTxt = (cr.cls || []).map(c => CLS_ZH[c] || c).join('／') || '全職業';
+            const lvTxt = cr.maxLv ? `Lv.${cr.minLv}~${cr.maxLv}` : `Lv.${cr.minLv || 1}+`;
+            prodRuleItems.push(`<li><strong>${esc(cr.out)}：</strong>${esc(clsTxt)} · ${esc(lvTxt)}${cr.gold ? ` · ${fmtNum(cr.gold)} 金` : ''} · 單次僅做 1 件（高階 65% / 中階 55%）</li>`);
+          }
+          prodRuleItems.push(`<li><strong>過剩鎖定保護：</strong>全服在架＋背包合計 <strong>&gt; 10 件</strong>即鎖定製作與上架，降至 &lt; 10 解鎖${isEquipOversupplied ? ' <span class="badge fail">目前鎖定中</span>' : ''}</li>`);
+        } else {
+          prodRuleItems.push('<li><strong>取得方式：</strong>無前置提煉配方，主要由打怪掉落、開箱或商店取得</li>');
+          if (ruleInfo?.isRawMat || isRaw) {
+            prodRuleItems.push('<li><strong>原物料保護：</strong>🚫 禁止將原物料直接賣給 NPC 商店換金幣</li>');
+          }
+          if (name === '精靈粉末') {
+            prodRuleItems.push('<li><strong>特殊處理：</strong>🚫 停用提煉與上架，身上有即以 1 金直賣 NPC</li>');
+          }
+        }
+
+        let marketRuleItems = [];
+        if (ruleInfo) {
+          if (ruleInfo.isBannedMarket) {
+            marketRuleItems.push(`<li><strong>上架狀態：</strong><span class="badge fail">禁止上架交易所</span>${name === '精靈粉末' ? '（直賣 NPC 1 金）' : ''}</li>`);
+          } else if (ruleInfo.isNpcBase) {
+            marketRuleItems.push('<li><strong>上架狀態：</strong><span class="badge">NPC 商店基礎物</span>（不於交易所上架）</li>');
+          } else if (ruleInfo.isSellableMat) {
+            const pathDesc = ruleInfo.isPriorityPass1
+              ? '⭐ <strong>Pass 1 優先搶貨架</strong>（80% 機率；農夫 92%），避免被雜物擠掉'
+              : ruleInfo.isRawMat
+                ? '⚡ <strong>雙階段上架</strong>：0a-bis 提煉前 50% 預上架 ＋ 步驟 3 主迴圈 70%（農夫 92%）'
+                : '📦 <strong>步驟 3 主迴圈上架</strong>（70% 機率；農夫 92%）';
+            marketRuleItems.push(`<li><strong>上架時機：</strong>${pathDesc}</li>`);
+            marketRuleItems.push(`<li><strong>上架級距：</strong>多餘量達 <strong>${fmtNum(ruleInfo.minBatch)} 個</strong>起賣 · 單筆上限 <strong>${fmtNum(ruleInfo.maxPack)} 個</strong></li>`);
+            const r55Str = fmtClsRes(ruleInfo.res55);
+            const rLowStr = fmtClsRes(ruleInfo.resLow);
+            marketRuleItems.push(`<li><strong>一般玩家保留底線 (Lv.45+)：</strong><strong>${esc(r55Str)}</strong>${rLowStr !== r55Str ? `<br><span style="color:var(--muted)">Lv.&lt;45：${esc(rLowStr)}</span>` : ''}</li>`);
+            marketRuleItems.push('<li><strong>商人 / 基礎農夫：</strong>保留 <strong>0 個</strong>（超過最低多餘量即賣）</li>');
+            const dynNotes = ['職業精通依缺口動態保留'];
+            if (ruleInfo.trialQuests?.length) {
+              dynNotes.push(`未解試煉（${ruleInfo.trialQuests.map(t => `${CLS_ZH[t.cls] || t.cls} Lv.${t.lv}`).join('、')}）至少留 1`);
+            }
+            if (ruleInfo.isGemSocketProtected) {
+              dynNotes.push('背包 ≤ 2 顆時不會被拿去寶石鑲嵌');
+            }
+            marketRuleItems.push(`<li><strong>動態保護：</strong>${esc(dynNotes.join(' · '))}</li>`);
+            marketRuleItems.push('<li><strong>通用門檻：</strong>Lv.45+ 可掛單 · 全服同種材料最多 5 單 · 同玩家同品項最多 1 單 · 個人 10 格（商人 15 格）</li>');
+          } else if (isCrafted) {
+            marketRuleItems.push('<li><strong>上架時機：</strong>有強化／★／非本職高價裝走 Pass 1；其餘未過剩備品走主迴圈</li>');
+            marketRuleItems.push('<li><strong>過剩與轉賣：</strong>全服架上＋背包 <strong>&gt; 10 件</strong>禁上架並清理給 NPC；一般玩家限 1 單（強化／★裝最多 2 單）</li>');
+          } else {
+            marketRuleItems.push('<li><strong>上架時機：</strong>Lv.45+ 依道具類型與過剩狀態於 Pass 1／主迴圈上架（每單最多 1 件或 5 個）</li>');
+          }
+        } else {
+          marketRuleItems.push('<li><strong>規則模組未載入最新版：</strong>請按 Ctrl+F5 強制重新整理頁面以同步最新 <code>sim/engine.mjs</code>。</li>');
+        }
+
+        const rulesSectionHtml = `
+          <div class="mat-sec">
+            <h3>📜 製作／提煉・上架・保留規則</h3>
+            <div class="mat-rule-grid">
+              <div class="mat-rule-card">
+                <h4><span>${refRec ? '⚗️ 提煉製造規則' : (craftRecs.length ? '🛡️ 裝備製作規則' : '🌿 來源與原物料規則')}</span></h4>
+                <ul class="mat-rule-list">${prodRuleItems.join('')}</ul>
+              </div>
+              <div class="mat-rule-card">
+                <h4><span>🏪 上架與保留規則</span></h4>
+                <ul class="mat-rule-list">${marketRuleItems.join('')}</ul>
+              </div>
+            </div>
+          </div>`;
+
+        const makeMatChip = (matName, qtyText = '') => `<button type="button" class="mat-chip" data-mat="${esc(matName)}">${iconImg(matName)}<span>${esc(matName)}${qtyText ? ` ×${qtyText}` : ''}</span><span class="mat-chip-metrics">${matStockPillsHtml(matName, true)}</span></button>`;
+
+        // Sources section
+        const sourceRecipes = [];
+        if (refRec) sourceRecipes.push(Object.assign({ label: '提煉配方' }, refRec));
+        for (const r of craftRecs) sourceRecipes.push(Object.assign({ label: '裝備製作' }, r));
+        for (const r of kristaRecs) sourceRecipes.push(Object.assign({ label: '克里斯特兌換' }, r));
+
+        const srcRecipesHtml = sourceRecipes.map(r => `<div class="mat-recipe-row">
+          <span class="badge">${esc(r.label)}</span>
+          ${Object.entries(r.mats || {}).map(([k, q]) => makeMatChip(k, fmtNum(q))).join('<span>+</span>')}
+          ${r.gold ? `<span class="badge">+ ${fmtNum(r.gold)} 金</span>` : ''}
+          <span>→</span>
+          <strong>${esc(r.out)} ×${fmtNum(r.outQty || 1)}</strong>
+        </div>`).join('');
+
+        const dropsHtml = drops.length
+          ? `<div style="display:flex;flex-wrap:wrap;gap:6px">${drops.slice(0, 24).map(d => {
+              const zLabel = (d.zones || []).slice(0, 2).map(z => z.name).join('/') || '世界地圖';
+              const rateText = d.isBreathe ? '氣息掉落' : `${d.rate}%`;
+              return `<span class="ev-pill">${esc(zLabel)}｜${esc(d.monName)} Lv.${d.monLv} (${esc(rateText)})</span>`;
+            }).join('')}${drops.length > 24 ? `<span class="badge">另有 ${drops.length - 24} 種怪物掉落</span>` : ''}</div>`
+          : '';
+
+        // Usages section
+        const usesHtmlParts = [];
+        if (downRefines.length) {
+          usesHtmlParts.push(`<div class="mat-recipe-row"><span class="badge balanced">提煉成</span>${downRefines.map(r => makeMatChip(r.out, `需${fmtNum(r.mats[name] || 1)}產${fmtNum(r.outQty || 1)}`)).join('')}</div>`);
+        }
+        if (downCrafts.length) {
+          usesHtmlParts.push(`<div class="mat-recipe-row"><span class="badge gambler">製作裝備</span>${downCrafts.map(r => `<button type="button" class="mat-chip gear-chip" data-mat="${esc(r.out)}">${iconImg(r.out)}<span>${esc(r.out)} (需×${fmtNum(r.mats[name] || 1)})</span><span class="mat-chip-metrics">${matStockPillsHtml(r.out, true)}</span></button>`).join('')}</div>`);
+        }
+        if (downTrials.length) {
+          usesHtmlParts.push(`<div class="mat-recipe-row"><span class="badge">職業試煉</span>${downTrials.map(t => `<span class="ev-pill">${esc(CLS_ZH[t.cls] || t.cls)} Lv.${t.lv} 需×${t.qty} → ${esc(t.rw.join('、'))}</span>`).join('')}</div>`);
+        }
+        if (downMasteries.length) {
+          usesHtmlParts.push(`<div class="mat-recipe-row"><span class="badge collector">精通進階</span>${downMasteries.map(m => `<span class="ev-pill">${esc(m.n)} 階${m.step} (需×${fmtNum(m.qty)})</span>`).join('')}</div>`);
+        }
+
+        // Open shelf listings
+        const listingsRowsHtml = st.listings.map(l => `<tr>
+          <th scope="row"><button type="button" class="link-btn js-open-player" data-name="${esc(l.sellerName)}">${esc(l.sellerName)}</button></th>
+          <td data-align="end">×${fmtNum(l.cnt)}</td>
+          <td data-align="end"><strong>${fmtNum(l.unitPrice)}</strong> 金</td>
+          <td data-align="end">${fmtNum(l.price)} 金</td>
+          <td data-align="end">T${l.listedTick}</td>
+        </tr>`).join('') || '<tr><td colspan="5" style="color:var(--muted);text-align:center">目前交易所架上無此材料掛單</td></tr>';
+
+        // Recent trades
+        const tradesRowsHtml = st.recentTrades.slice(0, 40).map(t => `<tr>
+          <td data-align="end">T${t.tick}</td>
+          <td data-align="end">×${fmtNum(t.c)}</td>
+          <td data-align="end">${fmtNum(t.unitPrice)} 金</td>
+          <td data-align="end">${fmtNum(t.p)} 金</td>
+          <td><button type="button" class="link-btn js-open-player" data-name="${esc(t.seller)}">${esc(t.seller)}</button> → <button type="button" class="link-btn js-open-player" data-name="${esc(t.buyer)}">${esc(t.buyer)}</button></td>
+        </tr>`).join('') || '<tr><td colspan="5" style="color:var(--muted);text-align:center">近 50 Tick 尚無此材料成交紀錄</td></tr>';
+
+        box.innerHTML = `
+          <div class="mat-detail-hdr">
+            <div class="mat-detail-title">
+              ${iconImg(name)}
+              <div>
+                <h2>${esc(name)}</h2>
+                <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:4px">${roleBadges}</div>
+              </div>
+            </div>
+            <div style="font-size:0.8rem;color:var(--muted)">NPC：${esc(npcPriceStr)}</div>
+          </div>
+
+          <div class="mat-kpi-grid">
+            <div class="mat-kpi">
+              <div class="mat-kpi-lbl">架上供應</div>
+              <div class="mat-kpi-val" style="color:var(--link)">${fmtNum(st.supply)} 個</div>
+              <div class="mat-kpi-sub">${fmtNum(st.listingCount)} 筆掛單</div>
+            </div>
+            <div class="mat-kpi">
+              <div class="mat-kpi-lbl">全服背包總量</div>
+              <div class="mat-kpi-val">${fmtNum(st.bagTotal)} 個</div>
+              <div class="mat-kpi-sub">${fmtNum(st.holders.filter(h => h.bagQty > 0).length)} 位玩家背包持有</div>
+            </div>
+            <div class="mat-kpi">
+              <div class="mat-kpi-lbl">全服流通總量</div>
+              <div class="mat-kpi-val" style="color:var(--accent)">${fmtNum(st.circulating)} 個</div>
+              <div class="mat-kpi-sub">架上 + 背包合計${st.eqCount ? ` · 穿戴 ${st.eqCount}` : ''}</div>
+            </div>
+            <div class="mat-kpi">
+              <div class="mat-kpi-lbl">架上 / 行情均價</div>
+              <div class="mat-kpi-val">${st.mktAvg ? fmtNum(st.mktAvg) + ' 金' : '暫無報價'}</div>
+              <div class="mat-kpi-sub">${st.mktMax ? `${fmtNum(st.mktMin)} ~ ${fmtNum(st.mktMax)} 金` : '尚無掛單或成交'} · 稀缺指數 ${dynPriceMult.toFixed(2)}×</div>
+            </div>
+            <div class="mat-kpi">
+              <div class="mat-kpi-lbl">近 50 Tick 成交</div>
+              <div class="mat-kpi-val" style="color:var(--ok)">${fmtNum(st.tradeQty)} 個</div>
+              <div class="mat-kpi-sub">${fmtNum(st.tradeCount)} 筆 · ${fmtNum(st.tradeVolume)} 金</div>
+            </div>
+            <div class="mat-kpi">
+              <div class="mat-kpi-lbl">${refRec ? '提煉與背包規則' : '上架級距 / 屬性'}</div>
+              <div class="mat-kpi-val" style="font-size:0.92rem">${esc(ruleVal)}</div>
+              <div class="mat-kpi-sub">${esc(ruleSubParts.join(' · '))}</div>
+            </div>
+          </div>
+
+          ${rulesSectionHtml}
+
+          <div class="mat-sec">
+            <h3>📥 取得來源（配方 / 掉落怪物）</h3>
+            ${srcRecipesHtml || ''}
+            ${dropsHtml || (!srcRecipesHtml ? '<div style="font-size:0.83rem;color:var(--muted)">無一般怪物掉落資料（可能由活動、開箱或商店取得）</div>' : '')}
+          </div>
+
+          <div class="mat-sec">
+            <h3>📤 用途去向（可提煉 / 製作裝備 / 試煉 / 精通）</h3>
+            ${usesHtmlParts.join('') || '<div style="font-size:0.83rem;color:var(--muted)">此項目目前為終端道具或無下游製作配方</div>'}
+          </div>
+
+          <div class="mat-sec">
+            <h3><span>🎒 誰擁有多少（全服玩家背包與掛單明細）</span><span class="count-note" id="nMatHolders"></span></h3>
+            <div class="controls" style="margin-block-end:8px">
+              <input type="search" id="qMatHolders" value="${esc(MAT_UI.holderQuery)}" placeholder="搜尋玩家名稱、帳號或職業…" aria-label="搜尋持有玩家">
+              <select id="sMatHolders" aria-label="持有玩家排序">
+                <option value="total:desc"${MAT_UI.holderSort === 'total:desc' ? ' selected' : ''}>合計持有 多→少</option>
+                <option value="bag:desc"${MAT_UI.holderSort === 'bag:desc' ? ' selected' : ''}>背包數量 多→少</option>
+                <option value="shop:desc"${MAT_UI.holderSort === 'shop:desc' ? ' selected' : ''}>架上掛單 多→少</option>
+                <option value="lv:desc"${MAT_UI.holderSort === 'lv:desc' ? ' selected' : ''}>玩家等級 高→低</option>
+              </select>
+            </div>
+            <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-mat-holders" style="max-block-size:360px">
+              <table id="tblMatHolders" style="min-inline-size:520px;--label-1:'玩家';--label-2:'職業/等級';--label-3:'位置';--label-4:'背包';--label-5:'架上';--label-6:'合計';">
+                <caption id="cap-mat-holders" class="sr-only-caption">${esc(name)} 持有玩家清單</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">玩家（點開看詳情）</th>
+                    <th scope="col">職業 / 性格</th>
+                    <th scope="col">目前位置</th>
+                    <th scope="col" data-align="end">背包</th>
+                    <th scope="col" data-align="end">架上</th>
+                    <th scope="col" data-align="end">合計</th>
+                  </tr>
+                </thead>
+                <tbody id="tbMatHolders"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="mat-sec">
+            <h3>🏪 目前交易所架上掛單（${fmtNum(st.listingCount)} 筆）</h3>
+            <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-mat-shelf" style="max-block-size:240px">
+              <table style="min-inline-size:440px;--label-1:'賣家';--label-2:'數量';--label-3:'單價';--label-4:'總價';--label-5:'上架';">
+                <caption id="cap-mat-shelf" class="sr-only-caption">${esc(name)} 架上掛單</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">賣家</th>
+                    <th scope="col" data-align="end">數量</th>
+                    <th scope="col" data-align="end">單價</th>
+                    <th scope="col" data-align="end">總價</th>
+                    <th scope="col" data-align="end">Tick</th>
+                  </tr>
+                </thead>
+                <tbody>${listingsRowsHtml}</tbody>
+              </table>
+            </div>
+          </div>
+
+          <details class="mat-sec" style="padding-top:10px">
+            <summary style="cursor:pointer;font-weight:700;font-size:0.92rem">📜 近 50 Tick 成交紀錄（共 ${fmtNum(st.tradeCount)} 筆 / ${fmtNum(st.tradeQty)} 個）</summary>
+            <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cap-mat-trades" style="margin-top:8px;max-block-size:240px">
+              <table style="min-inline-size:460px;--label-1:'Tick';--label-2:'數量';--label-3:'單價';--label-4:'總額';--label-5:'買賣雙方';">
+                <caption id="cap-mat-trades" class="sr-only-caption">${esc(name)} 近期成交</caption>
+                <thead>
+                  <tr>
+                    <th scope="col" data-align="end">Tick</th>
+                    <th scope="col" data-align="end">數量</th>
+                    <th scope="col" data-align="end">單價</th>
+                    <th scope="col" data-align="end">總額</th>
+                    <th scope="col">賣家 → 買家</th>
+                  </tr>
+                </thead>
+                <tbody>${tradesRowsHtml}</tbody>
+              </table>
+            </div>
+          </details>
+        `;
+
+        renderMatHoldersBody();
+        document.getElementById('qMatHolders')?.addEventListener('input', (e) => {
+          MAT_UI.holderQuery = e.target.value;
+          renderMatHoldersBody();
+        });
+        document.getElementById('sMatHolders')?.addEventListener('change', (e) => {
+          MAT_UI.holderSort = e.target.value;
+          renderMatHoldersBody();
+        });
+      }
+
+      function selectMaterialAndOpen(name, syncTreeIntoView = false) {
+        if (!name) return;
+        const clean = cleanName(name);
+        MAT_UI.selected = clean;
+        const wrap = document.getElementById('matTreeWrap');
+        if (wrap) {
+          let matchedBtn = null;
+          for (const btn of wrap.querySelectorAll('.mat-node-btn[data-mat], .mat-chip[data-mat]')) {
+            const match = btn.dataset.mat === clean;
+            btn.setAttribute('aria-pressed', match ? 'true' : 'false');
+            if (match && !matchedBtn && btn.classList.contains('mat-node-btn')) matchedBtn = btn;
+          }
+          if (syncTreeIntoView) {
+            if (matchedBtn) {
+              let p = matchedBtn.parentElement;
+              while (p && p !== wrap) {
+                if (p.tagName === 'DETAILS') {
+                  p.open = true;
+                  if (p.dataset.tkey) MAT_UI.openKeys.add(p.dataset.tkey);
+                }
+                p = p.parentElement;
+              }
+              matchedBtn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            }
+          }
+        }
+        renderMaterialDetail();
+        if (!syncTreeIntoView && window.matchMedia('(max-width: 960px)').matches) {
+          document.getElementById('matDetailWrap')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        }
+      }
+
+      const matTreeWrapEl = document.getElementById('matTreeWrap');
+      if (matTreeWrapEl) {
+        matTreeWrapEl.addEventListener('toggle', (e) => {
+          const det = e.target;
+          if (det?.tagName !== 'DETAILS' || !det.dataset.tkey) return;
+          if (det.open) MAT_UI.openKeys.add(det.dataset.tkey);
+          else MAT_UI.openKeys.delete(det.dataset.tkey);
+          const tw = det.querySelector(':scope > summary .mat-twist');
+          if (tw) tw.textContent = det.open ? '▾' : '▸';
+        }, true);
+
+        matTreeWrapEl.addEventListener('click', (e) => {
+          const nodeBtn = e.target.closest('.mat-node-btn[data-mat]');
+          if (nodeBtn) {
+            e.preventDefault();
+            selectMaterialAndOpen(nodeBtn.dataset.mat, false);
+            return;
+          }
+          const chipBtn = e.target.closest('.mat-chip[data-mat]');
+          if (chipBtn) {
+            selectMaterialAndOpen(chipBtn.dataset.mat, true);
+          }
+        });
+      }
+
+      document.getElementById('matDetailWrap')?.addEventListener('click', (e) => {
+        const chipBtn = e.target.closest('.mat-chip[data-mat]');
+        if (chipBtn) selectMaterialAndOpen(chipBtn.dataset.mat, true);
+      });
+
+      document.getElementById('qMatTree')?.addEventListener('input', renderMaterialTree);
+      document.getElementById('fMatMode')?.addEventListener('change', renderMaterialTree);
+      document.getElementById('fMatGroup')?.addEventListener('change', renderMaterialTree);
+      document.getElementById('chkMatStockOnly')?.addEventListener('change', renderMaterialTree);
+
+      document.getElementById('btnMatExpandAll')?.addEventListener('click', () => {
+        const wrap = document.getElementById('matTreeWrap');
+        if (!wrap) return;
+        for (const det of wrap.querySelectorAll('details[data-tkey]')) {
+          det.open = true;
+          MAT_UI.openKeys.add(det.dataset.tkey);
+        }
+      });
+      document.getElementById('btnMatCollapseAll')?.addEventListener('click', () => {
+        const wrap = document.getElementById('matTreeWrap');
+        if (!wrap) return;
+        for (const det of wrap.querySelectorAll('details[data-tkey]')) {
+          det.open = false;
+          MAT_UI.openKeys.delete(det.dataset.tkey);
+        }
+      });
+
+      document.body.addEventListener('click', (e) => {
+        const matJumpBtn = e.target.closest('.js-open-mat');
+        if (matJumpBtn && matJumpBtn.dataset.mat) {
+          selectTab(document.getElementById('tab-mats'));
+          selectMaterialAndOpen(matJumpBtn.dataset.mat, true);
+        }
+      });
+
+      const EVENT_PAGES = [
+        { key: 'eco', label: '🌍 世界生態與王', tags: ['市場風向', '新血加入', '世界王討伐', '世界王逃脫'] },
+        { key: 'pledge', label: '🏰 血盟生態', tags: ['十大血盟', '血盟升級', '血盟光環'] },
+        { key: 'growth', label: '📈 成長與轉生', tags: ['升級', '試煉完成', '滿級轉生', '週期重生', '商人贊助', '萬能藥', '精通突破'] },
+        { key: 'enhance', label: '⚔️ 衝裝與洗字首', tags: ['強化成功', '祝武防強化', '古代臂甲強化', '衝裝爆裂', '祝武防洗字首', '飾品洗字首', '洗字首詛咒', '解除詛咒', '詛咒神裝保留', '詛咒爆裂', '養裝進階', '商賭衝裝', '賭徒備品三字首', '詛咒神裝誕生'] },
+        { key: 'craft', label: '🔨 製作與兌換', tags: ['製作裝備', '克里斯特兌換', '阿肥提煉', '寶石鑲嵌'] },
+        { key: 'gacha', label: '🎰 抽卡與寶箱', tags: ['潘朵拉十連', '海賊寶箱', '魔法娃娃', '娃娃合成'] }
+      ];
+      const EVENT_TAG_PAGE = new Map();
+      for (const pgDef of EVENT_PAGES) {
+        for (const tg of pgDef.tags) EVENT_TAG_PAGE.set(tg, pgDef.key);
+      }
+      function getEventPageKey(kind) {
+        return EVENT_TAG_PAGE.get(kind) || 'eco';
+      }
+      let ACTIVE_EVENT_PAGE = 'all';
+      let ACTIVE_TICKER_PAGE = 'all';
+      let ACTIVE_TICKER_NUM_PAGE = 1;
+      const TICKER_PAGE_SIZE = 10;
+
+      function parseEventRows() {
+        return (STATE.events || []).map(ev => {
+          const m = /^【(.+?)】/.exec(ev.text || '');
+          const kind = m ? m[1] : '世界';
+          return {
+            tick: ev.tick || 0,
+            kind,
+            page: getEventPageKey(kind),
+            text: ev.text || '',
+            search: (ev.text || '').toLowerCase()
+          };
+        });
+      }
+
+      function renderEventPageTabs(parsedRows) {
+        const counts = { all: parsedRows.length };
+        for (const pgDef of EVENT_PAGES) counts[pgDef.key] = 0;
+        for (const r of parsedRows) counts[r.page] = (counts[r.page] || 0) + 1;
+
+        const tabsEl = document.getElementById('eventSubTabs');
+        if (tabsEl) {
+          const btns = [
+            `<button type="button" role="tab" class="js-ev-page" data-epage="all" aria-selected="${ACTIVE_EVENT_PAGE === 'all'}">全部快報 (${counts.all})</button>`,
+            ...EVENT_PAGES.map(pgDef => `<button type="button" role="tab" class="js-ev-page" data-epage="${pgDef.key}" aria-selected="${ACTIVE_EVENT_PAGE === pgDef.key}">${pgDef.label} (${counts[pgDef.key] || 0})</button>`)
+          ];
+          tabsEl.innerHTML = btns.join('');
+          tabsEl.querySelectorAll('.js-ev-page').forEach(btn => {
+            btn.addEventListener('click', () => {
+              ACTIVE_EVENT_PAGE = btn.dataset.epage;
+              document.getElementById('fEventKind').value = 'all';
+              PAGE_STATE.events.page = 1;
+              renderEvents();
+            });
+          });
+        }
+
+        const kindSel = document.getElementById('fEventKind');
+        if (kindSel) {
+          const prevVal = kindSel.value;
+          const allowedTags = ACTIVE_EVENT_PAGE === 'all'
+            ? EVENT_PAGES.flatMap(p => p.tags)
+            : (EVENT_PAGES.find(p => p.key === ACTIVE_EVENT_PAGE)?.tags || []);
+          kindSel.innerHTML = `<option value="all">${ACTIVE_EVENT_PAGE === 'all' ? '全部細項標籤' : '本頁全部標籤'}</option>`
+            + allowedTags.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+          if (allowedTags.includes(prevVal)) kindSel.value = prevVal;
+          else kindSel.value = 'all';
+        }
+      }
+
+      function renderTickerWidget(parsedRows) {
+        const catsEl = document.getElementById('tickerCats');
+        if (catsEl) {
+          const pills = [
+            `<button type="button" class="btn js-tk-page${ACTIVE_TICKER_PAGE === 'all' ? ' btn-primary' : ''}" data-epage="all" style="min-block-size:26px;padding:2px 8px;font-size:0.78rem">全部</button>`,
+            ...EVENT_PAGES.map(pgDef => `<button type="button" class="btn js-tk-page${ACTIVE_TICKER_PAGE === pgDef.key ? ' btn-primary' : ''}" data-epage="${pgDef.key}" style="min-block-size:26px;padding:2px 8px;font-size:0.78rem">${pgDef.label}</button>`)
+          ];
+          catsEl.innerHTML = pills.join('');
+          catsEl.querySelectorAll('.js-tk-page').forEach(btn => {
+            btn.addEventListener('click', () => {
+              ACTIVE_TICKER_PAGE = btn.dataset.epage;
+              ACTIVE_TICKER_NUM_PAGE = 1;
+              renderTickerWidget(parseEventRows());
+            });
+          });
+        }
+        const filtered = ACTIVE_TICKER_PAGE === 'all'
+          ? parsedRows
+          : parsedRows.filter(r => r.page === ACTIVE_TICKER_PAGE);
+        const total = filtered.length;
+        const pages = Math.max(1, Math.ceil(total / TICKER_PAGE_SIZE));
+        if (ACTIVE_TICKER_NUM_PAGE > pages) ACTIVE_TICKER_NUM_PAGE = pages;
+        if (ACTIVE_TICKER_NUM_PAGE < 1) ACTIVE_TICKER_NUM_PAGE = 1;
+        const start = (ACTIVE_TICKER_NUM_PAGE - 1) * TICKER_PAGE_SIZE;
+        const slice = filtered.slice(start, start + TICKER_PAGE_SIZE);
+        const from = total ? (start + 1) : 0;
+        const to = start + slice.length;
+
+        const sumEl = document.getElementById('tickerSummary');
+        if (sumEl) {
+          sumEl.textContent = total
+            ? `世界近期快報（第 ${from}~${to} 則 · 共 ${fmtNum(total)} 則 / 每大類 100 則）`
+            : '世界近期快報（每大類 100 則 · 尚無快報）';
+        }
+        document.getElementById('tickerList').innerHTML = slice.map((ev, idx) =>
+          `<li><span class="dim" style="color:var(--muted);margin-right:4px">#${start + idx + 1}</span><strong>[T${ev.tick}]</strong> ${esc(ev.text)}</li>`
+        ).join('') || '<li style="color:var(--muted)">此分類尚無最新世界快報</li>';
+
+        const pgEl = document.getElementById('pgTicker');
+        if (pgEl) {
+          pgEl.innerHTML =
+            `<div class="pager-info">顯示第 <strong>${fmtNum(from)} ~ ${fmtNum(to)}</strong> 則（共 ${fmtNum(total)} 則 · 第 ${ACTIVE_TICKER_NUM_PAGE} / ${pages} 頁）</div>` +
+            `<div class="pager-btns">` +
+            `<button type="button" data-tkpg="1"${ACTIVE_TICKER_NUM_PAGE <= 1 ? ' disabled' : ''}>« 首頁</button>` +
+            `<button type="button" data-tkpg="${ACTIVE_TICKER_NUM_PAGE - 1}"${ACTIVE_TICKER_NUM_PAGE <= 1 ? ' disabled' : ''}>‹ 上10則</button>` +
+            `<button type="button" data-tkpg="${ACTIVE_TICKER_NUM_PAGE + 1}"${ACTIVE_TICKER_NUM_PAGE >= pages ? ' disabled' : ''}>下10則 ›</button>` +
+            `<button type="button" data-tkpg="${pages}"${ACTIVE_TICKER_NUM_PAGE >= pages ? ' disabled' : ''}>末頁 »</button>` +
+            `</div>`;
+          pgEl.querySelectorAll('button[data-tkpg]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              ACTIVE_TICKER_NUM_PAGE = Number(btn.dataset.tkpg);
+              renderTickerWidget(parseEventRows());
+            });
+          });
+        }
+      }
+
+      function renderEvents() {
+        const q = document.getElementById('qEvents').value.trim().toLowerCase();
+        const parsedAll = parseEventRows();
+        renderEventPageTabs(parsedAll);
+        const kind = document.getElementById('fEventKind').value;
+        let rows = parsedAll.filter(r => {
+          if (ACTIVE_EVENT_PAGE !== 'all' && r.page !== ACTIVE_EVENT_PAGE) return false;
+          if (kind !== 'all' && r.kind !== kind) return false;
+          if (q && !r.search.includes(q)) return false;
+          return true;
+        });
+        const st = SORT_STATE.tblEvents;
+        const keyFns = [r => r.tick, r => r.kind, r => r.text];
+        const types = ['number', 'text', 'text'];
+        rows = sortRowsData(rows, keyFns[st.idx] || keyFns[0], types[st.idx] || 'number', st.dir);
+        document.getElementById('nEvents').textContent = `顯示 ${fmtNum(rows.length)} 筆`;
+        const pg = paginateSlice(rows, 'events');
+        document.getElementById('tbEvents').innerHTML = pg.slice.map(r => {
+          const bCls = r.kind.includes('爆') ? 'fail' : r.kind.includes('成功') || r.kind.includes('娃娃') ? 'win' : '';
+          return `<tr>
+            <th data-align="end">T${r.tick}</th>
+            <td><span class="badge ${bCls}">${esc(r.kind)}</span></td>
+            <td>${esc(r.text)}</td>
+          </tr>`;
+        }).join('') || '<tr><td colspan="3" style="color:var(--muted);text-align:center">此分類尚無符合事件</td></tr>';
+        renderPager('pgEvents', 'events', pg, renderEvents);
+      }
+
+      function renderTrades() {
+        const q = document.getElementById('qTrades').value.trim().toLowerCase();
+        const cat = document.getElementById('fTradeCat').value;
+        let rows = STATE.trades.filter(r => {
+          if (cat !== 'all' && r.catKey !== cat) return false;
+          if (q && !r.search.includes(q)) return false;
+          return true;
+        });
+        const st = SORT_STATE.tblTrades;
+        const keyFns = [r => r.tick, r => r.buyer, r => r.seller, r => r.n, r => r.c, r => r.p, r => r.net];
+        const types = ['number', 'text', 'text', 'text', 'number', 'number', 'number'];
+        rows = sortRowsData(rows, keyFns[st.idx] || keyFns[0], types[st.idx] || 'number', st.dir);
+        document.getElementById('nTrades').textContent = `顯示 ${fmtNum(rows.length)} 筆`;
+        const pg = paginateSlice(rows, 'trades');
+        document.getElementById('tbTrades').innerHTML = pg.slice.map(r => `<tr>
+          <th data-align="end">T${r.tick}</th>
+          <td><button type="button" class="link-btn js-open-player" data-name="${esc(r.buyer)}">${esc(r.buyer)}</button></td>
+          <td><button type="button" class="link-btn js-open-player" data-name="${esc(r.seller)}">${esc(r.seller)}</button></td>
+          <td><span class="item-cell">${iconImg(r.n)}<span>${esc(r.disp)}</span></span></td>
+          <td data-align="end">×${fmtNum(r.c)}</td>
+          <td data-align="end"><strong>${fmtNum(r.p)}</strong></td>
+          <td data-align="end">${fmtNum(r.net)}</td>
+        </tr>`).join('') || '<tr><td colspan="7" style="color:var(--muted);text-align:center">尚無符合交易紀錄</td></tr>';
+        renderPager('pgTrades', 'trades', pg, renderTrades);
+      }
+
+      function renderLevels() {
+        const q = document.getElementById('qLevels').value.trim().toLowerCase();
+        const cls = document.getElementById('fLevelCls').value;
+        let rows = STATE.levelLogs.filter(r => {
+          if (cls !== 'all' && r.cls !== cls) return false;
+          if (q && !r.search.includes(q)) return false;
+          return true;
+        });
+        const st = SORT_STATE.tblLevels;
+        const keyFns = [r => r.t, r => r.name, r => r.clsName, r => r.to, r => r.zn, r => r.m];
+        const types = ['number', 'text', 'text', 'number', 'text', 'text'];
+        rows = sortRowsData(rows, keyFns[st.idx] || keyFns[0], types[st.idx] || 'number', st.dir);
+        document.getElementById('nLevels').textContent = `顯示 ${fmtNum(rows.length)} 筆`;
+        const pg = paginateSlice(rows, 'levels');
+        document.getElementById('tbLevels').innerHTML = pg.slice.map(r => `<tr>
+          <th data-align="end">T${r.t}</th>
+          <td><button type="button" class="link-btn js-open-player" data-name="${esc(r.name)}">${esc(r.name)}</button></td>
+          <td>${esc(r.clsName)}</td>
+          <td data-align="end">Lv.${r.from} → <strong>Lv.${r.to}</strong></td>
+          <td>⚔️ ${esc(r.zn)}</td>
+          <td>${esc(r.m)}${r.mlv ? ` <span class="badge">Lv.${r.mlv}</span>` : ''}</td>
+        </tr>`).join('') || '<tr><td colspan="6" style="color:var(--muted);text-align:center">尚無升級打怪紀錄</td></tr>';
+        renderPager('pgLevels', 'levels', pg, renderLevels);
+      }
+
+      function renderTickLogs() {
+        const q = document.getElementById('qTickLogs').value.trim().toLowerCase();
+        const fTickRaw = document.getElementById('fTickNum').value.trim();
+        const fTick = fTickRaw ? Number(fTickRaw) : null;
+        const act = document.getElementById('fTickAct').value;
+        let rows = STATE.tickLogs.filter(r => {
+          if (fTick != null && !Number.isNaN(fTick) && r.t !== fTick) return false;
+          if (act !== 'all' && r.act !== act) return false;
+          if (q && !r.search.includes(q)) return false;
+          return true;
+        });
+        const st = SORT_STATE.tblTickLogs;
+        const keyFns = [r => r.t, r => r.name, r => r.zn, r => r.actLabel, r => r.lv, r => r.summary];
+        const types = ['number', 'text', 'text', 'text', 'number', 'text'];
+        rows = sortRowsData(rows, keyFns[st.idx] || keyFns[0], types[st.idx] || 'number', st.dir);
+        document.getElementById('nTickLogs').textContent = rows.length
+          ? `顯示 ${fmtNum(rows.length)} 筆（目前區間 T${Math.max(1, STATE.tick - 99)} ~ T${STATE.tick}）`
+          : '顯示 0 筆';
+        const pg = paginateSlice(rows, 'ticklogs');
+        document.getElementById('tbTickLogs').innerHTML = pg.slice.map(r => `<tr>
+          <th data-align="end">T${r.t}</th>
+          <td><button type="button" class="link-btn js-open-player" data-name="${esc(r.name)}">${esc(r.name)}</button></td>
+          <td>${r.act === 'town' ? '🏘️ ' : '⚔️ '}${esc(r.zn)}</td>
+          <td><span class="badge ${r.act === 'material' ? 'collector' : r.act === 'scroll' ? 'gambler' : r.act === 'town' ? 'balanced' : ''}">${esc(r.actLabel)}</span></td>
+          <td data-align="end">Lv.${r.lv}</td>
+          <td>${esc(r.summary)}</td>
+        </tr>`).join('') || '<tr><td colspan="6" style="color:var(--muted);text-align:center">尚無近 100 Tick 行動紀錄（從 Tick 1 開始紀錄）</td></tr>';
+        renderPager('pgTickLogs', 'ticklogs', pg, renderTickLogs);
+      }
+
+      TABLE_RERENDER.tblShops = renderShops;
+      TABLE_RERENDER.tblNpcs = renderNpcs;
+      TABLE_RERENDER.tblMarket = renderMarket;
+      TABLE_RERENDER.tblEvents = renderEvents;
+      TABLE_RERENDER.tblTrades = renderTrades;
+      TABLE_RERENDER.tblLevels = renderLevels;
+      TABLE_RERENDER.tblTickLogs = renderTickLogs;
+
+      // Filter listeners
+      for (const [id, key, fn] of [
+        ['qShop', 'shops', renderShops], ['fShopCat', 'shops', renderShops],
+        ['qNpc', 'npcs', renderNpcs], ['fNpcCls', 'npcs', renderNpcs], ['fNpcPers', 'npcs', renderNpcs], ['fNpcHome', 'npcs', renderNpcs], ['fNpcZone', 'npcs', renderNpcs],
+        ['qMarket', 'market', renderMarket], ['fMktCat', 'market', renderMarket], ['chkMktStock', 'market', renderMarket],
+        ['qEvents', 'events', renderEvents], ['fEventKind', 'events', renderEvents],
+        ['qTrades', 'trades', renderTrades], ['fTradeCat', 'trades', renderTrades],
+        ['qLevels', 'levels', renderLevels], ['fLevelCls', 'levels', renderLevels],
+        ['qTickLogs', 'ticklogs', renderTickLogs], ['fTickNum', 'ticklogs', renderTickLogs], ['fTickAct', 'ticklogs', renderTickLogs]
+      ]) {
+        const el = document.getElementById(id);
+        const evName = el.tagName === 'INPUT' && (el.type === 'search' || el.type === 'number') ? 'input' : 'change';
+        el.addEventListener(evName, () => { PAGE_STATE[key].page = 1; fn(); });
+      }
+
+      async function fetchJson(url) {
+        const res = await fetch(url, { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      }
+
+      function buildMaterialMetadataIndex() {
+        REFINE_BY_OUT = new Map();
+        REFINES_BY_MAT = new Map();
+        PRIMARY_REFINES_BY_MAT = new Map();
+        CRAFTS_BY_OUT = new Map();
+        CRAFTS_BY_MAT = new Map();
+        KRISTA_BY_OUT = new Map();
+        KRISTA_BY_MAT = new Map();
+        TRIALS_BY_MAT = new Map();
+        MASTERIES_BY_MAT = new Map();
+        DROP_BY_ITEM = new Map();
+
+        const pushMap = (map, key, val) => {
+          if (!map.has(key)) map.set(key, []);
+          map.get(key).push(val);
+        };
+
+        for (const r of REFINE_RECIPES_DATA) {
+          REFINE_BY_OUT.set(r.out, r);
+          const keys = Object.keys(r.mats || {});
+          if (keys.length) pushMap(PRIMARY_REFINES_BY_MAT, keys[0], r);
+          for (const m of keys) pushMap(REFINES_BY_MAT, m, r);
+        }
+        for (const r of CRAFT_RECIPES_DATA) {
+          pushMap(CRAFTS_BY_OUT, r.out, r);
+          for (const m of Object.keys(r.mats || {})) pushMap(CRAFTS_BY_MAT, m, r);
+        }
+        for (const r of KRISTA_RECIPES_DATA) {
+          pushMap(KRISTA_BY_OUT, r.out, r);
+          for (const m of Object.keys(r.mats || {})) pushMap(KRISTA_BY_MAT, m, r);
+        }
+        for (const t of TRIAL_QUESTS_DATA) {
+          for (const [m, q] of Object.entries(t.req || {})) {
+            pushMap(TRIALS_BY_MAT, m, { id: t.id, cls: t.cls, lv: t.lv, qty: q, rw: t.rw || [] });
+          }
+        }
+        for (const m of MASTERY_DEFS_DATA) {
+          (m.acc || []).forEach((reqs, idx) => {
+            for (const [matName, q] of (reqs || [])) {
+              pushMap(MASTERIES_BY_MAT, matName, { key: m.key, n: m.n, cls: m.cls, step: idx + 1, qty: q });
+            }
+          });
+        }
+
+        const monZonesMap = new Map();
+        for (const z of (GD?.zones || [])) {
+          if (z.safe) continue;
+          for (const mon of (z.mobs || [])) {
+            pushMap(monZonesMap, mon, { id: z.id, name: z.name || z.id, recLv: z.recLv || 1 });
+          }
+        }
+        for (const [monName, dt] of Object.entries(GD?.dropTable || {})) {
+          const monLv = GD?.mons?.[monName]?.lv || 1;
+          const zones = monZonesMap.get(monName) || [];
+          for (const [dropName, rate] of (dt?.explicit || [])) {
+            const clean = cleanName(dropName);
+            pushMap(DROP_BY_ITEM, clean, { monName, monLv, rate: Number(rate || 0), zones, isBreathe: false });
+          }
+        }
+        for (const [monName, breathName] of Object.entries(GD?.breatheDrops || {})) {
+          const monLv = GD?.mons?.[monName]?.lv || 1;
+          const zones = monZonesMap.get(monName) || [];
+          pushMap(DROP_BY_ITEM, cleanName(breathName), { monName, monLv, rate: 0, zones, isBreathe: true });
+        }
+        for (const arr of DROP_BY_ITEM.values()) {
+          arr.sort((a, b) => (b.rate - a.rate) || (a.monLv - b.monLv));
+        }
+
+        const allMats = new Set(CRAFT_ITEMS_SET);
+        for (const r of REFINE_RECIPES_DATA) {
+          allMats.add(r.out);
+          for (const m of Object.keys(r.mats || {})) {
+            const def = itemDef(m);
+            if (!def || !['武器', '防具', '飾品', '技能書'].includes(def.type)) allMats.add(m);
+          }
+        }
+        for (const r of CRAFT_RECIPES_DATA) {
+          for (const m of Object.keys(r.mats || {})) {
+            const def = itemDef(m);
+            if (!def || !['武器', '防具', '飾品', '技能書'].includes(def.type)) {
+              if (!/卷軸$/.test(m)) allMats.add(m);
+            }
+          }
+        }
+        MAT_ALL_LIST = Array.from(allMats);
+      }
+
+      async function ensureStaticMeta() {
+        if (!GD) {
+          const modBust = '?v=' + Date.now();
+          const [gd, cfg, assetsArr, engineMod, rulesMod] = await Promise.all([
+            fetchJson('./sim/gamedata.json'),
+            fetchJson('./sim/config.json').catch(() => null),
+            fetchJson('./assets-index.json').catch(() => []),
+            import('./sim/engine.mjs' + modBust).catch(() => ({})),
+            import('./sim/core-rules.mjs' + modBust).catch(() => ({}))
+          ]);
+          GD = gd;
+          STATIC_CFG = cfg;
+          ZONE_NAMES = {};
+          for (const z of (gd.zones || [])) ZONE_NAMES[z.id] = z.name;
+          if (Array.isArray(assetsArr)) ASSETS_MAP = new Map(assetsArr);
+          REFINE_RECIPES_DATA = Array.isArray(engineMod?.REFINE_RECIPES) ? engineMod.REFINE_RECIPES : [];
+          CRAFT_RECIPES_DATA = Array.isArray(engineMod?.CRAFT_RECIPES) ? engineMod.CRAFT_RECIPES : [];
+          KRISTA_RECIPES_DATA = Array.isArray(engineMod?.KRISTA_EXCHANGE_RECIPES) ? engineMod.KRISTA_EXCHANGE_RECIPES : [];
+          CRAFT_ITEMS_SET = engineMod?.CRAFT_OR_TRIAL_ITEMS instanceof Set ? engineMod.CRAFT_OR_TRIAL_ITEMS : new Set();
+          GET_MAT_RULE_FN = typeof engineMod?.getMaterialRuleInfo === 'function' ? engineMod.getMaterialRuleInfo : null;
+          TRIAL_QUESTS_DATA = Array.isArray(rulesMod?.TRIAL_QUESTS) ? rulesMod.TRIAL_QUESTS : [];
+          MASTERY_DEFS_DATA = Array.isArray(rulesMod?.MASTERY_DEFS) ? rulesMod.MASTERY_DEFS : [];
+          buildMaterialMetadataIndex();
+        } else {
+          STATIC_CFG = await fetchJson('./sim/config.json').catch(() => STATIC_CFG);
+        }
+      }
+
+      function calcBotPower(ch) {
+        let p = 11 + (ch.level || 1) * 20;
+        for (const eq of Object.values(ch.eq || {})) {
+          if (!eq) continue;
+          const en = eq.en || 0;
+          p += 10 + en * en * 10;
+          if (eq.bl === '祝福的') p += 30;
+          if (eq.an) p += 50;
+          if (eq.at && GD?.equipMods?.at?.[eq.at]) p += GD.equipMods.at[eq.at][1] * 20;
+          if (Array.isArray(eq.dia)) p += eq.dia.length * 15;
+        }
+        return p;
+      }
+
+      function computeAggregates(statusData, botsData) {
+        const bots = botsData.bots || [];
+        STATE.bots = bots;
+        STATE.botsByName = new Map(bots.map(b => [b.char.name, b]));
+        STATE.briefMap = new Map((statusData.botsBrief || []).map(b => [b.name, b]));
+        for (const b of bots) {
+          const nm = b.char?.name;
+          if (!nm) continue;
+          const prev = STATE.briefMap.get(nm);
+          if (!prev) {
+            STATE.briefMap.set(nm, { name: nm, power: calcBotPower(b.char) });
+          } else if (prev.power == null) {
+            prev.power = calcBotPower(b.char);
+          }
+        }
+        STATE.market = statusData.market || { list: [], log: [], totalTrades: 0, totalVolume: 0 };
+        STATE.events = (statusData.summary && statusData.summary.recentEvents) || statusData.events || [];
+        let rawLevels = statusData.levelLogs;
+        if (!Array.isArray(rawLevels) || !rawLevels.length) {
+          rawLevels = [];
+          for (const b of bots) {
+            for (const lu of (b.char.levelLogs || [])) {
+              rawLevels.push(Object.assign({ name: b.char.name, cls: b.char.cls }, lu));
+            }
+          }
+          rawLevels.sort((a, b) => (b.t - a.t) || (b.to - a.to));
+        }
+        STATE.levelLogs = rawLevels.map(lu => {
+          const clsName = CLS_ZH[lu.cls] || lu.cls || '';
+          const zn = lu.zn || ZONE_NAMES[lu.z] || lu.z || '';
+          return {
+            t: lu.t || 0,
+            name: lu.name || '',
+            cls: lu.cls || '',
+            clsName,
+            from: lu.from || 1,
+            to: lu.to || 1,
+            z: lu.z || '',
+            zn,
+            m: lu.m || '',
+            mlv: lu.mlv || 0,
+            search: `${lu.name || ''} ${clsName} ${zn} ${lu.m || ''} lv${lu.to || ''}`.toLowerCase()
+          };
+        });
+
+        // First 100 ticks per-bot activity logs
+        const actLabelMap = { level: '⚔️ 練功衝等', material: '⛏️ 打材料做裝', scroll: '📜 刷卷軸賺錢', panacea: '🧪 農萬能藥', town: '🏘️ 村莊休整' };
+        const flatTicks = [];
+        for (const b of bots) {
+          const nm = b.char.name || '';
+          for (const tl of (b.char.tickLogs || [])) {
+            const zn = tl.zn || ZONE_NAMES[tl.z] || tl.z || '';
+            const act = tl.act || 'level';
+            const actLabel = actLabelMap[act] || act;
+            const dropPart = tl.drops ? ` · ${tl.drops}掉寶${tl.dr ? `（${tl.dr}）` : ''}` : '';
+            const summary = act === 'town'
+              ? (tl.d || '在村莊休整 / 整理道具 / 上架交易')
+              : `殺 ${fmtNum(tl.k)} 隻 · +${fmtNum(tl.exp)} Exp · +${fmtNum(tl.g)} 金幣${dropPart}${tl.d ? ` · ${tl.d}` : ''}`;
+            flatTicks.push({
+              t: tl.t || 0,
+              name: nm,
+              zn,
+              act,
+              actLabel,
+              lv: tl.lv || 1,
+              summary,
+              search: `t${tl.t} ${nm} ${zn} ${actLabel} ${summary}`.toLowerCase()
+            });
+          }
+        }
+        flatTicks.sort((a, b) => (a.t - b.t) || collator.compare(a.name, b.name));
+        STATE.tickLogs = flatTicks;
+
+        // Bag inventory totals across all bots
+        const bagTotals = new Map();
+        for (const b of bots) {
+          for (const it of (b.char.inv || [])) {
+            const c = cleanName(it.n);
+            bagTotals.set(c, (bagTotals.get(c) || 0) + (it.cnt || 1));
+          }
+        }
+        STATE.bagTotals = bagTotals;
+
+        // Shops list
+        STATE.shops = (STATE.market.list || []).filter(l => l.status === 'open').map(l => {
+          const n = l.item?.n || '';
+          const en = l.item?.en || 0;
+          const cnt = l.item?.cnt || 1;
+          const cat = itemCat(n);
+          const disp = (en > 0 ? '+' + en + ' ' : '') + n;
+          return {
+            id: l.id,
+            n,
+            en,
+            cnt,
+            disp,
+            catKey: cat.key,
+            catLabel: cat.label,
+            price: +l.price || 0,
+            buyout: +l.buyout || 0,
+            bid: +l.bid || 0,
+            auc: !!l.auc,
+            listedTick: l.listedTick ?? STATE.tick,
+            sellerName: l.sellerName || '',
+            search: `${disp} ${l.sellerName || ''} ${cat.label}`.toLowerCase()
+          };
+        });
+
+        // Trades log
+        STATE.trades = (STATE.market.log || []).map(t => {
+          const cat = itemCat(t.n);
+          const disp = (t.en > 0 ? '+' + t.en + ' ' : '') + t.n;
+          return {
+            tick: t.tick || 0,
+            seller: t.seller || '',
+            buyer: t.buyer || '',
+            n: t.n || '',
+            en: t.en || 0,
+            c: t.c || 1,
+            p: +t.p || 0,
+            net: +t.net || 0,
+            disp,
+            catKey: cat.key,
+            search: `${t.seller || ''} ${t.buyer || ''} ${disp} ${cat.label}`.toLowerCase()
+          };
+        });
+
+        // Market reference table
+        const agg = new Map();
+        const touch = (name) => {
+          const clean = cleanName(name);
+          if (!agg.has(clean)) {
+            const cat = itemCat(clean);
+            agg.set(clean, {
+              n: clean, catKey: cat.key, catLabel: cat.label,
+              sum: 0, cntWeight: 0, min: Infinity, max: 0, supply: 0, tradeCount: 0,
+              bagTotal: bagTotals.get(clean) || 0,
+              search: `${clean} ${cat.label}`.toLowerCase()
+            });
+          }
+          return agg.get(clean);
+        };
+        for (const s of STATE.shops) {
+          const unitP = Math.round(s.price / Math.max(1, s.cnt));
+          const a = touch(s.n);
+          a.sum += unitP;
+          a.cntWeight += 1;
+          if (unitP < a.min) a.min = unitP;
+          if (unitP > a.max) a.max = unitP;
+          a.supply += s.cnt;
+        }
+        for (const t of STATE.trades) {
+          const unitP = Math.round(t.p / Math.max(1, t.c));
+          const a = touch(t.n);
+          a.sum += unitP;
+          a.cntWeight += 1;
+          if (unitP < a.min) a.min = unitP;
+          if (unitP > a.max) a.max = unitP;
+          a.tradeCount += 1;
+        }
+        STATE.mktRef = Array.from(agg.values()).map(a => ({
+          n: a.n,
+          catKey: a.catKey,
+          catLabel: a.catLabel,
+          avg: a.cntWeight ? Math.round(a.sum / a.cntWeight) : 0,
+          min: a.min === Infinity ? 0 : a.min,
+          max: a.max,
+          supply: a.supply,
+          bagTotal: a.bagTotal,
+          tradeCount: a.tradeCount,
+          search: a.search
+        }));
+
+        // Detailed material & crafting item statistics (bag + shelf + holders + trades)
+        const matStats = new Map();
+        const touchMat = (rawName) => {
+          const clean = cleanName(rawName);
+          if (!clean) return null;
+          if (!matStats.has(clean)) {
+            matStats.set(clean, {
+              n: clean,
+              cat: itemCat(clean),
+              bagTotal: 0,
+              supply: 0,
+              eqCount: 0,
+              listingCount: 0,
+              listings: [],
+              holdersMap: new Map(),
+              shelfSum: 0,
+              shelfMin: Infinity,
+              shelfMax: 0,
+              tradeCount: 0,
+              tradeQty: 0,
+              tradeVolume: 0,
+              tradeSumUnit: 0,
+              tradeMin: Infinity,
+              tradeMax: 0,
+              recentTrades: []
+            });
+          }
+          return matStats.get(clean);
+        };
+        const touchHolder = (st, bot) => {
+          const ch = bot.char;
+          if (!st.holdersMap.has(ch.name)) {
+            const homeId = ch.home || getVillageForZone(ch.huntZone || ch.zone);
+            const zoneId = ch.zone || homeId;
+            st.holdersMap.set(ch.name, {
+              name: ch.name,
+              account: bot.account || '',
+              cls: ch.cls,
+              clsZh: CLS_ZH[ch.cls] || ch.cls,
+              pers: ch.personality || 'balanced',
+              persZh: PERS_ZH[ch.personality] || '穩健型',
+              lv: ch.level || 1,
+              place: ZONE_NAMES[zoneId] || zoneId || '-',
+              bagQty: 0,
+              shopQty: 0,
+              eqQty: 0,
+              totalQty: 0
+            });
+          }
+          return st.holdersMap.get(ch.name);
+        };
+
+        for (const mName of MAT_ALL_LIST) touchMat(mName);
+        for (const r of REFINE_RECIPES_DATA) {
+          touchMat(r.out);
+          for (const k of Object.keys(r.mats || {})) touchMat(k);
+        }
+        for (const r of CRAFT_RECIPES_DATA) {
+          touchMat(r.out);
+          for (const k of Object.keys(r.mats || {})) touchMat(k);
+        }
+        for (const r of KRISTA_RECIPES_DATA) {
+          touchMat(r.out);
+          for (const k of Object.keys(r.mats || {})) touchMat(k);
+        }
+
+        for (const bot of bots) {
+          const ch = bot.char;
+          for (const it of (ch.inv || [])) {
+            const st = touchMat(it.n);
+            if (!st) continue;
+            const q = Number(it.cnt || 1);
+            st.bagTotal += q;
+            const h = touchHolder(st, bot);
+            h.bagQty += q;
+            h.totalQty += q;
+          }
+          for (const eq of Object.values(ch.eq || {})) {
+            if (!eq || !eq.n) continue;
+            const c = cleanName(eq.n);
+            if (!matStats.has(c)) continue;
+            const st = matStats.get(c);
+            st.eqCount += 1;
+            const h = touchHolder(st, bot);
+            h.eqQty += 1;
+          }
+        }
+
+        for (const s of STATE.shops) {
+          const st = touchMat(s.n);
+          if (!st) continue;
+          const cnt = Math.max(1, s.cnt || 1);
+          const unitP = Math.round((s.price || 0) / cnt);
+          st.supply += cnt;
+          st.listingCount += 1;
+          st.shelfSum += unitP;
+          if (unitP < st.shelfMin) st.shelfMin = unitP;
+          if (unitP > st.shelfMax) st.shelfMax = unitP;
+          st.listings.push(Object.assign({ unitPrice: unitP }, s));
+          const bot = STATE.botsByName.get(s.sellerName);
+          if (bot) {
+            const h = touchHolder(st, bot);
+            h.shopQty += cnt;
+            h.totalQty += cnt;
+          }
+        }
+
+        for (const t of STATE.trades) {
+          const st = touchMat(t.n);
+          if (!st) continue;
+          const qty = Math.max(1, t.c || 1);
+          const unitP = Math.round((t.p || 0) / qty);
+          st.tradeCount += 1;
+          st.tradeQty += qty;
+          st.tradeVolume += (t.p || 0);
+          st.tradeSumUnit += unitP;
+          if (unitP < st.tradeMin) st.tradeMin = unitP;
+          if (unitP > st.tradeMax) st.tradeMax = unitP;
+          st.recentTrades.push(Object.assign({ unitPrice: unitP }, t));
+        }
+
+        for (const st of matStats.values()) {
+          st.listings.sort((a, b) => (a.unitPrice - b.unitPrice) || (b.listedTick - a.listedTick));
+          st.recentTrades.sort((a, b) => (b.tick - a.tick));
+          st.holders = Array.from(st.holdersMap.values()).filter(h => h.bagQty > 0 || h.shopQty > 0 || h.eqQty > 0);
+          st.holderCount = st.holders.filter(h => h.bagQty > 0 || h.shopQty > 0).length;
+          st.shelfAvg = st.listingCount ? Math.round(st.shelfSum / st.listingCount) : 0;
+          st.tradeAvg = st.tradeCount ? Math.round(st.tradeSumUnit / st.tradeCount) : 0;
+          const totalUnitsW = st.listingCount + st.tradeCount;
+          st.mktAvg = totalUnitsW ? Math.round((st.shelfSum + st.tradeSumUnit) / totalUnitsW) : 0;
+          const rawMin = Math.min(st.shelfMin, st.tradeMin);
+          st.mktMin = rawMin === Infinity ? 0 : rawMin;
+          st.mktMax = Math.max(st.shelfMax, st.tradeMax);
+          st.circulating = st.bagTotal + st.supply;
+        }
+        STATE.matStats = matStats;
+      }
+
+      function renderMultipliers(rawMuls) {
+        const m = Object.assign({
+          exp_mul: 1,
+          gold_mul: 1,
+          drop_mul: 1,
+          wb_drop_mul: 1,
+          equip_drop_mul: 1,
+          scroll_drop_mul: 1,
+          enhance_mul: 1,
+          catchup_exp_mul: 1,
+          pet_exp_mul: 1,
+          rare_rate_pct: 0.01,
+          market_tax: 0.1,
+          scroll_item_muls: {}
+        }, rawMuls || {});
+
+        const expMul = Number(m.exp_mul ?? 1);
+        const goldMul = Number(m.gold_mul ?? 1);
+        const dropMul = Number(m.drop_mul ?? 1);
+        const wbMul = Number(m.wb_drop_mul ?? 1);
+        const eqMul = Number(m.equip_drop_mul ?? 1);
+        const scrMul = Number(m.scroll_drop_mul ?? 1);
+        const enhMul = Number(m.enhance_mul ?? 1);
+        const catchupMul = Number(m.catchup_exp_mul ?? 1);
+        const petMul = Number(m.pet_exp_mul ?? 1);
+        const rarePct = Number(m.rare_rate_pct ?? 0.01);
+        const taxRate = Number(m.market_tax ?? 0.1);
+
+        const eqEff = Number((dropMul * eqMul).toFixed(4));
+        const scrEff = Number((dropMul * scrMul).toFixed(4));
+
+        const itemEntries = Object.entries(
+          (m.scroll_item_muls && typeof m.scroll_item_muls === 'object') ? m.scroll_item_muls : {}
+        ).filter(([, v]) => Number.isFinite(Number(v)) && Number(v) !== 1);
+
+        const topParts = [`經驗 ${expMul}x`, `金幣 ${goldMul}x`, `掉寶 ${dropMul}x`, `世界王 ${wbMul}x`, `裝備 ${eqEff}x`, `卷軸 ${scrEff}x`];
+        if (enhMul !== 1) topParts.push(`衝裝 ${enhMul}x`);
+        if (itemEntries.length) topParts.push(`指定卷軸 ${itemEntries.length}項`);
+        document.getElementById('mMul').textContent = topParts.join(' · ');
+
+        const tickSpeed = Math.max(1, Number(STATE.ticksPerHour || STATIC_CFG?.ticks_per_hour || 1));
+        document.getElementById('mSpeed').textContent = `${tickSpeed} T/小時${tickSpeed > 1 ? ` (${tickSpeed}x)` : ''}`;
+
+        const cards = [
+          { name: 'Tick 速度', key: 'ticks_per_hour', val: `${tickSpeed} T/小時`, sub: tickSpeed > 1 ? `每小時推 ${tickSpeed} 遊戲小時 (${tickSpeed}x)` : '1 小時 = 1 遊戲小時 (1x)' },
+          { name: '整體經驗', key: 'exp_mul', val: `${expMul}x`, sub: '所有打怪／世界王經驗' },
+          { name: '整體金幣', key: 'gold_mul', val: `${goldMul}x`, sub: '所有打怪／世界王金幣' },
+          { name: '整體掉寶', key: 'drop_mul', val: `${dropMul}x`, sub: '一般怪物全部掉落基準' },
+          { name: '世界王掉寶', key: 'wb_drop_mul', val: `${wbMul}x`, sub: 'Mid／High 世界王掉落' },
+          { name: '裝備掉寶加成', key: 'equip_drop_mul', val: `${eqMul}x`, sub: `總等效 ${dropMul} × ${eqMul} = ${eqEff}x` },
+          { name: '卷軸掉寶加成', key: 'scroll_drop_mul', val: `${scrMul}x`, sub: `總等效 ${dropMul} × ${scrMul} = ${scrEff}x` },
+          { name: '衝裝成功率', key: 'enhance_mul', val: `${enhMul}x`, sub: '強化成功機率乘數' },
+          { name: '追趕經驗', key: 'catchup_exp_mul', val: `${catchupMul}x`, sub: '低於平均等級追趕加成' },
+          { name: '寵物經驗', key: 'pet_exp_mul', val: `${petMul}x`, sub: '寵物經驗值獲取倍率' },
+          { name: '★ 稀有掉落率', key: 'rare_rate_pct', val: `${rarePct}%`, sub: 'extra 池 ★ 道具基礎機率' },
+          { name: '交易所稅率', key: 'market_tax', val: `${Number((taxRate * 100).toFixed(2))}%`, sub: `設定值 ${taxRate}` }
+        ];
+
+        document.getElementById('mulGrid').innerHTML = cards.map(c => `
+          <div class="mul-item">
+            <div class="mul-item-hdr">
+              <span class="mul-item-name">${esc(c.name)}</span>
+              <span class="mul-item-val">${esc(c.val)}</span>
+            </div>
+            <div class="mul-item-sub"><code>${esc(c.key)}</code> · ${esc(c.sub)}</div>
+          </div>
+        `).join('');
+
+        const scrollRow = document.getElementById('mulScrollRow');
+        if (itemEntries.length) {
+          scrollRow.innerHTML = `<strong style="color:var(--muted)">個別卷軸倍率 (<code>scroll_item_muls</code>)：</strong>` +
+            itemEntries.map(([name, val]) => {
+              const eff = Number((scrEff * Number(val)).toFixed(4));
+              return `<span class="mul-scroll-tag"><strong>${esc(name)}</strong>：${Number(val)}x（總 ${eff}x）</span>`;
+            }).join('');
+        } else {
+          scrollRow.innerHTML = `<strong style="color:var(--muted)">個別卷軸倍率 (<code>scroll_item_muls</code>)：</strong><span style="color:var(--muted)">無指定（全部依一般卷軸 ${scrEff}x）</span>`;
+        }
+
+        const canonicalObj = {
+          exp_mul: expMul,
+          gold_mul: goldMul,
+          drop_mul: dropMul,
+          wb_drop_mul: wbMul,
+          equip_drop_mul: eqMul,
+          scroll_drop_mul: scrMul,
+          enhance_mul: enhMul,
+          catchup_exp_mul: catchupMul,
+          pet_exp_mul: petMul,
+          rare_rate_pct: rarePct,
+          market_tax: taxRate,
+          scroll_item_muls: Object.fromEntries(itemEntries.map(([k, v]) => [k, Number(v)]))
+        };
+        document.getElementById('mulCopyCode').textContent = JSON.stringify(canonicalObj);
+      }
+
+      function renderDailyEvent(ev) {
+        const box = document.getElementById('dailyEventBox');
+        if (!box) return;
+        if (!ev || !ev.title) {
+          box.hidden = true;
+          return;
+        }
+        box.hidden = false;
+        const CAT_ZH = {
+          wpn: '武器', arm: '防具', acc: '飾品', gem: '寶石',
+          scroll: '卷軸', book: '技能書', material: '材料', potion: '藥水/雜項'
+        };
+        const dayNum = Math.floor((ev.startTick ?? 0) / 24) + 1;
+        document.getElementById('evTitle').textContent = `📊 第 ${dayNum} 日市場風向：${ev.title}`;
+        const taxText = ev.taxRate != null ? `交易稅 ${Math.round(ev.taxRate * 100)}%` : '交易稅依世界設定';
+        const sTick = ev.startTick ?? 0;
+        const uTick = ev.untilTick ?? (sTick + 23);
+        document.getElementById('evMeta').textContent = `T${sTick} ~ T${uTick} 生效 · ${taxText} · 浮動區間 0.90~1.10×`;
+        document.getElementById('evDesc').textContent = ev.desc || '';
+
+        const srcParts = [];
+        if (ev.source) {
+          srcParts.push(`📈 ${ev.source}`);
+        } else if (ev.twLabel || ev.usLabel || ev.weatherLabel) {
+          const stkPct = ev.stockMult != null ? `大盤輔 ${ev.stockMult >= 1 ? '+' : ''}${((ev.stockMult - 1) * 100).toFixed(1)}%` : '';
+          srcParts.push(`📈 台股 ${ev.twLabel || '--'} · 美股 ${ev.usLabel || '--'}${stkPct ? ` (${stkPct})` : ''}`);
+          if (ev.weatherLabel) srcParts.push(`🌦️ ${ev.weatherLabel}`);
+        }
+        if (ev.sellUrgency && ev.sellUrgency < 1) {
+          srcParts.push(`急售折價 ${ev.sellUrgency}×`);
+        }
+        if (ev.scalperBuyMax && ev.scalperBuyMax !== 0.78) {
+          srcParts.push(`商人收購線 ${Math.round(ev.scalperBuyMax * 100)}%`);
+        }
+        document.getElementById('evSource').textContent = srcParts.join('　｜　');
+
+        const mults = ev.mults || {};
+        const nodes = Object.keys(CAT_ZH).map((k) => {
+          const v = Number(mults[k] ?? 1);
+          const diffPct = Math.round((v - 1) * 1000) / 10;
+          const cls = diffPct > 0.05 ? 'up' : diffPct < -0.05 ? 'down' : 'flat';
+          const sign = diffPct > 0 ? '+' : '';
+          const span = document.createElement('span');
+          span.className = `ev-pill ${cls}`;
+          span.textContent = `${CAT_ZH[k]} ${v.toFixed(2)}× (${sign}${diffPct.toFixed(1)}%)`;
+          return span;
+        });
+        document.getElementById('evBadges').replaceChildren(...nodes);
+      }
+
+      function updateSummaryDom(statusData) {
+        const s = statusData.summary || {};
+        const bots = STATE.bots;
+        STATE.ticksPerHour = Math.max(1, Number(STATE.ticksPerHour || statusData.ticksPerHour || STATIC_CFG?.ticks_per_hour || 1));
+        renderDailyEvent(STATE.dailyEvent || statusData.dailyEvent || s.dailyEvent || null);
+        renderMultipliers(STATE.multipliers || statusData.multipliers || STATIC_CFG?.multipliers || {});
+        document.getElementById('mTick').textContent = `Tick ${STATE.tick}${STATE.tick === STATE.latestTick ? ' (最新)' : ` / 最新 T${STATE.latestTick}`}`;
+        document.getElementById('mDays').textContent = `${(STATE.tick / 24).toFixed(2)} 天`;
+        document.getElementById('mTime').textContent = STATE.updatedAt
+          ? new Date(STATE.updatedAt).toLocaleString('zh-Hant', { hour12: false })
+          : new Date().toLocaleTimeString('zh-Hant', { hour12: false });
+        document.getElementById('inpTick').value = STATE.tick;
+        document.querySelectorAll('.tick-card.js-jump-tick').forEach(btn => {
+          const active = Number(btn.dataset.tick) === STATE.tick;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+
+        const clsCounts = { knight: 0, elf: 0, mage: 0, dark: 0 };
+        let minLv = 999, maxLv = 0, maxGold = 0, totalGold = 0;
+        const persStats = {
+          balanced: { n: 0, lv: 0, pow: 0, gold: 0 },
+          conservative: { n: 0, lv: 0, pow: 0, gold: 0 },
+          gambler: { n: 0, lv: 0, pow: 0, gold: 0 },
+          merchant: { n: 0, lv: 0, pow: 0, gold: 0 },
+          grinder: { n: 0, lv: 0, pow: 0, gold: 0 }
+        };
+        let unlocked45 = 0;
+        for (const b of bots) {
+          const ch = b.char;
+          clsCounts[ch.cls] = (clsCounts[ch.cls] || 0) + 1;
+          if ((ch.level || 1) >= 45) unlocked45++;
+          if (ch.level < minLv) minLv = ch.level;
+          if (ch.level > maxLv) maxLv = ch.level;
+          totalGold += ch.gold || 0;
+          if ((ch.gold || 0) > maxGold) maxGold = ch.gold || 0;
+          const pk = persStats[ch.personality] ? ch.personality : 'balanced';
+          const p = persStats[pk];
+          p.n++;
+          p.lv += ch.level || 1;
+          p.pow += (STATE.briefMap.get(ch.name)?.power || 0);
+          p.gold += ch.gold || 0;
+        }
+        const botN = Math.max(1, bots.length);
+        document.getElementById('kTotal').textContent = `${bots.length} 人`;
+        document.getElementById('kClsMix').textContent = `騎${clsCounts.knight} 妖${clsCounts.elf} 法${clsCounts.mage} 黑${clsCounts.dark} · Lv.45+開通交易所 ${unlocked45}人`;
+        document.getElementById('kLv').textContent = `Lv.${s.avgLevel ?? (bots.reduce((x, b) => x + b.char.level, 0) / botN).toFixed(1)}`;
+        document.getElementById('kLvRange').textContent = `最低 Lv.${minLv === 999 ? 1 : minLv} / 最高 Lv.${maxLv}`;
+        document.getElementById('kGold').textContent = fmtNum(Math.round(totalGold / botN));
+        document.getElementById('kGoldMax').textContent = `首富 ${fmtNum(maxGold)} 金幣`;
+
+        const catCnt = { wpn: 0, arm: 0, equip: 0, material: 0, book: 0, scroll: 0, item: 0 };
+        for (const sh of STATE.shops) catCnt[sh.catKey] = (catCnt[sh.catKey] || 0) + 1;
+        document.getElementById('kOpen').textContent = `${fmtNum(STATE.shops.length)} 筆`;
+        document.getElementById('kOpenMix').textContent = `裝${catCnt.wpn + catCnt.arm + catCnt.equip} · 材${catCnt.material} · 書卷${catCnt.book + catCnt.scroll} · 消耗${catCnt.item}`;
+        document.getElementById('kTrades').textContent = `${fmtNum(STATE.market.totalTrades)} 筆`;
+        const worldTax = STATE.market.totalTax != null
+          ? Number(STATE.market.totalTax)
+          : Math.round((STATE.market.totalVolume || 0) * ((STATE.multipliers?.market_tax ?? STATIC_CFG?.multipliers?.market_tax) ?? 0.1));
+        document.getElementById('kVolume').textContent = `總額 ${fmtNum(STATE.market.totalVolume)} · 稅收 ${fmtNum(worldTax)}`;
+        document.getElementById('kMarketRef').textContent = `${fmtNum(STATE.mktRef.length)} 項`;
+
+        // Village & Map distribution pills + dynamic select options
+        const vCounts = new Map();
+        const mCounts = new Map();
+        for (const b of bots) {
+          const ch = b.char;
+          const homeId = ch.home || getVillageForZone(ch.huntZone || ch.zone);
+          const zoneId = ch.zone || homeId;
+          vCounts.set(homeId, (vCounts.get(homeId) || 0) + 1);
+          mCounts.set(zoneId, (mCounts.get(zoneId) || 0) + 1);
+        }
+        const vEntries = Array.from(vCounts.entries()).sort((a, b) => b[1] - a[1]);
+        const mEntries = Array.from(mCounts.entries()).sort((a, b) => b[1] - a[1]);
+        document.getElementById('villagePills').innerHTML = vEntries.map(([id, cnt]) => {
+          const nm = ZONE_NAMES[id] || id;
+          return `<button type="button" class="btn js-filter-place" data-kind="home" data-id="${esc(id)}" style="min-block-size:28px;padding:3px 9px;font-size:0.8rem">🏘️ ${esc(nm)} <strong>${cnt}</strong></button>`;
+        }).join('');
+        document.getElementById('mapPills').innerHTML = mEntries.map(([id, cnt]) => {
+          const nm = ZONE_NAMES[id] || id;
+          const prefix = String(id).startsWith('town_') ? '🏘️ ' : '⚔️ ';
+          return `<button type="button" class="btn js-filter-place" data-kind="zone" data-id="${esc(id)}" style="min-block-size:28px;padding:3px 9px;font-size:0.8rem">${prefix}${esc(nm)} <strong>${cnt}</strong></button>`;
+        }).join('');
+
+        const homeSel = document.getElementById('fNpcHome');
+        const prevHome = homeSel.value;
+        homeSel.innerHTML = '<option value="all">全部村莊</option>' + vEntries.map(([id, cnt]) => `<option value="${esc(id)}">${esc(ZONE_NAMES[id] || id)} (${cnt})</option>`).join('');
+        if (Array.from(homeSel.options).some(o => o.value === prevHome)) homeSel.value = prevHome;
+
+        const zoneSel = document.getElementById('fNpcZone');
+        const prevZone = zoneSel.value;
+        zoneSel.innerHTML = '<option value="all">全部所在位置</option>' + mEntries.map(([id, cnt]) => `<option value="${esc(id)}">${esc(ZONE_NAMES[id] || id)} (${cnt})</option>`).join('');
+        if (Array.from(zoneSel.options).some(o => o.value === prevZone)) zoneSel.value = prevZone;
+
+        for (const [k, st] of Object.entries(persStats)) {
+          const el = document.querySelector(`[data-pers="${k}"]`);
+          if (!el) continue;
+          el.textContent = st.n
+            ? `${st.n} 人 · 均等 Lv.${(st.lv / st.n).toFixed(1)} · 均戰力 ${fmtNum(Math.round(st.pow / st.n))} · 均幣 ${fmtNum(Math.round(st.gold / st.n))}`
+            : '0 人';
+        }
+
+        renderTickerWidget(parseEventRows());
+
+        const AURA_ZH = { dragon: '🐉大威天龍', brave: '⚔️勇敢靈氣', precise: '🎯精準目標', support: '🛡️援護盟友', blaze: '🔥灼熱靈氣' };
+        const pledges = STATE.pledges || [];
+        document.getElementById('pledgeGrid').innerHTML = pledges.map(p => {
+          const cap = 8 + (p.level || 1);
+          const cnt = p.count ?? (p.members ? p.members.length : 0);
+          const auras = Array.isArray(p.activeAuras)
+            ? p.activeAuras.map(a => a.name || AURA_ZH[a.key] || a.key)
+            : Object.entries(p.bless || {}).filter(([, ut]) => Number(ut) > STATE.tick).map(([k]) => AURA_ZH[k] || k);
+          return `<article class="tier-card">
+            <div class="tier-card-hdr"><span class="badge">${esc(p.name)} Lv.${p.level || 1}</span><span>${cnt}/${cap} 人</span></div>
+            <p style="margin:2px 0 4px"><strong>盟主：</strong>${esc(p.master || '—')} · <strong>累計出資：</strong>${fmtNum(p.totalSpentGold || 0)} 金幣</p>
+            <div class="tier-live">${auras.length ? `已啟用光環：${esc(auras.join(' · '))}` : '尚未開啟光環（升 Lv.2 可開更多戰鬥祝福）'}</div>
+          </article>`;
+        }).join('') || '<div style="color:var(--muted)">尚無血盟資料（下個 Tick 自動建立 10 大血盟）</div>';
+
+        const parties = STATE.parties || [];
+        document.getElementById('partyPills').innerHTML = parties.map(pt =>
+          `<span class="ev-pill up">🏳️ ${esc(pt.name)} · 📍${esc(pt.zoneName || pt.zone)} (${(pt.members || []).length}/${pt.max || 3} 免審核 · ${esc((pt.members || []).join('、'))})</span>`
+        ).join('') || '<span style="color:var(--muted)">本 Tick 尚無同地圖達 3 人的開放隊伍</span>';
+        const pSum = document.getElementById('pledgePartySummary');
+        if (pSum) pSum.textContent = `🏰 十大血盟生態（${pledges.length} 盟）與同地圖免審核組隊（${parties.length} 隊開放）`;
+
+        document.getElementById('cShops').textContent = fmtNum(STATE.shops.length);
+        document.getElementById('cNpcs').textContent = fmtNum(bots.length);
+        document.getElementById('cMarket').textContent = fmtNum(STATE.mktRef.length);
+        document.getElementById('cMats').textContent = fmtNum(MAT_ALL_LIST.length || STATE.matStats.size);
+        document.getElementById('cEvents').textContent = fmtNum(STATE.events.length);
+        document.getElementById('cTrades').textContent = fmtNum(STATE.trades.length);
+        document.getElementById('cLevels').textContent = fmtNum(STATE.levelLogs.length);
+        document.getElementById('cTickLogs').textContent = fmtNum(STATE.tickLogs.length);
+      }
+
+      async function loadBoard(targetTick = null) {
+        const btn = document.getElementById('btnReload');
+        btn.disabled = true;
+        btn.textContent = '讀取中…';
+        try {
+          await ensureStaticMeta();
+          let statusData, botsData;
+          try {
+            const q = targetTick == null ? '' : `?tick=${Math.max(1, Math.floor(Number(targetTick)))}`;
+            [statusData, botsData] = await Promise.all([
+              fetchJson('/sim-api/status' + q),
+              fetchJson('/sim-api/bots' + q)
+            ]);
+            STATE.mode = 'server';
+            STATE.tick = statusData.viewingTick;
+            STATE.latestTick = statusData.latestTick;
+            STATE.autoEnabled = !!statusData.autoEnabled;
+            STATE.ticksPerHour = Math.max(1, Number(statusData.ticksPerHour || STATIC_CFG?.ticks_per_hour || 1));
+            STATE.multipliers = statusData.multipliers || STATIC_CFG?.multipliers || null;
+            STATE.dailyEvent = statusData.dailyEvent || statusData.summary?.dailyEvent || null;
+            STATE.pledges = statusData.pledges || statusData.summary?.pledges || [];
+            STATE.parties = statusData.parties || statusData.summary?.parties || [];
+            STATE.oversuppliedKeys = new Set(statusData.oversuppliedEquipKeys || statusData.summary?.oversuppliedEquipKeys || []);
+          } catch {
+            // Static GitHub Pages fallback: strictly read latest.json pushed by GitHub Actions
+            const idx = await fetchJson('./world/index.json');
+            const snap = await fetchJson('./world/latest.json');
+            STATE.mode = 'static';
+            STATE.updatedAt = idx.updatedAt || snap.updatedAt || null;
+            document.querySelectorAll('.tick-ctrl, .tick-cards').forEach(el => { el.style.display = 'none'; });
+            STATE.tick = snap.tick;
+            STATE.latestTick = idx.latestTick || snap.tick;
+            STATE.ticksPerHour = Math.max(1, Number(STATIC_CFG?.ticks_per_hour || idx.ticksPerHour || snap.configSummary?.ticks_per_hour || 1));
+            STATE.multipliers = STATIC_CFG?.multipliers || snap.configSummary?.multipliers || idx.multipliers || null;
+            STATE.dailyEvent = snap.dailyEvent || idx.dailyEvent || null;
+            STATE.pledges = snap.pledges || [];
+            STATE.parties = snap.parties || [];
+            STATE.oversuppliedKeys = new Set(snap.oversuppliedEquipKeys || []);
+            statusData = {
+              viewingTick: snap.tick,
+              latestTick: STATE.latestTick,
+              multipliers: STATE.multipliers,
+              dailyEvent: STATE.dailyEvent,
+              pledges: STATE.pledges,
+              parties: STATE.parties,
+              summary: { recentEvents: snap.events || [] },
+              market: snap.market || { list: [], log: [], totalTrades: 0, totalVolume: 0 },
+              levelLogs: snap.levelLogs || [],
+              botsBrief: []
+            };
+            botsData = { bots: snap.bots || [] };
+          }
+          computeAggregates(statusData, botsData);
+          updateSummaryDom(statusData);
+          renderShops();
+          renderNpcs();
+          renderMarket();
+          renderMaterialTree();
+          renderEvents();
+          renderTrades();
+          renderLevels();
+          renderTickLogs();
+          if (dlg.open && _dlgBotName) renderPlayerModal();
+        } catch (err) {
+          document.getElementById('mTime').textContent = '載入失敗：' + err.message;
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '立即刷新';
+        }
+      }
+
+      document.body.addEventListener('click', (e) => {
+        const jumpBtn = e.target.closest('.js-jump-tick');
+        if (jumpBtn) {
+          loadBoard(Number(jumpBtn.dataset.tick || 1));
+          return;
+        }
+        const placeBtn = e.target.closest('.js-filter-place');
+        if (placeBtn) {
+          const kind = placeBtn.dataset.kind;
+          const id = placeBtn.dataset.id;
+          document.getElementById('fNpcHome').value = kind === 'home' ? id : 'all';
+          document.getElementById('fNpcZone').value = kind === 'zone' ? id : 'all';
+          PAGE_STATE.npcs.page = 1;
+          selectTab(document.getElementById('tab-npcs'));
+          renderNpcs();
+          return;
+        }
+      });
+
+      document.getElementById('btnReload').addEventListener('click', () => {
+        const viewingLatest = STATE.tick === STATE.latestTick;
+        loadBoard(viewingLatest ? null : STATE.tick);
+      });
+      document.getElementById('btnLatest').addEventListener('click', () => loadBoard(null));
+      document.getElementById('btnTickPrev10').addEventListener('click', () => loadBoard(Math.max(1, STATE.tick - 10)));
+      document.getElementById('btnTickPrev1').addEventListener('click', () => loadBoard(Math.max(1, STATE.tick - 1)));
+      document.getElementById('btnTickNext1').addEventListener('click', () => loadBoard(STATE.tick + 1));
+      document.getElementById('btnTickNext10').addEventListener('click', () => loadBoard(STATE.tick + 10));
+      document.getElementById('btnGoTick').addEventListener('click', () => {
+        const val = Math.max(1, Math.floor(Number(document.getElementById('inpTick').value || 1)));
+        loadBoard(val);
+      });
+      document.getElementById('inpTick').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          loadBoard(Math.max(1, Math.floor(Number(e.target.value || 1))));
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          loadBoard(STATE.tick + 1);
+        } else if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          loadBoard(Math.max(1, STATE.tick - 1));
+        }
+      });
+
+      setInterval(async () => {
+        if (document.hidden || STATE.mode !== 'server' || STATE.tick !== STATE.latestTick) return;
+        try {
+          const info = await fetchJson('/sim-api/tick');
+          if (info.latestTick !== STATE.latestTick) loadBoard(null);
+        } catch {}
+      }, 30000);
+
+      loadBoard(null);
+    })();
+  </script>
+</body>
+</html>
