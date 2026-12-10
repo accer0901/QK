@@ -11,10 +11,7 @@
     "wb_drop_mul": 1,
     "equip_drop_mul": 1,
     "scroll_drop_mul": 1,
-    "scroll_item_muls": {
-      "祝福的 對盔甲施法的卷軸": 10,
-      "賦予盔甲祝福卷軸": 10
-    },
+    "scroll_item_muls": {},
     "enhance_mul": 1,
     "catchup_exp_mul": 1,
     "pet_exp_mul": 1,

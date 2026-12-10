@@ -1,6 +1,6 @@
 {
-  "latestTick": 1090,
-  "inGameDays": 45.42,
+  "latestTick": 1096,
+  "inGameDays": 45.67,
   "snapshotInterval": 100,
   "ticksPerHour": 6,
   "multipliers": {
@@ -10,10 +10,7 @@
     "wb_drop_mul": 1,
     "equip_drop_mul": 1,
     "scroll_drop_mul": 1,
-    "scroll_item_muls": {
-      "祝福的 對盔甲施法的卷軸": 10,
-      "賦予盔甲祝福卷軸": 10
-    },
+    "scroll_item_muls": {},
     "enhance_mul": 1,
     "catchup_exp_mul": 1,
     "pet_exp_mul": 1,
@@ -21,5 +18,5 @@
     "market_tax": 0.1
   },
   "snapshots": [],
-  "updatedAt": "2026-12-10T18:37:39.055Z"
+  "updatedAt": "2026-12-10T18:42:14.510Z"
 }
