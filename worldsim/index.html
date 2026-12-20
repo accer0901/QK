@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>亞丁世界 2D 模擬市民原型 · WorldSim</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="stage-shell" aria-label="亞丁 2D 縮放世界模擬畫布">
+    <canvas id="world-canvas" aria-label="亞丁大陸 2D 角色打怪即時畫面"></canvas>
+
+    <!-- Top compact status & performance HUD -->
+    <header class="hud-top">
+      <div class="hud-brand">
+        <span class="badge-live" id="asset-status">載入素材中…</span>
+        <h1>亞丁 2D 生態原型</h1>
+      </div>
+
+      <div class="hud-metrics" aria-live="off">
+        <span class="metric"><b id="m-fps">--</b> FPS</span>
+        <span class="metric"><b id="m-ms">--</b> ms</span>
+        <span class="metric"><b id="m-zoom">55%</b></span>
+        <span class="metric lod-pill" id="m-lod">中景</span>
+        <span class="metric"><b id="m-counts">0</b> 角色</span>
+      </div>
+    </header>
+
+    <!-- Selected character Sims-style inspector card -->
+    <aside class="inspector-card hidden" id="inspector" aria-label="角色即時狀態">
+      <div class="inspector-head">
+        <div>
+          <div class="inspector-name" id="ins-name">—</div>
+          <div class="inspector-sub" id="ins-sub">—</div>
+        </div>
+        <button type="button" class="icon-btn" id="ins-close" aria-label="關閉角色卡片">✕</button>
+      </div>
+      <div class="hp-track" aria-hidden="true">
+        <div class="hp-fill" id="ins-hp-bar"></div>
+      </div>
+      <div class="inspector-stats">
+        <span id="ins-hp">HP —</span>
+        <span id="ins-kills">擊殺 0</span>
+        <span id="ins-zone">—</span>
+      </div>
+      <div class="inspector-action" id="ins-action">待機中</div>
+      <div class="inspector-btns">
+        <button type="button" class="btn-chip" id="ins-follow">鎖定跟隨</button>
+        <button type="button" class="btn-chip" id="ins-next">換下一位</button>
+      </div>
+    </aside>
+
+    <!-- Bottom mobile-friendly toolbar -->
+    <nav class="hud-bottom" aria-label="視角與模擬控制">
+      <div class="toolbar-group">
+        <button type="button" class="btn-ctl" id="btn-zoom-out" aria-label="縮小視角">－</button>
+        <button type="button" class="btn-ctl" id="btn-overview" aria-label="全圖縮放總覽">全覽</button>
+        <button type="button" class="btn-ctl" id="btn-zoom-in" aria-label="放大視角">＋</button>
+      </div>
+
+      <div class="toolbar-group">
+        <button type="button" class="btn-ctl" id="btn-follow-rand" aria-label="隨機跟隨一位玩家">跟隨玩家</button>
+        <button type="button" class="btn-ctl" id="btn-speed" aria-label="切換模擬速度">1x</button>
+        <button type="button" class="btn-ctl" id="btn-pause" aria-label="暫停或繼續模擬">暫停</button>
+      </div>
+
+      <div class="toolbar-group">
+        <button type="button" class="btn-ctl" id="btn-pop" aria-label="自訂模擬人數與光點大小">104 人 ▾</button>
+        <button type="button" class="btn-ctl" id="btn-help" aria-label="操作說明">？</button>
+      </div>
+    </nav>
+
+    <!-- Custom population & dot-size popover -->
+    <section class="help-sheet hidden" id="pop-sheet" role="dialog" aria-modal="false" aria-label="人數與光點設定">
+      <div class="help-head">
+        <h2>自訂人數與遠景光點</h2>
+        <button type="button" class="icon-btn" id="pop-close" aria-label="關閉人數設定">✕</button>
+      </div>
+      <div class="pop-presets" role="group" aria-label="快速人數預設">
+        <button type="button" class="btn-chip pop-preset" data-pop="30">30</button>
+        <button type="button" class="btn-chip pop-preset" data-pop="104">104</button>
+        <button type="button" class="btn-chip pop-preset" data-pop="300">300</button>
+        <button type="button" class="btn-chip pop-preset" data-pop="800">800</button>
+        <button type="button" class="btn-chip pop-preset" data-pop="1500">1500</button>
+        <button type="button" class="btn-chip pop-preset" data-pop="3000">3000</button>
+      </div>
+      <form class="pop-custom-row" id="pop-form">
+        <label for="inp-pop" class="pop-label">自訂玩家數 (1~5000)</label>
+        <div class="pop-input-group">
+          <input id="inp-pop" type="number" min="1" max="5000" step="1" value="104" inputmode="numeric">
+          <button type="submit" class="btn-ctl active">套用</button>
+        </div>
+      </form>
+      <div class="pop-slider-row">
+        <label for="rng-dot" class="pop-label">遠景光點半徑：<b id="lbl-dot">4</b> px</label>
+        <input id="rng-dot" type="range" min="1.5" max="8" step="0.5" value="4">
+      </div>
+      <p class="pop-note">縮遠進入「遠景圓點」時改用職業色分批繪製，千人同框也只花幾次繪圖呼叫；拉近時同框精靈上限 150 隻，超出自動以圓點補位保護幀率。</p>
+    </section>
+
+    <!-- Lightweight help popover -->
+    <section class="help-sheet hidden" id="help-sheet" role="dialog" aria-modal="false" aria-label="操作說明">
+      <div class="help-head">
+        <h2>操作與 LOD 縮放說明</h2>
+        <button type="button" class="icon-btn" id="help-close" aria-label="關閉說明">✕</button>
+      </div>
+      <ul>
+        <li><b>手機操作</b>：單指拖曳移動地圖、雙指捏合縮放、點選角色可跟隨觀察。</li>
+        <li><b>電腦操作</b>：滑鼠拖曳平移、滾輪依游標縮放、點擊角色查看 Sims 狀態。</li>
+        <li><b>三段式效能分級 (LOD)</b>：
+          <br>・近景 (≥65%)：完整逐格動畫、技能特效、傷害數字與名字。
+          <br>・中景 (32%~64%)：精簡張數與血條，關閉飄字。
+          <br>・遠景 (&lt;32%)：切換為職業色點＋戰鬥閃光＋區域人數氣泡，Zoom Out 依然流暢。</li>
+      </ul>
+    </section>
+  </main>
+
+  <script src="sim-world.js"></script>
+</body>
+</html>
