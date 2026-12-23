@@ -1,6 +1,6 @@
 {
-  "latestTick": 2512,
-  "inGameDays": 104.67,
+  "latestTick": 2518,
+  "inGameDays": 104.92,
   "snapshotInterval": 100,
   "ticksPerHour": 6,
   "multipliers": {
@@ -18,5 +18,5 @@
     "market_tax": 0.1
   },
   "snapshots": [],
-  "updatedAt": "2026-12-23T00:42:49.119Z"
+  "updatedAt": "2026-12-23T01:54:14.057Z"
 }
