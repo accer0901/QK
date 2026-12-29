@@ -11,8 +11,35 @@
 
   const META_KEY = 'mr-meta-v1';
   const SAVE_KEY = 'gls-v1';
+  const CLOUD_KEY = 'mr-cloud-v1';
   const BACKUP_KEY = 'mr-trainer-backup-v1';
   const UNLOCK_KEY = 'mr-trainer-unlock-closed';
+  const COMBAT_KEY = 'mr-trainer-combat-v1';
+
+  const defaultCombat = () => ({
+    active: false,
+    invincible: false,
+    dmgMul: 1,
+    cdMul: 1,
+    speedMul: 1,
+    xpMul: 1,
+    gaugeMul: 1,
+    enemyMul: 1,
+  });
+
+  function loadCombat() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(COMBAT_KEY) || 'null');
+      if (raw && typeof raw === 'object') return { ...defaultCombat(), ...raw };
+    } catch (_) {}
+    return defaultCombat();
+  }
+
+  function saveCombat(c) {
+    try {
+      localStorage.setItem(COMBAT_KEY, JSON.stringify(c));
+    } catch (_) {}
+  }
 
   const state = {
     metaMod: null,
@@ -311,6 +338,7 @@
       .mrt-btn.full { grid-column: 1 / -1; }
       #mrt-status { font-size: 12px; color: #86efac; min-height: 16px; line-height: 1.4; }
       .mrt-note { font-size: 11px; color: #94a3b8; line-height: 1.4; }
+      #mrt-cloud-warn { display: none; flex-direction: column; gap: 6px; background: rgba(127, 29, 29, 0.9); border: 1px solid #ef4444; border-radius: 10px; padding: 9px 10px; font-size: 12px; color: #fecaca; line-height: 1.4; }
     </style>
     <button id="mrt-toggle" type="button">🛠 修改器 (Alt+M)</button>
     <div id="mrt-panel" role="dialog" aria-label="單機存檔修改器">
@@ -318,6 +346,31 @@
         <span>🛠 單機存檔修改器</span>
         <button id="mrt-close" type="button" title="關閉">✕</button>
       </h3>
+
+      <div id="mrt-cloud-warn">
+        <div>⚠️ 偵測到已綁定引繼碼（<code>mr-cloud-v1</code>），修改存檔後原站會背景自動上傳到 <code>/api/save</code>。</div>
+        <button id="mrt-cloud-unlink" class="mrt-btn red" type="button">一鍵斷開雲端同步（不刪雲端檔）</button>
+      </div>
+
+      <div class="mrt-sec">
+        <div class="mrt-sec-title">⚔ 戰鬥修改（即時生效）</div>
+        <div class="mrt-row">
+          <label><input id="mrt-c-active" type="checkbox" style="width:auto;vertical-align:middle;margin-right:4px">啟用戰鬥覆寫</label>
+          <label><input id="mrt-c-god" type="checkbox" style="width:auto;vertical-align:middle;margin-right:4px">🛡 鎖血無敵</label>
+        </div>
+        <div class="mrt-row"><label>攻擊倍率 (dmgMul)</label><input id="mrt-c-dmg" type="number" min="0.1" max="1000" step="1" value="1"></div>
+        <div class="mrt-row"><label>冷卻倍率 (cdMul)</label><input id="mrt-c-cd" type="number" min="0.05" max="2" step="0.05" value="1"></div>
+        <div class="mrt-row"><label>跑速倍率 (speedMul)</label><input id="mrt-c-spd" type="number" min="0.5" max="5" step="0.1" value="1"></div>
+        <div class="mrt-row"><label>經驗倍率 (xpMul)</label><input id="mrt-c-xp" type="number" min="0.5" max="100" step="1" value="1"></div>
+        <div class="mrt-row"><label>奧義倍率 (gaugeMul)</label><input id="mrt-c-gauge" type="number" min="0.5" max="50" step="1" value="1"></div>
+        <div class="mrt-row"><label>敵人強度 (enemyMul)</label><input id="mrt-c-enemy" type="number" min="0.1" max="20" step="0.1" value="1"></div>
+        <div class="mrt-btns">
+          <button id="mrt-c-apply" class="mrt-btn green" type="button">套用戰鬥設定</button>
+          <button id="mrt-c-reset" class="mrt-btn red" type="button">還原預設倍率</button>
+          <button id="mrt-c-ult" class="mrt-btn gold" type="button">🔥 奧義條拉滿</button>
+          <button id="mrt-c-heal" class="mrt-btn" type="button">❤ 全隊滿血復活</button>
+        </div>
+      </div>
 
       <div class="mrt-sec">
         <div class="mrt-sec-title">貨幣與帳號</div>
@@ -386,7 +439,92 @@
     statusEl.textContent = txt;
   }
 
+  const combat = loadCombat();
+  let combatTimer = 0;
+
+  function applyCombatTick() {
+    if (!combat.active) return;
+    const rules = state.dataMod?.RULES;
+    if (rules) {
+      rules.invincible = !!combat.invincible;
+      rules.xpMul = Math.max(0.1, Number(combat.xpMul) || 1);
+      rules.gaugeMul = Math.max(0.1, Number(combat.gaugeMul) || 1);
+      rules.enemyMul = Math.max(0.1, Number(combat.enemyMul) || 1);
+      if (combat.invincible) rules.revives = 99;
+    }
+    const S = window.__S;
+    if (S && typeof S === 'object') {
+      const dmg = Number(combat.dmgMul) || 1;
+      const cd = Number(combat.cdMul) || 1;
+      const spd = Number(combat.speedMul) || 1;
+      if (dmg !== 1) S.dmgMul = dmg;
+      if (cd !== 1) S.cdMul = cd;
+      if (spd !== 1) S.speedMul = spd;
+      if (combat.invincible) {
+        S.invuln = Math.max(S.invuln || 0, 1);
+        const team = typeof window.__team === 'function' ? window.__team() : [];
+        if (Array.isArray(team)) {
+          for (const h of team) {
+            if (h && typeof h.max === 'number') {
+              h.hp = h.max;
+              h.alive = true;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  function syncCombatLoop() {
+    if (combat.active && !combatTimer) {
+      applyCombatTick();
+      combatTimer = setInterval(applyCombatTick, 250);
+    } else if (!combat.active && combatTimer) {
+      clearInterval(combatTimer);
+      combatTimer = 0;
+    }
+  }
+
+  function refreshCombatInputs() {
+    $('#mrt-c-active').checked = !!combat.active;
+    $('#mrt-c-god').checked = !!combat.invincible;
+    $('#mrt-c-dmg').value = combat.dmgMul;
+    $('#mrt-c-cd').value = combat.cdMul;
+    $('#mrt-c-spd').value = combat.speedMul;
+    $('#mrt-c-xp').value = combat.xpMul;
+    $('#mrt-c-gauge').value = combat.gaugeMul;
+    $('#mrt-c-enemy').value = combat.enemyMul;
+  }
+
+  function readCombatInputs(forceActive) {
+    combat.active = forceActive !== undefined ? forceActive : $('#mrt-c-active').checked;
+    combat.invincible = $('#mrt-c-god').checked;
+    combat.dmgMul = Math.max(0.1, Number($('#mrt-c-dmg').value) || 1);
+    combat.cdMul = Math.max(0.05, Number($('#mrt-c-cd').value) || 1);
+    combat.speedMul = Math.max(0.5, Number($('#mrt-c-spd').value) || 1);
+    combat.xpMul = Math.max(0.5, Number($('#mrt-c-xp').value) || 1);
+    combat.gaugeMul = Math.max(0.5, Number($('#mrt-c-gauge').value) || 1);
+    combat.enemyMul = Math.max(0.1, Number($('#mrt-c-enemy').value) || 1);
+    saveCombat(combat);
+    syncCombatLoop();
+    if (combat.active) applyCombatTick();
+  }
+
+  function refreshCloudWarn() {
+    let linked = false;
+    try {
+      const v = JSON.parse(localStorage.getItem(CLOUD_KEY) || 'null');
+      linked = !!(v && v.code);
+    } catch (_) {
+      linked = !!localStorage.getItem(CLOUD_KEY);
+    }
+    const warn = $('#mrt-cloud-warn');
+    if (warn) warn.style.display = linked ? 'flex' : 'none';
+  }
+
   function refreshInputs() {
+    refreshCloudWarn();
+    refreshCombatInputs();
     const meta = readMeta();
     $('#mrt-coin').value = Math.floor(meta.coin || 0);
     $('#mrt-ticket').value = Math.floor(meta.ticket || 0);
@@ -430,6 +568,76 @@
   $('#mrt-toggle').addEventListener('click', openPanel);
   $('#mrt-close').addEventListener('click', () => (panel.style.display = 'none'));
   $('#mrt-hero').addEventListener('change', syncHeroInputs);
+
+  $('#mrt-cloud-unlink').addEventListener('click', () => {
+    try {
+      localStorage.removeItem(CLOUD_KEY);
+    } catch (_) {}
+    refreshCloudWarn();
+    setStatus('已移除本機引繼碼綁定（雲端原本的存檔不受影響），不會再自動上傳。');
+  });
+
+  $('#mrt-c-apply').addEventListener('click', () => {
+    readCombatInputs(true);
+    refreshCombatInputs();
+    setStatus(`已套用：鎖血=${combat.invincible ? '開' : '關'} / 攻擊 ${combat.dmgMul}x / CD ${combat.cdMul}x / 跑速 ${combat.speedMul}x`);
+  });
+
+  $('#mrt-c-god').addEventListener('change', () => {
+    readCombatInputs($('#mrt-c-god').checked ? true : $('#mrt-c-active').checked);
+    refreshCombatInputs();
+    setStatus(combat.invincible ? '🛡 鎖血無敵已開啟！' : '鎖血無敵已關閉。');
+  });
+
+  $('#mrt-c-active').addEventListener('change', () => {
+    readCombatInputs();
+    if (!combat.active && state.dataMod?.RULES) {
+      state.dataMod.RULES.invincible = false;
+      state.dataMod.RULES.xpMul = 1;
+      state.dataMod.RULES.gaugeMul = 1;
+      state.dataMod.RULES.enemyMul = 1;
+    }
+    setStatus(combat.active ? '已啟用戰鬥覆寫。' : '已關閉戰鬥覆寫（局內數值於下局/重整完全恢復）。');
+  });
+
+  $('#mrt-c-reset').addEventListener('click', () => {
+    Object.assign(combat, defaultCombat());
+    saveCombat(combat);
+    syncCombatLoop();
+    if (state.dataMod?.RULES) {
+      state.dataMod.RULES.invincible = false;
+      state.dataMod.RULES.xpMul = 1;
+      state.dataMod.RULES.gaugeMul = 1;
+      state.dataMod.RULES.enemyMul = 1;
+    }
+    if (window.__S) {
+      window.__S.dmgMul = 1;
+      window.__S.cdMul = 1;
+      window.__S.speedMul = 1;
+    }
+    refreshCombatInputs();
+    setStatus('已還原全部戰鬥倍率與鎖血設定。');
+  });
+
+  $('#mrt-c-ult').addEventListener('click', () => {
+    const S = window.__S;
+    if (!S) return setStatus('請先進入戰鬥關卡再按！', false);
+    S.gauge = 100;
+    setStatus('🔥 奧義條已拉滿！');
+  });
+
+  $('#mrt-c-heal').addEventListener('click', () => {
+    const team = typeof window.__team === 'function' ? window.__team() : [];
+    if (!Array.isArray(team) || !team.length) return setStatus('請先進入戰鬥關卡再按！', false);
+    for (const h of team) {
+      if (h && typeof h.max === 'number') {
+        h.hp = h.max;
+        h.alive = true;
+        if ('reviveT' in h) h.reviveT = 0;
+      }
+    }
+    setStatus('❤ 全隊已滿血復活！');
+  });
 
   addEventListener('keydown', (e) => {
     if (e.altKey && e.key.toLowerCase() === 'm') {
@@ -596,9 +804,14 @@
     }
   });
 
-  // Auto-apply live CLOSED_HEROES unlock on page load if previously enabled
-  if (localStorage.getItem(UNLOCK_KEY) === '1') {
-    loadGameModules().then(() => unlockClosedHeroes()).catch(() => {});
+  // Auto-apply live CLOSED_HEROES unlock & combat overrides on page load if enabled
+  if (localStorage.getItem(UNLOCK_KEY) === '1' || combat.active) {
+    loadGameModules()
+      .then(() => {
+        if (localStorage.getItem(UNLOCK_KEY) === '1') unlockClosedHeroes();
+        if (combat.active) syncCombatLoop();
+      })
+      .catch(() => {});
   }
 
   // If injected via bookmarklet with data-auto-open="1", open panel immediately
