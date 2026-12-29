@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>修改器書籤安裝頁｜MANGA RUMBLE</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1120;
+      --panel: #111827;
+      --card: #1e293b;
+      --line: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --gold: #facc15;
+      --gold-soft: #fef08a;
+      --accent: #38bdf8;
+      --ok: #86efac;
+      --err: #fca5a5;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-block-size: 100svh;
+      font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 18% 12%, rgba(250, 204, 21, 0.14), transparent 36%),
+        radial-gradient(circle at 82% 85%, rgba(56, 189, 248, 0.12), transparent 40%),
+        var(--bg);
+      color: var(--text);
+      padding: clamp(16px, 4vw, 40px);
+      display: grid;
+      place-items: center;
+    }
+
+    main {
+      inline-size: min(100%, 760px);
+      background: rgba(17, 24, 39, 0.94);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: clamp(20px, 4vw, 34px);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    header h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.35rem, 3vw, 1.85rem);
+      color: var(--gold);
+      letter-spacing: 0.02em;
+    }
+
+    header p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.6;
+      font-size: 0.95rem;
+    }
+
+    .card {
+      background: rgba(30, 41, 59, 0.72);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .card h2 {
+      margin: 0;
+      font-size: 1.05rem;
+      color: var(--accent);
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #0f172a;
+      background: var(--gold);
+      border-radius: 999px;
+      padding: 2px 10px;
+    }
+
+    .drag-zone {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      padding: 16px;
+      border: 2px dashed rgba(250, 204, 21, 0.45);
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.65);
+    }
+
+    .bookmarklet {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 22px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #facc15, #f59e0b);
+      color: #111827;
+      font-weight: 900;
+      font-size: 0.98rem;
+      text-decoration: none;
+      cursor: grab;
+      box-shadow: 0 6px 20px rgba(250, 204, 21, 0.28);
+      user-select: none;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .bookmarklet.secondary {
+      background: linear-gradient(135deg, #38bdf8, #0ea5e9);
+      box-shadow: 0 6px 20px rgba(56, 189, 248, 0.24);
+    }
+
+    .bookmarklet:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px rgba(250, 204, 21, 0.38);
+    }
+
+    .bookmarklet.secondary:hover {
+      box-shadow: 0 10px 24px rgba(56, 189, 248, 0.34);
+    }
+
+    .bookmarklet:active {
+      cursor: grabbing;
+      transform: translateY(0);
+    }
+
+    .drag-hint {
+      color: var(--muted);
+      font-size: 0.88rem;
+      line-height: 1.5;
+    }
+
+    .copyable {
+      display: flex;
+      align-items: start;
+      gap: 0.5rem;
+    }
+
+    .copyable pre {
+      margin: 0;
+      flex: 1;
+      min-inline-size: 0;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: #0f172a;
+      border: 1px solid var(--line);
+      color: #e2e8f0;
+      font-size: 0.82rem;
+      line-height: 1.5;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .copy {
+      position: relative;
+      flex: none;
+      order: 1;
+    }
+
+    .copy-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-inline-size: 40px;
+      min-block-size: 40px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: rgba(15, 23, 42, 0.92);
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .copy-button:hover {
+      border-color: var(--gold);
+      color: var(--gold-soft);
+    }
+
+    .copy-button[data-copied] {
+      border-color: #22c55e;
+      color: var(--ok);
+    }
+
+    .copy-button[data-failed] {
+      border-color: #ef4444;
+      color: var(--err);
+    }
+
+    .copy-button .icon-ok { display: none; }
+    .copy-button[data-copied] .icon-copy { display: none; }
+    .copy-button[data-copied] .icon-ok { display: inline; }
+
+    .tip {
+      position: absolute;
+      inset-block-end: calc(100% + 6px);
+      inset-inline-end: 0;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: #0f172a;
+      border: 1px solid var(--line);
+      color: var(--ok);
+      font-size: 0.75rem;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+
+    .copy-button[data-copied] + .tip { opacity: 1; }
+    .copy-button[data-failed] + .tip { opacity: 1; color: var(--err); }
+
+    @media (hover: hover) {
+      .copyable {
+        display: block;
+        position: relative;
+      }
+      .copyable pre {
+        padding-inline-end: 6.5rem;
+      }
+      .copyable .copy {
+        position: absolute;
+        inset-block-start: 0.5rem;
+        inset-inline-end: 0.5rem;
+      }
+      .copyable .copy-button {
+        opacity: 0;
+        transition: opacity 0.15s ease;
+      }
+      .copyable:hover .copy-button,
+      .copyable:focus-within .copy-button,
+      .copyable .copy-button:focus-visible,
+      .copyable .copy-button[data-copied],
+      .copyable .copy-button[data-failed] {
+        opacity: 1;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .bookmarklet,
+      .tip,
+      .copy-button {
+        transition: opacity 0.15s ease;
+      }
+    }
+
+    .fix-note {
+      font-size: 0.84rem;
+      color: #fde68a;
+      background: rgba(133, 77, 14, 0.25);
+      border: 1px solid rgba(250, 204, 21, 0.35);
+      border-radius: 10px;
+      padding: 10px 12px;
+      line-height: 1.55;
+    }
+
+    .steps {
+      margin: 0;
+      padding-inline-start: 1.3rem;
+      color: #cbd5e1;
+      line-height: 1.8;
+      font-size: 0.92rem;
+    }
+
+    .steps code,
+    .fix-note code {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid #334155;
+      border-radius: 5px;
+      padding: 1px 6px;
+      font-size: 0.85em;
+      color: var(--gold-soft);
+    }
+
+    footer {
+      color: var(--muted);
+      font-size: 0.8rem;
+      text-align: center;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>🛠 修改器書籤安裝頁</h1>
+      <p>電腦版直接把下方按鈕<strong>拖曳到瀏覽器書籤列</strong>；手機版請點右側「複製」按鈕後，貼進書籤的網址欄位。</p>
+    </header>
+
+    <section class="card" aria-labelledby="sec-remote">
+      <div class="card-head">
+        <h2 id="sec-remote">1. 載入你的 GitHub Pages 版 <code>trainer.js</code></h2>
+        <span class="badge">推薦</span>
+      </div>
+      <div class="drag-zone">
+        <a
+          id="bm-remote"
+          class="bookmarklet"
+          href="javascript:(()=>{const s=document.createElement('script');s.src='https://accer0901.github.io/QK/QKTEST/trainer.js?t='+Date.now();s.dataset.autoOpen='1';document.body.appendChild(s);})()"
+          title="請拖曳到瀏覽器書籤列，不要直接點擊"
+        >🛠 MR 修改器</a>
+        <span class="drag-hint">← 按住這顆按鈕<strong>往上拖到書籤列</strong>（若沒看到書籤列，按 <code>Ctrl + Shift + B</code> 顯示）。</span>
+      </div>
+
+      <div class="fix-note">
+        已自動修正你網址裡的 <code>%27</code> 編碼問題：原本的 <code>?t=%27+Date.now()</code> 與 <code>=%271%27</code> 在 JavaScript 裡會報語法錯誤，拖拉版與複製版都已還原為正確的單引號 <code>'</code>。
+      </div>
+
+      <div class="copyable">
+        <span class="copy">
+          <button type="button" class="copy-button" command="--copy" commandfor="code-remote" aria-label="複製遠端 trainer.js 書籤程式碼">
+            <span class="icon-copy" aria-hidden="true">📋</span>
+            <span class="icon-ok" aria-hidden="true">✓</span>
+            <span>複製</span>
+          </button>
+          <span class="tip" role="status"></span>
+        </span>
+        <pre tabindex="0"><code id="code-remote">javascript:(()=>{const s=document.createElement('script');s.src='https://accer0901.github.io/QK/QKTEST/trainer.js?t='+Date.now();s.dataset.autoOpen='1';document.body.appendChild(s);})()</code></pre>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="sec-inline">
+      <div class="card-head">
+        <h2 id="sec-inline">2. 純本地備用版（零外部 JS、零 <code>import()</code>）</h2>
+      </div>
+      <div class="drag-zone">
+        <a id="bm-inline" class="bookmarklet secondary" href="#" title="請拖曳到瀏覽器書籤列，不要直接點擊">⚡ MR 純本地版</a>
+        <span class="drag-hint">若網站未來開啟 CSP 擋掉外部 script，可改用這顆純內嵌書籤。</span>
+      </div>
+      <div class="copyable">
+        <span class="copy">
+          <button type="button" class="copy-button" command="--copy" commandfor="code-inline" aria-label="複製純本地書籤程式碼">
+            <span class="icon-copy" aria-hidden="true">📋</span>
+            <span class="icon-ok" aria-hidden="true">✓</span>
+            <span>複製</span>
+          </button>
+          <span class="tip" role="status"></span>
+        </span>
+        <pre tabindex="0"><code id="code-inline"></code></pre>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="sec-help">
+      <h2 id="sec-help">使用提醒</h2>
+      <ol class="steps">
+        <li>記得把本機更新過（含戰鬥修改、雲端警告、無強制重整）的 <code>trainer.js</code> 上傳覆蓋到你的 <code>QK/QKTEST/trainer.js</code>。</li>
+        <li>改完存檔數值後，在電腦上建議按 <code>Ctrl + Shift + R</code>（強制重整，避開 Chrome 的 <code>modulepreload</code> + <code>importmap</code> 記憶體快取競態）；手機上則建議<strong>關掉分頁再開新分頁</strong>。</li>
+        <li>局內鎖血與攻擊倍率不用重整，進入戰鬥後直接點擊書籤即可即時生效。</li>
+        <li>這個 HTML 檔也能直接放到你的 GitHub Pages（<code>QK/QKTEST/</code> 底下），之後隨時開網址拖拉安裝。</li>
+      </ol>
+    </section>
+
+    <footer>
+      目標腳本：<code>https://accer0901.github.io/QK/QKTEST/trainer.js</code>
+    </footer>
+  </main>
+
+  <script>
+    const INLINE_DATA = '{"H":["luffy","zoro","nami","usopp","sanji","chopper","robin","franky","brook","jinbe","naruto","sasuke","sakura","kakashi","jiraiya","gaara","orochimaru","sasori","deidara","kisame","konan","kakuzu","hidan","itachi","pain","mihawk","crocodile","doflamingo","hancock","kuma","moria","law","buggy","shanks","whitebeard","bigmom","kaido","blackbeard","kid","killer","hawkins","drake","apoo","bonney","urouge","bege","borsalino","kuzan","sakazuki","tsunade","sai","yamato","obito","madara","temari","kankuro","shikamaru","ino","choji","hinata","kiba","shino","lee","neji","tenten","gai","minato","saitama","goku","genos","tornado","bang","opking","sonic","garou","vegeta","piccolo","gohan","trunks","frieza","cell","ichigo","rukia","renji","byakuya","toshiro","kenpachi","aizen","gin","urahara","yoruichi","ulquiorra","grimmjow"],"ST":["i1","i2","i3","i4","i5","nr1","nr10","nr2","nr3","nr4","nr5","nr6","nr7","nr8","nr9","ns1","op1","op10","op2","op3","op4","op5","op6","op7","op8","op9","os1","os2","os3","os4","os5","os6","os7","os8","rush"],"I":["wado","kitetsu","shusui","enma","bandana","haramaki","itachi_hitai","ring_shu","crow","black_rod","ring_rei","rinne_pendant","akatsuki_robe","eternal_pose","bone_meat","straw_hat","denden","cutlass","marine_coat","kunai","kibaku","hyorogan","ramen","flak_vest","jolly_roger","red_vest","gomu_fruit","meat_feast","kitchen_knife","raid_suit","black_suit","cigarette","poison_needle","puppet_scroll","hiruko_shell","ring_gyoku","clay_bag","scope_eye","ring_sei","clay_bird","vivre_card","berry_bag","seastone","first_aid","konoha_hitai","med_scroll","summon_scroll","shuriken","nami_map","nami_tattoo","clima_tact","nami_zeus","usopp_hammer","sand_eye","ichibi","water_shark","kisame_samehada","paper_flower","akatsuki_kasa","log_pose","sky_dial","gold_denden","tenchi_scroll","fuma_shuriken","seal_scroll","hokage_necklace","kusanagi_sword","hero_suit","monster_cell","weight_bands","turtle_gi","four_star_ball","capsule","senzu","dragon_radar","scouter","potara"],"T":["t_hunter","t_santoryu","t_ashura","t_akatsuki","t_rinnegan","t_sharingan","t_rookie","t_bounty","t_jonin","t_kage","t_a_t20","t_a_10k","t_a_50k","t_a_marine","t_a_snake","t_a_bond","t_a_d5","t_a_d10","t_mugiwara","t_cook","t_akasuna","t_geijutsu","t_col"]}';
+    const INLINE_BM = `javascript:(()=>{const K='mr-meta-v1',S='gls-v1',C='mr-cloud-v1',B='mr-bk-v1',D=${INLINE_DATA};const hasC=!!localStorage.getItem(C);const msg=(hasC?'⚠ 已綁定引繼碼(建議先選9斷開)\\n':'')+'純本地修改器（零import、不自動重整）:\\n1 = 資源全滿(金幣999萬/券9999/Lv60/難度10)\\n2 = 全角色Lv50/羈絆Lv10\\n3 = 全關卡3星+全裝備+5+全稱號\\n4 = 一鍵全部全滿(1+2+3)\\n5 = 自訂金幣數量\\n6 = 局內即時鎖血+攻擊倍率+奧義滿\\n9 = 斷開雲端引繼碼綁定\\n0 = 還原原始備份';const o=prompt(msg,'1');if(!o)return;if(o==='9'){localStorage.removeItem(C);alert('已斷開本機引繼碼綁定！');return}if(o==='6'){const dm=Number(prompt('輸入攻擊倍率（建議10~50）:','20'))||20;const cd=Number(prompt('輸入冷卻倍率（0.1=幾乎無CD）:','0.2'))||0.2;clearInterval(window.__mrBkT);window.__mrBkT=setInterval(()=>{const s=window.__S;if(!s)return;s.dmgMul=dm;s.cdMul=cd;s.invuln=999;s.gauge=100;for(const h of(window.__team?.()||[]))if(h&&typeof h.max==='number'){h.hp=h.max;h.alive=true}},200);alert('已開啟局內鎖血 + 攻擊'+dm+'x + CD'+cd+'x + 滿奧義！');return}if(!localStorage.getItem(B))localStorage.setItem(B,JSON.stringify({m:localStorage.getItem(K),s:localStorage.getItem(S)}));if(o==='0'){const b=JSON.parse(localStorage.getItem(B)||'null');if(!b){alert('尚無備份');return}b.m==null?localStorage.removeItem(K):localStorage.setItem(K,b.m);b.s==null?localStorage.removeItem(S):localStorage.setItem(S,b.s);alert('已還原原始備份，請按 Ctrl+Shift+R 重新整理！');return}const M=JSON.parse(localStorage.getItem(K)||'{"ver":1,"pl":{"lv":1,"xp":0},"coin":0,"ticket":0,"shard":0,"heroes":{},"items":{},"cos":{},"diffMax":1,"stats":{"runs":0,"stages":{}}}');const G=JSON.parse(localStorage.getItem(S)||'{"stages":{}}');M.heroes||={};M.items||={};M.cos||={};M.stats||={};M.stats.stages||={};G.stages||={};if(o==='1'||o==='4'){M.coin=9999999;M.ticket=9999;M.shard=999999;M.pl={lv:60,xp:0};M.diffMax=10}if(o==='2'||o==='4'){for(const id of D.H){const h=M.heroes[id]||={lv:1,bond:0,mastery:{},gear:{}};h.lv=50;h.bond=50;h.mastery||={};for(const k of Object.keys(h.mastery))h.mastery[k]={tier:5,xp:9999}}}if(o==='3'||o==='4'){for(const id of D.H){M.stats.stages[id]||={};G.stages[id]||={};for(const sid of D.ST){M.stats.stages[id][sid]=3;G.stages[id][sid]=3}}for(const k of D.I)M.items[k]={plus:5};for(const k of D.T)M.cos[k]=1}if(o==='5'){const v=Number(prompt('輸入金幣數量：',String(M.coin||0)));if(Number.isFinite(v)&&v>=0)M.coin=Math.floor(v)}M.savedAt=Date.now();localStorage.setItem(K,JSON.stringify(M));localStorage.setItem(S,JSON.stringify(G));alert('已寫入存檔！電腦請按 Ctrl+Shift+R；手機請關掉分頁重開。')})()`;
+
+    document.getElementById('bm-inline').setAttribute('href', INLINE_BM);
+    document.getElementById('code-inline').textContent = INLINE_BM;
+
+    // Warn when clicked directly instead of dragged
+    for (const a of document.querySelectorAll('.bookmarklet')) {
+      a.addEventListener('click', (e) => {
+        e.preventDefault();
+        alert('請「按住拖曳」到瀏覽器書籤列（不要直接在這頁點擊）。\n手機用戶請點右側「複製」按鈕手動建立書籤。');
+      });
+    }
+
+    const timers = new WeakMap();
+    let lastMessage = '';
+
+    function legacyCopy(text) {
+      const prev = document.activeElement;
+      const field = Object.assign(document.createElement('textarea'), { value: text });
+      field.setAttribute('readonly', '');
+      field.style.cssText = 'position:fixed;inset-block-start:0;opacity:0';
+      document.body.append(field);
+      field.select();
+      try {
+        return document.execCommand('copy');
+      } finally {
+        field.remove();
+        prev?.focus({ preventScroll: true });
+      }
+    }
+
+    function report(button, ok) {
+      const tip = button.nextElementSibling;
+      clearTimeout(timers.get(button));
+      button.removeAttribute('data-copied');
+      button.removeAttribute('data-failed');
+      let message = ok ? '已複製' : '複製失敗';
+      if (message === lastMessage) message += '\u00A0';
+      lastMessage = message;
+      tip.textContent = '';
+      void button.offsetWidth;
+      button.setAttribute(ok ? 'data-copied' : 'data-failed', '');
+      requestAnimationFrame(() => (tip.textContent = message));
+      timers.set(button, setTimeout(() => {
+        button.removeAttribute('data-copied');
+        button.removeAttribute('data-failed');
+        tip.textContent = '';
+      }, 2000));
+    }
+
+    async function copy(button, target) {
+      const text = target.matches('input, textarea') ? target.value : target.innerText.trim();
+      if (!text) return;
+      try {
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          if (!legacyCopy(text)) throw new Error('Copy failed');
+        }
+        report(button, true);
+      } catch {
+        report(button, false);
+      }
+    }
+
+    if ('CommandEvent' in window) {
+      document.addEventListener('command', (event) => {
+        if (event.command === '--copy') copy(event.source, event.target);
+      }, true);
+    } else {
+      document.addEventListener('click', (event) => {
+        if (event.defaultPrevented) return;
+        const button = event.target.closest('button[command="--copy"]');
+        if (!button) return;
+        const target = document.getElementById(button.getAttribute('commandfor'));
+        if (target) copy(button, target);
+      });
+    }
+  </script>
+</body>
+</html>
